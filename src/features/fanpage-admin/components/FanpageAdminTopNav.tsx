@@ -5,10 +5,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Menu, X, MessageSquare, Bell } from 'lucide-react'
 import logoSvg from '@/assets/logo.svg'
-import { useAuthStore, isStaffUser } from '@/features/auth'
+import { useAuthStore } from '@/features/auth'
+import { authService } from '@/features/auth/services/authService'
 import { useFanpageUnreadNotificationCount } from '@/features/notifications'
+import { useNotificationStream } from '@/features/notifications/hooks/useNotifications'
 import { AccountNavigationPopup } from '@/shared/components/layout/AccountNavigationPopup'
 import { FanpageNotificationDropdown } from './FanpageNotificationDropdown'
+import { Button } from '@/components/ui/button'
 import type { FanpageSummary } from '../types/fanpageAdmin.types'
 
 interface FanpageAdminTopNavProps {
@@ -45,42 +48,50 @@ export const FanpageAdminTopNav: React.FC<FanpageAdminTopNavProps> = ({
   const [showNotifications, setShowNotifications] = useState(false)
 
   const isCurrentUserAdmin =
-    currentFanpageRole === 'Quản trị viên' ||
-    currentFanpageRole === 'ADMIN' ||
-    (user ? isStaffUser(user) : false)
+    currentFanpageRole === 'Quản trị viên' || currentFanpageRole === 'ADMIN'
   const homePath = isCurrentUserAdmin ? '/fanpage/admin' : '/fanpage/workspace'
 
-  // Số lượng thông báo chưa đọc của Fanpage (chỉ truy vấn khi người dùng có quyền Quản trị viên)
+  // Kết nối SSE realtime và số lượng thông báo chưa đọc của Fanpage
+  useNotificationStream()
   const { data: unreadNotificationsCount = 0 } = useFanpageUnreadNotificationCount(
     currentFanpageId,
     isCurrentUserAdmin
   )
 
-  const handleLogout = () => {
-    // Xóa toàn bộ TanStack query cache khi đăng xuất
-    queryClient.clear()
-    clearAuth()
-    setShowAccountPopup(false)
-    navigate('/login')
+  const handleLogout = async () => {
+    try {
+      await authService.logout()
+    } catch {
+      // Proceed local cleanup even if backend request fails
+    } finally {
+      // Xóa toàn bộ TanStack query cache khi đăng xuất
+      queryClient.clear()
+      clearAuth()
+      setShowAccountPopup(false)
+      navigate('/login', { replace: true })
+    }
   }
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[#E5E7EB] dark:border-border bg-white/95 dark:bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-white/80 dark:supports-[backdrop-filter]:bg-card/80">
-      <div className="w-full flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
+      <div className="w-full flex h-16 items-center justify-between gap-2 px-2 sm:px-6 lg:px-8">
         {/* 1. Left: Mobile Sidebar Toggle & CTU Brand Logo */}
-        <div className="flex items-center gap-3 shrink-0">
-          <button
+        <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={onToggleSidebar}
-            className="lg:hidden p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+            className="lg:hidden flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
             aria-label="Toggle menu"
           >
             {isSidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          </Button>
 
           <Tooltip content="Về trang chủ fanpage">
             <Link
               to={homePath}
+              aria-label="CTU Event - HTQL Sự Kiện"
               onClick={(e) => {
                 if (onLogoClick) {
                   e.preventDefault()
@@ -92,14 +103,14 @@ export const FanpageAdminTopNav: React.FC<FanpageAdminTopNavProps> = ({
               <img
                 src={logoSvg}
                 alt="CTU Event - HTQL Sự Kiện"
-                className="h-10 w-auto object-contain"
+                className="h-8 sm:h-10 w-auto object-contain"
               />
             </Link>
           </Tooltip>
         </div>
 
         {/* 2. Right: Create Event Action, Messages, Notifications, & User Avatar */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* Quick Create Event CTA Button */}
           <button
             type="button"
@@ -108,17 +119,18 @@ export const FanpageAdminTopNav: React.FC<FanpageAdminTopNavProps> = ({
                 ? onCreateEventClick
                 : () => navigate(`${homePath}?tab=create-event`)
             }
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 h-9 rounded-lg bg-[#1B4B8A] hover:bg-[#1E40AF] text-white text-xs font-semibold transition-all shadow-xs cursor-pointer"
+            aria-label="Tạo sự kiện"
+            className="inline-flex items-center justify-center gap-1.5 w-11 md:w-auto md:px-3.5 h-11 md:h-9 rounded-lg bg-[#1B4B8A] hover:bg-[#1E40AF] text-white text-xs font-semibold transition-all shadow-xs cursor-pointer"
           >
-            <Plus className="h-4 w-4" />
-            <span>Tạo sự kiện</span>
+            <Plus className="h-4 w-4 shrink-0" />
+            <span className="hidden md:inline">Tạo sự kiện</span>
           </button>
 
           {/* Messages */}
           <Tooltip content="Tin nhắn & Hỗ trợ">
             <button
               type="button"
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+              className="hidden sm:flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
               aria-label="Tin nhắn & Hỗ trợ"
             >
               <MessageSquare className="h-5 w-5" />
@@ -161,8 +173,8 @@ export const FanpageAdminTopNav: React.FC<FanpageAdminTopNavProps> = ({
             </div>
           )}
 
-          {/* Admin Avatar only with small fanpage badge at corner */}
-          <div className="relative">
+          {/* Admin Avatar only with small fanpage badge at corner - hidden on phones (< md) where it lives in drawer */}
+          <div className="relative hidden md:block">
             {user ? (
               <div>
                 <button

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { useAuthStore } from '@/features/auth/store/authStore'
+import { isStaffUser, isStudentUser } from '@/features/auth/utils/authUtils'
 import { notificationPath } from '@/features/notifications/notificationPath'
 import { usePersonalNotificationFeed } from '@/features/notifications/hooks/usePersonalNotificationFeed'
 import { NotificationFilters, PersonalNotificationList } from '@/features/notifications/components/PersonalNotificationList'
@@ -15,6 +17,8 @@ interface NotificationDropdownProps {
 export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ isOpen, onClose, onAccepted }) => {
   const popupRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
+  const user = useAuthStore((s) => s.user)
+  const isStaffOnly = Boolean(user && isStaffUser(user) && !isStudentUser(user))
   const feed = usePersonalNotificationFeed(isOpen)
   useEffect(() => {
     if (!isOpen) return
@@ -34,7 +38,13 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ isOp
   if (!isOpen) return null
   const openNotification = (entry: NotificationFeedEntry) => {
     if (entry.unread) entry.notificationIds.forEach((id) => feed.markAsRead(id))
-    const destination = entry.notification && notificationPath(entry.notification)
+    const destination = entry.notification
+      ? notificationPath(entry.notification, { isStaffOnly })
+      : entry.invitation
+        ? isStaffOnly
+          ? `/fanpage/workspace?fanpageId=${entry.invitation.fanpageId}&tab=members`
+          : `/fanpage/${entry.invitation.fanpageId}`
+        : null
     if (destination) { navigate(destination); onClose() }
   }
   return <div ref={popupRef} role="dialog" aria-label="Thông báo"

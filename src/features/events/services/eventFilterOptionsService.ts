@@ -7,7 +7,7 @@ export interface FilterOption {
   avatarUrl?: string
   childIds?: (number | string)[]
   childNames?: string[]
-  keywords?: string[]
+  scope?: string
   note?: string
   level?: number
   parentCategoryId?: number | string
@@ -131,16 +131,11 @@ export const eventFilterOptionsService = {
           : (criteriasRes.value as any)?.data || []
         : []
 
-    // If root criteria is wrapper "Danh hiệu SV5T ĐHCT", extract its 5 major children
-    let majorCriterias = rawCriterias
-    if (
-      rawCriterias.length === 1 &&
-      (rawCriterias[0]?.level === 0 || /danh hiệu/i.test(rawCriterias[0]?.name || '')) &&
-      Array.isArray(rawCriterias[0]?.children) &&
-      rawCriterias[0].children.length > 0
-    ) {
-      majorCriterias = rawCriterias[0].children
-    }
+    const majorCriterias = rawCriterias.flatMap((root: any) =>
+      (root.level === 0 || /danh hiệu/i.test(root.name || '')) && root.children?.length
+        ? root.children.map((child: any) => ({ ...child, scope: child.scope || root.scope }))
+        : [root]
+    )
 
     const criterias: FilterOption[] = majorCriterias.map((c: any) => {
       const childIds: (number | string)[] = [c.id]
@@ -165,23 +160,13 @@ export const eventFilterOptionsService = {
       // Tên ngắn gọn cho chip: "Tiêu chuẩn 1: Đạo đức tốt" -> "Đạo đức tốt"
       const shortName = rawName.replace(/^Tiêu chuẩn\s*\d*[:\s-]*/i, '').trim() || rawName
 
-      const sLower = shortName.toLowerCase()
-      const keywords: string[] = []
-      if (sLower.includes('đạo đức')) keywords.push('đạo đức', 'lối sống', 'tư tưởng', 'chính trị')
-      else if (sLower.includes('học tập'))
-        keywords.push('học tập', 'học thuật', 'nghiên cứu', 'tín chỉ')
-      else if (sLower.includes('thể lực')) keywords.push('thể lực', 'thể thao', 'thể dục')
-      else if (sLower.includes('tình nguyện')) keywords.push('tình nguyện', 'hiến máu')
-      else if (sLower.includes('hội nhập'))
-        keywords.push('hội nhập', 'ngoại ngữ', 'tin học', 'kỹ năng')
-
       return {
         id: c.id,
         label: shortName,
         note: rawName,
+        scope: c.scope || undefined,
         childIds,
         childNames,
-        keywords,
       }
     })
 
@@ -237,7 +222,7 @@ export const eventFilterOptionsService = {
       const isRoot = pc.level === 0 || !pc.parentCategoryId
       const codeLabel = categoryCodes.get(Number(pc.id)) || ''
 
-      let displayLabel = ''
+      let displayLabel: string
       if (isRoot) {
         const nameLower = (pc.name || '').toLowerCase()
         let shortSuffix = ''

@@ -9,23 +9,19 @@ import {
   Award,
   Star,
   School,
-  ExternalLink,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import type { SuperAdminNavTab } from '../types/superAdmin.types'
 
 interface SuperAdminSidebarProps {
   activeTab: SuperAdminNavTab
   onSelectTab: (tab: SuperAdminNavTab) => void
   pendingFanpagesCount?: number
-  violatedEventsCount?: number
 }
 
 export const SuperAdminSidebar: React.FC<SuperAdminSidebarProps> = ({
   activeTab,
   onSelectTab,
-  pendingFanpagesCount = 2,
-  violatedEventsCount = 1,
+  pendingFanpagesCount = 0,
 }) => {
   const mainNavItems = [
     {
@@ -49,8 +45,6 @@ export const SuperAdminSidebar: React.FC<SuperAdminSidebarProps> = ({
       id: 'events' as SuperAdminNavTab,
       label: 'Sự kiện',
       icon: Calendar,
-      badge: violatedEventsCount > 0 ? `${violatedEventsCount} vi phạm` : undefined,
-      badgeColor: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
     },
   ]
 
@@ -151,17 +145,6 @@ export const SuperAdminSidebar: React.FC<SuperAdminSidebarProps> = ({
               )
             })}
           </nav>
-        </div>
-
-        {/* Quick link: Fanpage Admin View */}
-        <div className="pt-2 border-t border-border/60">
-          <Link
-            to="/fanpage/admin"
-            className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-primary hover:bg-[#F3F4F6] dark:hover:bg-muted transition-colors"
-          >
-            <span>Đến Ban tổ chức Fanpage</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
         </div>
       </div>
     </aside>

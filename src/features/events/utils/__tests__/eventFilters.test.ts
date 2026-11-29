@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { resolveEventTypeId } from '../../services/eventService'
-import { matchesEventFilters, removeEventFilter } from '../eventFilters'
+import {
+  effectivePointCategoryIds,
+  eventFilterChipItems,
+  eventFilterChips,
+  matchesEventFilters,
+  removeEventFilter,
+} from '../eventFilters'
 import {
   isEventMatchingRegistrationStatus,
   resolveAllowedPointCategoryIds,
@@ -172,6 +178,25 @@ describe('shared event matching', () => {
     ).toBe(false)
     expect(resolveCriteriaId({ criteriaName: 'Hiến máu' })).toBeUndefined()
   })
+  it('distinguishes scoped SV5T standards with the same name', () => {
+    const scoped = {
+      ...options,
+      criterias: [
+        { id: 40, label: 'Tình nguyện tốt', scope: 'UNIVERSITY', childIds: [40, 401] },
+        { id: 6040, label: 'Tình nguyện tốt', scope: 'FACULTY', childIds: [6040, 6401] },
+      ],
+    }
+    const values = { criteriaId: '6040' }
+    const criteriaName = 'Tình nguyện tốt'
+    expect(matchesEventFilters({ criteriaId: 6401, criteriaName }, values, scoped)).toBe(true)
+    expect(matchesEventFilters({ sv5tCriteriaId: 401, criteriaName }, values, scoped)).toBe(false)
+    expect(matchesEventFilters({ criteriaName }, values, scoped)).toBe(false)
+    expect(resolveCriteriaId({ criteriaName })).toBeUndefined()
+    expect(eventFilterChips(values, scoped)).toEqual([
+      { key: 'criteriaId', label: 'Cấp Trường CNTT&TT · Tình nguyện tốt' },
+    ])
+  })
+
   it('checks semesters and normalized academic years, rejecting missing metadata', () => {
     expect(
       matchesEventFilters(event, { academicYear: '2026–2027', semesterId: '9' }, options)
@@ -203,5 +228,68 @@ describe('shared event matching', () => {
         'dateHappenFrom'
       )
     ).toEqual({})
+  })
+
+  it('suppresses redundant DRL parent chips and removes individual items cleanly', () => {
+    expect(effectivePointCategoryIds(['10', '11'], options.pointCategories)).toEqual(['11'])
+    expect(eventFilterChips({ pointCategoryId: '10,11' }, options)).toEqual([
+      { key: 'pointCategoryId', label: 'Mục I.a' },
+    ])
+    expect(
+      eventFilterChipItems({ eventTypeId: '2,4', pointCategoryId: '10,11,12' }, options)
+    ).toEqual([
+      { id: 'eventTypeId:2', key: 'eventTypeId', label: 'Workshop', itemValue: '2' },
+      { id: 'eventTypeId:4', key: 'eventTypeId', label: 'Hội thảo', itemValue: '4' },
+      { id: 'pointCategoryId:11', key: 'pointCategoryId', label: 'Mục I.a', itemValue: '11' },
+      { id: 'pointCategoryId:12', key: 'pointCategoryId', label: 'Mục I.b', itemValue: '12' },
+    ])
+
+    // Removing one event type keeps the other
+    expect(removeEventFilter({ eventTypeId: '2,4' }, 'eventTypeId', '2', options)).toEqual({
+      eventTypeId: '4',
+    })
+
+    // Removing one of two DRL children preserves parent and sibling child
+    expect(
+      removeEventFilter({ pointCategoryId: '10,11,12' }, 'pointCategoryId', '11', options)
+    ).toEqual({
+      pointCategoryId: '10,12',
+      childCategoryIds: ['12', '121'],
+    })
+
+    // Removing the last selected DRL child also clears the auto-selected parent
+    expect(
+      removeEventFilter({ pointCategoryId: '10,11' }, 'pointCategoryId', '11', options)
+    ).toEqual({})
+  })
+
+  it('matches student quick filter for school by ID or name fallback', () => {
+    expect(
+      matchesEventFilters(
+        { ...event, schoolId: 5, schoolName: 'Trường CNTT&TT' },
+        { onlyMySchool: true },
+        options,
+        now,
+        { userSchoolId: 5 }
+      )
+    ).toBe(true)
+    expect(
+      matchesEventFilters(
+        { ...event, schoolId: 2 },
+        { onlyMySchool: true },
+        options,
+        now,
+        { userSchoolId: 5 }
+      )
+    ).toBe(false)
+    expect(
+      matchesEventFilters(
+        { ...event, schoolName: 'Trường CNTT&TT' },
+        { onlyMySchool: true },
+        options,
+        now,
+        { userSchoolName: 'truong cntt&tt' }
+      )
+    ).toBe(true)
   })
 })

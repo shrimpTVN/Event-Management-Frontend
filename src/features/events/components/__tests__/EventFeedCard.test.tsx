@@ -138,7 +138,7 @@ describe('EventFeedCard', () => {
     expect(screen.getByText(/20\/11/)).toBeInTheDocument()
   })
 
-  it('renders event type chip above title when event has no banner', () => {
+  it('falls back to fanpage avatar as poster when event has no banner', () => {
     const eventWithoutBanner: Event = {
       ...mockEvent,
       bannerUrl: undefined,
@@ -147,6 +147,20 @@ describe('EventFeedCard', () => {
     renderWithProviders(<EventFeedCard event={eventWithoutBanner} />)
 
     expect(screen.getByText('Thể thao')).toBeInTheDocument()
+    expect(screen.getByAltText(mockEvent.title)).toHaveAttribute('src', mockEvent.organizerAvatarUrl)
+  })
+
+  it('renders event type chip above title when event has no banner or organizer avatar', () => {
+    const eventWithoutAnyImage: Event = {
+      ...mockEvent,
+      bannerUrl: undefined,
+      organizerAvatarUrl: undefined,
+      eventTypeName: 'Thể thao',
+    }
+    renderWithProviders(<EventFeedCard event={eventWithoutAnyImage} />)
+
+    expect(screen.getByText('Thể thao')).toBeInTheDocument()
+    expect(screen.queryByAltText(mockEvent.title)).not.toBeInTheDocument()
   })
 
   it('shows closed registration rather than full when a closed event still has seats', () => {
@@ -248,5 +262,42 @@ describe('EventFeedCard', () => {
     act(() => vi.advanceTimersByTime(350))
     expect(screen.getByRole('tooltip')).toHaveTextContent(/^4\.3\. Hiến máu$/)
     queryClient.removeQueries({ queryKey: ['sv5tCriterias'] })
+  })
+
+  it('shows male and female quotas when genderConstraint is enabled and hides them when disabled', () => {
+    const first = renderWithProviders(
+      <EventFeedCard
+        event={{
+          ...mockEvent,
+          capacity: 100,
+          registeredCount: 30,
+          registeredMaleCount: 12,
+          registeredFemaleCount: 18,
+          genderConstraint: true,
+          maleQuantity: 40,
+          femaleQuantity: 60,
+        }}
+      />
+    )
+    expect(screen.getAllByRole('img', { name: '12/40 nam, 18/60 nữ' }).length).toBeGreaterThan(0)
+    expect(screen.queryByText('30/100 sinh viên')).not.toBeInTheDocument()
+    first.unmount()
+
+    renderWithProviders(
+      <EventFeedCard
+        event={{
+          ...mockEvent,
+          capacity: 100,
+          registeredCount: 30,
+          registeredMaleCount: 12,
+          registeredFemaleCount: 18,
+          genderConstraint: false,
+          maleQuantity: 40,
+          femaleQuantity: 60,
+        }}
+      />
+    )
+    expect(screen.getByText('30/100 sinh viên')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: '12/40 nam, 18/60 nữ' })).not.toBeInTheDocument()
   })
 })

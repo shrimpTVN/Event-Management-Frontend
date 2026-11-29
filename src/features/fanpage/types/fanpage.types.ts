@@ -31,6 +31,13 @@ export interface FanpagePublicEventPost {
   location: string // e.g. "Hội trường Rùa – Đại học Cần Thơ"
   benefits: string // e.g. "Cộng 03 điểm rèn luyện mục V.b"
   capacityText: string // e.g. "700 sinh viên"
+  capacity?: number
+  registeredCount?: number
+  registeredMaleCount?: number
+  registeredFemaleCount?: number
+  genderConstraint?: boolean
+  maleQuantity?: number
+  femaleQuantity?: number
   commentsCount: number
   sharesCount?: number
   isSaved?: boolean

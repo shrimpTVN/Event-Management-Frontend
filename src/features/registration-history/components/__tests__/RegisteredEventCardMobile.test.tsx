@@ -50,14 +50,30 @@ describe('mobile history card benefit finalization', () => {
 
       if (status === 'RECORDED') {
         expect(screen.getByText('Hoàn thành')).toBeInTheDocument()
-        expect(screen.getByText(/Quyền lợi đã ghi nhận/)).toBeInTheDocument()
-        expect(screen.queryByText(/Quyền lợi chờ chốt kết quả/)).not.toBeInTheDocument()
       } else {
         expect(screen.getByText('Chờ chốt kết quả')).toBeInTheDocument()
-        expect(screen.getByText(/Quyền lợi chờ chốt kết quả/)).toBeInTheDocument()
-        expect(screen.queryByText(/Quyền lợi đã ghi nhận/)).not.toBeInTheDocument()
       }
+      expect(screen.queryByText(/Quyền lợi đã ghi nhận/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Quyền lợi chờ chốt kết quả/)).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Xem minh chứng' })).toBeInTheDocument()
     }
   )
+
+  it.each([
+    { status: 'ABSENT', hiddenText: /Chưa ghi nhận điểm danh/ },
+    { status: 'CANCELLED', hiddenText: /Đã hủy đăng ký sự kiện/ },
+    { status: 'REGISTERED', allowSelfCheck: true, hiddenText: /Sẵn sàng điểm danh trực tuyến/ },
+  ])('omits the progress status strip on mobile for $status', ({ status, allowSelfCheck, hiddenText }) => {
+    render(
+      <MemoryRouter>
+        <RegisteredEventCard
+          event={{ id: '24', eventId: 24, title: 'Sự kiện', status, allowSelfCheck }}
+          onOpenProofModal={vi.fn()}
+          onOpenCancelModal={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    expect(screen.queryByText(hiddenText)).not.toBeInTheDocument()
+  })
 })

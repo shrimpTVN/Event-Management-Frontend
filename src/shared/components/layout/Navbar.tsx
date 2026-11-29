@@ -1,19 +1,18 @@
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { StudentNavigationDrawer } from './StudentNavigationDrawer'
-import studentLogo from '@/assets/CTU_logo.png'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth'
+import { authService } from '@/features/auth/services/authService'
 import { MessageSquare, Bell, Search } from 'lucide-react'
 import logoImg from '@/assets/logo.svg'
 import { AccountNavigationPopup } from './AccountNavigationPopup'
 import { NotificationDropdown } from './NotificationDropdown'
 import { NavbarSearchAutocomplete } from '@/features/events'
 import { useUnreadNotificationCount, useNotificationStream } from '@/features/notifications'
-import { fanpageService } from '@/features/fanpage/services/fanpageService'
 
 export const Navbar: React.FC<{ mobileSubpage?: boolean }> = ({ mobileSubpage = false }) => {
   const { user, isAuthenticated, clearAuth } = useAuthStore()
@@ -34,26 +33,20 @@ export const Navbar: React.FC<{ mobileSubpage?: boolean }> = ({ mobileSubpage = 
 
   // Đếm số thông báo hệ thống chưa đọc từ Backend API (/notifications/unread-count)
   const { data: unreadNotificationsCount = 0 } = useUnreadNotificationCount()
+  const totalUnreadCount = unreadNotificationsCount || 0
 
-  // Đếm số lời mời ban tổ chức fanpage đang PENDING (/fanpage-member-invitations/me)
-  const { data: invitations = [] } = useQuery({
-    queryKey: ['my-fanpage-member-invitations', user?.email],
-    queryFn: () => fanpageService.getMyInvitations(),
-    enabled: Boolean(user),
-    staleTime: 30 * 1000,
-  })
-
-  const pendingInvitationsCount = Array.isArray(invitations)
-    ? invitations.filter((i: any) => i.status === 'PENDING').length
-    : 0
-  const totalUnreadCount = (unreadNotificationsCount || 0) + pendingInvitationsCount
-
-  const handleLogout = () => {
-    // Xóa toàn bộ TanStack query cache khi đăng xuất
-    queryClient.clear()
-    clearAuth()
-    setShowDropdown(false)
-    navigate('/login')
+  const handleLogout = async () => {
+    try {
+      await authService.logout()
+    } catch {
+      // Proceed local cleanup even if backend request fails
+    } finally {
+      // Xóa toàn bộ TanStack query cache khi đăng xuất
+      queryClient.clear()
+      clearAuth()
+      setShowDropdown(false)
+      navigate('/login', { replace: true })
+    }
   }
 
   return (
@@ -70,9 +63,8 @@ export const Navbar: React.FC<{ mobileSubpage?: boolean }> = ({ mobileSubpage = 
               <img
                 src={logoImg}
                 alt="CTU Event - HTQL Sự Kiện"
-                className="hidden h-10 w-auto object-contain sm:block"
+                className="h-8 sm:h-10 w-auto object-contain"
               />
-              <img src={studentLogo} alt="CTU Event" className="h-9 w-9 object-contain sm:hidden" />
             </Link>
           </Tooltip>
         </div>

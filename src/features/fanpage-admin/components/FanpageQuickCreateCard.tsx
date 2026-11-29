@@ -6,9 +6,14 @@ import type { UpcomingEventReminder } from '../types/fanpageAdmin.types'
 interface FanpageQuickCreateCardProps {
   reminder?: UpcomingEventReminder
   onCreateEvent?: () => void
+  onOpenReminder?: (eventId: string) => void
 }
 
-export const FanpageQuickCreateCard: React.FC<FanpageQuickCreateCardProps> = ({ reminder, onCreateEvent }) => {
+export const FanpageQuickCreateCard: React.FC<FanpageQuickCreateCardProps> = ({
+  reminder,
+  onCreateEvent,
+  onOpenReminder,
+}) => {
   return (
     <div className="w-full bg-white dark:bg-card rounded-xl border border-border/50 dark:border-border/60 p-5 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.1),0px_2px_4px_0px_rgba(0,0,0,0.1)] space-y-4 text-left">
       {/* Header */}
@@ -23,7 +28,26 @@ export const FanpageQuickCreateCard: React.FC<FanpageQuickCreateCardProps> = ({ 
 
       {/* Reminder Box (Figma: Thông tin nhanh [338x54]) */}
       {reminder && (
-        <div className="p-3 rounded-xl bg-[#EFF5FC] dark:bg-primary/10 border border-[#DBEAFE] dark:border-primary/20 flex items-center gap-3">
+        <div
+          role={onOpenReminder ? 'button' : undefined}
+          tabIndex={onOpenReminder ? 0 : undefined}
+          onClick={onOpenReminder ? () => onOpenReminder(reminder.id) : undefined}
+          onKeyDown={
+            onOpenReminder
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onOpenReminder(reminder.id)
+                  }
+                }
+              : undefined
+          }
+          className={`p-3 rounded-xl bg-[#EFF5FC] dark:bg-primary/10 border border-[#DBEAFE] dark:border-primary/20 flex items-center gap-3 ${
+            onOpenReminder
+              ? 'cursor-pointer hover:bg-[#E4EFFB] dark:hover:bg-primary/15 transition-colors'
+              : ''
+          }`}
+        >
           {/* Date Badge */}
           <div className="h-12 w-12 rounded-lg bg-white dark:bg-card border border-primary/20 shadow-2xs flex flex-col items-center justify-center shrink-0 leading-none">
             <span className="text-[10px] font-bold text-primary tracking-wider uppercase">

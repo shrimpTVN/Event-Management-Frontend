@@ -4,6 +4,7 @@ import {
   monthsBetween,
 } from '../services/academicStatistics'
 import { FanpageAbsencePanel } from './FanpageAbsencePanel'
+import { MobileDisclosure } from './MobileDisclosure'
 import { trainingPointsService } from '@/features/training-points'
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -21,6 +22,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { EChartsReact } from '@/components/ui/EChartsReact'
 import { toEChartsHsl } from '@/components/ui/echartsColors'
 import { useAuthStore } from '@/features/auth/store/authStore'
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
+import { MobileFilterSheet } from '@/shared/components/MobileFilterSheet'
 import styles from './FanpageDashboardView.module.css'
 import type { FanpageSummary } from '../types/fanpageAdmin.types'
 import { type FanpageDashboardData } from '../services/fanpageStatisticsService'
@@ -142,6 +145,7 @@ export function FanpageDashboardView({
   onCreateEventClick,
   onEventClick,
 }: FanpageDashboardViewProps) {
+  const isMobile = useMediaQuery('(max-width: 767px)')
   const userName = useAuthStore((state) => state.user?.name?.trim())
   const [academicYearId, setAcademicYearId] = useState('')
   const [requestedSemesterId, setSemesterId] = useState('')
@@ -384,7 +388,12 @@ export function FanpageDashboardView({
         data: demographics.map((item) => item.label),
         axisTick: { show: false },
         axisLine: { show: false },
-        axisLabel: { color: colors.muted, width: 160, overflow: 'truncate', fontSize: 12 },
+        axisLabel: {
+          color: colors.muted,
+          width: isMobile ? 96 : 160,
+          overflow: 'truncate',
+          fontSize: 12,
+        },
       },
       series: [
         {
@@ -397,7 +406,7 @@ export function FanpageDashboardView({
         },
       ],
     }),
-    [colors, demographics]
+    [colors, demographics, isMobile]
   )
 
   return (
@@ -414,61 +423,126 @@ export function FanpageDashboardView({
           </h1>
           <p className="truncate text-sm text-muted-foreground">{currentFanpage.name}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={String(selectedAcademicYear?.id ?? '')}
-            onValueChange={(value) => {
-              setAcademicYearId(value)
-              setSemesterId('')
-            }}
-          >
-            <SelectTrigger aria-label="Năm học phân tích" className="h-10 w-36 min-w-0">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {academicYears.map((item) => (
-                <SelectItem key={item.id} value={String(item.id)}>
-                  {item.code.replace(/\s*[-–]\s*/g, ' - ')}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={semesterId} onValueChange={setSemesterId}>
-            <SelectTrigger aria-label="Học kỳ phân tích" className="h-10 w-40 min-w-0">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Tất cả học kỳ</SelectItem>
-              {availableSemesters.map((item) => (
-                <SelectItem key={item.id} value={String(item.id)}>
-                  Học kỳ {item.number}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Button
-            variant="outline"
-            onClick={() =>
-              data &&
-              exportReport(data, year, currentFanpage.id, semesterId, selectedSemester?.number)
-            }
-            disabled={!data || query.isError || query.isFetching}
-            className="gap-2"
-          >
-            <Download className="h-4 w-4" />
-            Tải CSV
-          </Button>
-          {onCreateEventClick && (
-            <Button
-              onClick={onCreateEventClick}
-              className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+        {isMobile ? (
+          <div className="flex flex-col gap-2 w-full">
+            <p className="text-sm font-medium text-muted-foreground">Kỳ phân tích</p>
+            <div className="grid grid-cols-2 gap-2">
+              <MobileFilterSheet
+                title="Chọn năm học"
+                accessibleLabel="Năm học phân tích"
+                value={String(selectedAcademicYear?.id ?? '')}
+                displayValue={selectedAcademicYear?.code.replace(/\s*[-–]\s*/g, ' - ') || 'Năm học'}
+                options={academicYears.map((item) => ({
+                  value: String(item.id),
+                  label: item.code.replace(/\s*[-–]\s*/g, ' - '),
+                }))}
+                onChange={(value) => {
+                  setAcademicYearId(value)
+                  setSemesterId('')
+                }}
+              />
+              <MobileFilterSheet
+                title="Chọn học kỳ"
+                accessibleLabel="Học kỳ phân tích"
+                value={semesterId}
+                displayValue={
+                  semesterId === 'ALL'
+                    ? 'Tất cả học kỳ'
+                    : selectedSemester
+                      ? `Học kỳ ${selectedSemester.number}`
+                      : 'Học kỳ'
+                }
+                options={[
+                  { value: 'ALL', label: 'Tất cả học kỳ' },
+                  ...availableSemesters.map((item) => ({
+                    value: String(item.id),
+                    label: `Học kỳ ${item.number}`,
+                  })),
+                ]}
+                onChange={setSemesterId}
+              />
+            </div>
+            <div className={onCreateEventClick ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1'}>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  data &&
+                  exportReport(data, year, currentFanpage.id, semesterId, selectedSemester?.number)
+                }
+                disabled={!data || query.isError || query.isFetching}
+                className="gap-2 h-10 w-full"
+              >
+                <Download className="h-4 w-4" />
+                Tải CSV
+              </Button>
+              {onCreateEventClick && (
+                <Button
+                  onClick={onCreateEventClick}
+                  className="gap-2 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  <Plus className="h-4 w-4" />
+                  Tạo sự kiện
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={String(selectedAcademicYear?.id ?? '')}
+              onValueChange={(value) => {
+                setAcademicYearId(value)
+                setSemesterId('')
+              }}
             >
-              <Plus className="h-4 w-4" />
-              Tạo sự kiện
+              <SelectTrigger aria-label="Năm học phân tích" className="h-10 w-36 min-w-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {academicYears.map((item) => (
+                  <SelectItem key={item.id} value={String(item.id)}>
+                    {item.code.replace(/\s*[-–]\s*/g, ' - ')}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={semesterId} onValueChange={setSemesterId}>
+              <SelectTrigger aria-label="Học kỳ phân tích" className="h-10 w-40 min-w-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Tất cả học kỳ</SelectItem>
+                {availableSemesters.map((item) => (
+                  <SelectItem key={item.id} value={String(item.id)}>
+                    Học kỳ {item.number}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Button
+              variant="outline"
+              onClick={() =>
+                data &&
+                exportReport(data, year, currentFanpage.id, semesterId, selectedSemester?.number)
+              }
+              disabled={!data || query.isError || query.isFetching}
+              className="gap-2"
+            >
+              <Download className="h-4 w-4" />
+              Tải CSV
             </Button>
-          )}
-        </div>
+            {onCreateEventClick && (
+              <Button
+                onClick={onCreateEventClick}
+                className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <Plus className="h-4 w-4" />
+                Tạo sự kiện
+              </Button>
+            )}
+          </div>
+        )}
       </header>
 
       {academicYearsQuery.isError || semestersQuery.isError ? (
@@ -511,6 +585,9 @@ export function FanpageDashboardView({
         </div>
       ) : (
         <>
+          <h2 className="font-k2d text-lg font-semibold text-foreground">
+            Tổng quan toàn thời gian
+          </h2>
           <div className="grid grid-cols-2 gap-4 xl:grid-cols-4 xl:gap-6">
             {[
               {
@@ -555,6 +632,7 @@ export function FanpageDashboardView({
               </div>
             ))}
           </div>
+          <h2 className="font-k2d text-lg font-semibold text-foreground">Chi tiết hoạt động</h2>
           <Panel title="Đăng ký và điểm danh" scope={periodLabel} delay={180}>
             <p className="text-sm text-muted-foreground">Theo tháng diễn ra sự kiện</p>
             {months.some((item) => item.eventsCount > 0) ? (
@@ -615,112 +693,170 @@ export function FanpageDashboardView({
               delay={300}
             >
               {data.topEvents.length ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-border text-xs text-muted-foreground">
-                        <th className="pb-3 pr-4 font-medium">Sự kiện</th>
-                        <th className="px-3 pb-3 text-right font-medium">Đăng ký</th>
-                        <th className="px-3 pb-3 text-right font-medium">Điểm danh</th>
-                        <th className="pb-3 pl-3 text-right font-medium">Tỷ lệ</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {data.topEvents.map((item) => (
-                        <tr key={item.eventId}>
-                          <td className="min-w-40 py-3 pr-4">
-                            <div className="flex flex-col items-start gap-1">
-                              {onEventClick ? (
-                                <Button
-                                  variant="ghost"
-                                  onClick={() => onEventClick(String(item.eventId))}
-                                  className="h-auto justify-start whitespace-normal p-0 text-left font-medium text-foreground hover:bg-transparent hover:text-primary"
-                                >
-                                  {item.eventName}
-                                </Button>
-                              ) : (
-                                <span>{item.eventName}</span>
-                              )}
-                              {item.eventDate && !Number.isNaN(Date.parse(item.eventDate)) && (
-                                <span className="text-xs text-muted-foreground">
-                                  {new Date(item.eventDate).toLocaleDateString('vi-VN')}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-3 py-3 text-right tabular-nums">
-                            {number(item.totalRegistrations)}
-                          </td>
-                          <td className="px-3 py-3 text-right tabular-nums">
-                            {number(item.totalAttendees)}
-                          </td>
-                          <td className="py-3 pl-3 text-right tabular-nums">
-                            {item.totalRegistrations ? percent(item.attendanceRate) : '—'}
-                          </td>
+                isMobile ? (
+                  <div className="space-y-2.5">
+                    {data.topEvents.map((item) => (
+                      <div
+                        key={item.eventId}
+                        className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-2"
+                      >
+                        <div className="flex flex-col items-start gap-0.5">
+                          {onEventClick ? (
+                            <Button
+                              variant="ghost"
+                              onClick={() => onEventClick(String(item.eventId))}
+                              className="h-auto justify-start whitespace-normal p-0 text-left text-sm font-medium text-foreground hover:bg-transparent hover:text-primary"
+                            >
+                              {item.eventName}
+                            </Button>
+                          ) : (
+                            <span className="text-sm font-medium text-foreground">
+                              {item.eventName}
+                            </span>
+                          )}
+                          {item.eventDate && !Number.isNaN(Date.parse(item.eventDate)) && (
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(item.eventDate).toLocaleDateString('vi-VN')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/50 text-xs">
+                          <div>
+                            <p className="text-[11px] text-muted-foreground">Đăng ký</p>
+                            <p className="font-semibold tabular-nums">
+                              {number(item.totalRegistrations)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[11px] text-muted-foreground">Điểm danh</p>
+                            <p className="font-semibold tabular-nums">
+                              {number(item.totalAttendees)}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[11px] text-muted-foreground">Tỷ lệ</p>
+                            <p className="font-semibold tabular-nums">
+                              {item.totalRegistrations ? percent(item.attendanceRate) : '—'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-border text-xs text-muted-foreground">
+                          <th className="pb-3 pr-4 font-medium">Sự kiện</th>
+                          <th className="px-3 pb-3 text-right font-medium">Đăng ký</th>
+                          <th className="px-3 pb-3 text-right font-medium">Điểm danh</th>
+                          <th className="pb-3 pl-3 text-right font-medium">Tỷ lệ</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {data.topEvents.map((item) => (
+                          <tr key={item.eventId}>
+                            <td className="min-w-40 py-3 pr-4">
+                              <div className="flex flex-col items-start gap-1">
+                                {onEventClick ? (
+                                  <Button
+                                    variant="ghost"
+                                    onClick={() => onEventClick(String(item.eventId))}
+                                    className="h-auto justify-start whitespace-normal p-0 text-left font-medium text-foreground hover:bg-transparent hover:text-primary"
+                                  >
+                                    {item.eventName}
+                                  </Button>
+                                ) : (
+                                  <span>{item.eventName}</span>
+                                )}
+                                {item.eventDate && !Number.isNaN(Date.parse(item.eventDate)) && (
+                                  <span className="text-xs text-muted-foreground">
+                                    {new Date(item.eventDate).toLocaleDateString('vi-VN')}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-3 py-3 text-right tabular-nums">
+                              {number(item.totalRegistrations)}
+                            </td>
+                            <td className="px-3 py-3 text-right tabular-nums">
+                              {number(item.totalAttendees)}
+                            </td>
+                            <td className="py-3 pl-3 text-right tabular-nums">
+                              {item.totalRegistrations ? percent(item.attendanceRate) : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )
               ) : (
                 <Empty />
               )}
             </Panel>
           </div>
-          <Panel
-            title="Cơ cấu sinh viên đăng ký"
-            scope={
-              allSemesters ? periodLabel : `${periodLabel} · Không trùng sinh viên trong từng nhóm`
-            }
-            delay={360}
-          >
-            {!allSemesters && (
-              <div role="group" aria-label="Phân nhóm sinh viên" className="flex flex-wrap gap-2">
-                {(
-                  [
-                    ['cohorts', 'Khóa'],
-                    ['schools', 'Khoa / Trường'],
-                    ['majors', 'Ngành'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <Button
-                    key={key}
-                    size="sm"
-                    variant={group === key ? 'secondary' : 'ghost'}
-                    aria-pressed={group === key}
-                    onClick={() => setGroup(key)}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
-            )}
-            {allSemesters ? (
-              <p className="text-sm text-muted-foreground">
-                Chọn một học kỳ để xem cơ cấu sinh viên không trùng lặp.
-              </p>
-            ) : demographics.length ? (
-              <div className="max-h-[480px] overflow-y-auto">
-                <EChartsReact
-                  option={demographicOption}
-                  animateOnView
-                  style={{ height: Math.max(220, demographics.length * 40 + 48), width: '100%' }}
-                />
-              </div>
-            ) : (
-              <Empty />
-            )}
-          </Panel>
-          <FanpageAbsencePanel
-            key={`${currentFanpage.id}-${year}-${semesterId}`}
-            fanpageId={currentFanpage.id}
-            fanpageName={currentFanpage.name}
-            year={Number(semesterMonths[0]?.slice(0, 4))}
-            semesterId={allSemesters ? undefined : semesterId}
-            academicSemesters={allSemesters ? availableSemesters : undefined}
-            periodMonths={semesterMonths}
-            periodLabel={periodLabel}
-          />
+          <MobileDisclosure title="Phân tích cơ cấu sinh viên">
+            <Panel
+              title="Cơ cấu sinh viên đăng ký"
+              scope={
+                allSemesters
+                  ? periodLabel
+                  : `${periodLabel} · Không trùng sinh viên trong từng nhóm`
+              }
+              delay={360}
+            >
+              {!allSemesters && (
+                <div role="group" aria-label="Phân nhóm sinh viên" className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ['cohorts', 'Khóa'],
+                      ['schools', 'Khoa / Trường'],
+                      ['majors', 'Ngành'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <Button
+                      key={key}
+                      size="sm"
+                      variant={group === key ? 'secondary' : 'ghost'}
+                      aria-pressed={group === key}
+                      onClick={() => setGroup(key)}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {allSemesters ? (
+                <p className="text-sm text-muted-foreground">
+                  Chọn một học kỳ để xem cơ cấu sinh viên không trùng lặp.
+                </p>
+              ) : demographics.length ? (
+                <div className="max-h-[480px] overflow-y-auto">
+                  <EChartsReact
+                    option={demographicOption}
+                    animateOnView
+                    style={{ height: Math.max(220, demographics.length * 40 + 48), width: '100%' }}
+                  />
+                </div>
+              ) : (
+                <Empty />
+              )}
+            </Panel>
+          </MobileDisclosure>
+          <MobileDisclosure title="Theo dõi sinh viên vắng">
+            <FanpageAbsencePanel
+              key={`${currentFanpage.id}-${year}-${semesterId}`}
+              fanpageId={currentFanpage.id}
+              fanpageName={currentFanpage.name}
+              year={Number(semesterMonths[0]?.slice(0, 4))}
+              semesterId={allSemesters ? undefined : semesterId}
+              academicSemesters={allSemesters ? availableSemesters : undefined}
+              periodMonths={semesterMonths}
+              periodLabel={periodLabel}
+            />
+          </MobileDisclosure>
         </>
       )}
     </div>

@@ -1,6 +1,7 @@
-import { CalendarDays, Check, ExternalLink, Link, Pencil } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, ExternalLink, Link, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuthStore, isStudentUser, isSuperAdminUser } from '@/features/auth'
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import type { AdminEvent } from '../types/fanpageAdmin.types'
 
 interface EventManagementSummaryProps {
@@ -9,16 +10,13 @@ interface EventManagementSummaryProps {
   date: string
   trainingPoints: string[]
   sv5tCriteria: string
-  registered: number
-  completed: number
-  pending: number
-  absent: number
   isStudentProof: boolean
   sessionType: 'START' | 'END' | 'BOTH'
   isCopied: boolean
   onBack: () => void
   onCopyLink: () => void
   onEdit?: (event: AdminEvent) => void
+  editLabel?: string
   onCloseEvent?: () => void
   closingDisabled?: boolean
 }
@@ -29,20 +27,18 @@ export function EventManagementSummary({
   date,
   trainingPoints,
   sv5tCriteria,
-  registered,
-  completed,
-  pending,
-  absent,
   isStudentProof,
   sessionType,
   isCopied,
   onBack,
   onCopyLink,
   onEdit,
+  editLabel = 'Chỉnh sửa sự kiện',
   onCloseEvent,
   closingDisabled,
 }: EventManagementSummaryProps) {
   const user = useAuthStore((state) => state.user)
+  const isMobile = useMediaQuery('(max-width: 767px)')
   const canViewStudentPage = isStudentUser(user) && !isSuperAdminUser(user)
   const registrationDate = (value?: string) => {
     if (!value) return 'Chưa cập nhật'
@@ -58,8 +54,6 @@ export function EventManagementSummary({
       timeZone: 'Asia/Ho_Chi_Minh',
     })
   }
-  const percentage = (value: number, total: number) =>
-    total > 0 ? Math.min(100, Math.max(0, Math.round((value / total) * 100))) : 0
   const statusLabel =
     status === 'PUBLISHED'
       ? 'Đang mở'
@@ -68,6 +62,140 @@ export function EventManagementSummary({
         : status === 'CANCELLED'
           ? 'Đã hủy'
           : 'Bản nháp'
+  if (isMobile) {
+    return (
+      <>
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onBack}
+              aria-label="Quay lại danh sách sự kiện"
+              className="h-10 px-2 -ml-2 gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Danh sách sự kiện</span>
+            </Button>
+            <div className="flex flex-wrap justify-end gap-2">
+              {onCloseEvent && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onCloseEvent}
+                  disabled={closingDisabled}
+                  className="h-9 border-[#C2412D] text-[#C2412D] hover:bg-[#A93625] hover:text-white dark:border-[#C2412D] dark:text-[#F2A08F]"
+                >
+                  Kết thúc sự kiện
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <section
+          aria-label="Thông tin sự kiện"
+          className="flex flex-col gap-3 rounded-xl border border-border bg-white p-4 dark:bg-card"
+        >
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${status === 'PUBLISHED' ? 'bg-emerald-500' : status === 'CANCELLED' ? 'bg-destructive' : 'bg-muted-foreground'}`}
+              />
+              {statusLabel}
+            </span>
+            <span>·</span>
+            <span>{event.eventTypeName || 'Sự kiện'}</span>
+          </div>
+          <h1 className="break-words font-k2d text-lg font-bold leading-snug text-foreground">
+            {event.name}
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            {event.timeStart}–{event.timeEnd} · {date}
+            {event.location ? ` · ${event.location}` : ''}
+          </p>
+
+          <details className="rounded-lg border border-border/70 bg-muted/20 px-3 py-1.5 text-xs">
+            <summary className="flex min-h-9 cursor-pointer items-center justify-between font-medium text-primary select-none">
+              <span>Thông tin &amp; tùy chọn sự kiện</span>
+            </summary>
+            <div className="mt-2 flex flex-col gap-3 border-t border-border/60 pt-3">
+              <dl className="grid grid-cols-1 gap-2.5 text-xs">
+                <div className="flex flex-col gap-0.5">
+                  <dt className="text-muted-foreground">Mở – Đóng đăng ký</dt>
+                  <dd className="font-medium text-foreground">
+                    {registrationDate(event.dateOpen)} → {registrationDate(event.dateClose)}
+                  </dd>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <dt className="text-muted-foreground">Điểm danh</dt>
+                  <dd className="font-medium text-foreground">
+                    {isStudentProof ? 'Sinh viên nộp minh chứng' : 'Ban tổ chức điểm danh'} ·{' '}
+                    {sessionType === 'BOTH'
+                      ? 'Đầu & cuối giờ'
+                      : sessionType === 'START'
+                        ? 'Đầu giờ'
+                        : 'Cuối giờ'}
+                  </dd>
+                </div>
+                {trainingPoints.length > 0 && (
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-muted-foreground">Điểm rèn luyện</dt>
+                    <dd className="text-foreground">{trainingPoints.join(' · ')}</dd>
+                  </div>
+                )}
+                {sv5tCriteria && (
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-muted-foreground">Sinh viên 5 tốt</dt>
+                    <dd className="text-foreground">{sv5tCriteria}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="flex flex-wrap gap-2">
+                {onEdit && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onEdit(event)}
+                    className="h-9 gap-1.5 text-xs"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    {editLabel}
+                  </Button>
+                )}
+                {canViewStudentPage && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => window.open(`/events/${event.id}`, '_blank')}
+                    className="h-9 gap-1.5 text-xs"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Trang SV
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onCopyLink}
+                  className="h-9 gap-1.5 text-xs text-muted-foreground"
+                >
+                  {isCopied ? <Check className="h-3.5 w-3.5" /> : <Link className="h-3.5 w-3.5" />}
+                  {isCopied ? 'Đã sao chép' : 'Sao chép link'}
+                </Button>
+              </div>
+            </div>
+          </details>
+        </section>
+      </>
+    )
+  }
+
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -104,7 +232,7 @@ export function EventManagementSummary({
                 className="gap-2 self-start sm:self-auto"
               >
                 <Pencil className="h-4 w-4" />
-                Chỉnh sửa sự kiện
+                {editLabel}
               </Button>
             )}
             {onCloseEvent && (
@@ -243,56 +371,6 @@ export function EventManagementSummary({
             )}
           </dl>
         )}
-      </section>
-
-      <section
-        aria-label="Thống kê tham gia"
-        className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-white dark:bg-card sm:grid-cols-3"
-      >
-        {[
-          {
-            label: 'Đã đăng ký',
-            value: registered,
-            percentage: percentage(registered, event.capacity),
-            detail: `Chỉ tiêu: ${event.capacity ?? '—'} sinh viên`,
-          },
-          {
-            label: 'Đã hoàn thành',
-            value: completed,
-            percentage: percentage(completed, registered),
-            detail: `${registered > 0 ? Math.round((completed / registered) * 100) : 0}% đã đăng ký`,
-          },
-          {
-            label: isStudentProof ? 'Chờ duyệt minh chứng' : 'Chưa điểm danh',
-            value: pending,
-            percentage: percentage(pending, registered),
-            detail: `${absent} sinh viên vắng mặt`,
-          },
-        ].map((metric, index) => (
-          <div
-            key={metric.label}
-            className={`flex flex-col gap-1.5 p-4 sm:p-5 ${index > 0 ? 'border-t border-border sm:border-l sm:border-t-0' : ''}`}
-          >
-            <h3 className="text-xs font-medium text-muted-foreground">{metric.label}</h3>
-            <p className="font-k2d text-2xl font-semibold tabular-nums text-foreground">
-              {metric.value}
-            </p>
-            <div
-              role="progressbar"
-              aria-label={metric.label}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={metric.percentage}
-              className="my-1 h-1.5 w-full overflow-hidden rounded-full bg-muted"
-            >
-              <div
-                className="h-full rounded-full bg-primary/65 transition-[width]"
-                style={{ width: `${metric.percentage}%` }}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">{metric.detail}</p>
-          </div>
-        ))}
       </section>
     </>
   )

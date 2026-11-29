@@ -113,6 +113,13 @@ describe('access through actual application routes', () => {
     const router = open('/history', { ...staff, role: 'ADMIN' })
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'))
   })
+  it.each(['/staff/fanpages', '/fanpage/admin', '/fanpage/workspace', '/register/fanpage'])(
+    'redirects superadmin away from fanpage route %s to /admin',
+    async (path) => {
+      const router = open(path, { ...staff, role: 'ADMIN' })
+      await waitFor(() => expect(router.state.location.pathname).toBe('/admin'))
+    }
+  )
   it.each(['/login', '/register', '/dang-nhap', '/dang-ky', '/verify-otp'])(
     'keeps authentication route %s available',
     (path) => {

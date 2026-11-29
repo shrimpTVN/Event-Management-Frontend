@@ -47,4 +47,27 @@ describe('filter metadata', () => {
     expect(data.eventTypes).toEqual([])
     expect(data.pointCategories).toEqual([])
   })
+  it('preserves scopes from standards and from older wrapper responses', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) =>
+      url === '/criterias'
+        ? [
+            { id: 40, level: 1, scope: 'UNIVERSITY', name: 'Tình nguyện tốt' },
+            {
+              id: 6000,
+              level: 0,
+              scope: 'FACULTY',
+              name: 'Danh hiệu SV5T',
+              children: [
+                { id: 6040, name: 'Tình nguyện tốt', children: [{ id: 6401, name: 'Hiến máu' }] },
+              ],
+            },
+          ]
+        : []
+    )
+    const { criterias } = await eventFilterOptionsService.getFilterOptions()
+    expect(criterias).toMatchObject([
+      { id: 40, label: 'Tình nguyện tốt', scope: 'UNIVERSITY' },
+      { id: 6040, label: 'Tình nguyện tốt', scope: 'FACULTY', childIds: [6040, 6401] },
+    ])
+  })
 })

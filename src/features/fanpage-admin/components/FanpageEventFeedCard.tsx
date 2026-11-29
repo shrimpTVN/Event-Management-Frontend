@@ -29,6 +29,12 @@ import {
 import { cn } from '@/lib/utils'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import { EventPhotoViewerModal } from '@/features/events'
+import { GenderQuota } from '@/features/events/components/GenderQuota'
+import {
+  formatEventQuota,
+  formatEventQuotaBase,
+  getGenderQuota,
+} from '@/features/events/utils/eventQuota'
 import type { FanpageFeedPost } from '../types/fanpageAdmin.types'
 
 function getPreviewDescription(text: string, maxChars = 160) {
@@ -71,6 +77,7 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
   onTogglePin,
   onToggleHide,
 }) => {
+  const displayBannerUrl = post.bannerUrl || post.authorAvatarUrl || ''
   const [isExpanded, setIsExpanded] = useState(false)
   const [isPhotoViewerOpen, setIsPhotoViewerOpen] = useState(false)
   const [showMenu, setShowMenu] = useState(false)
@@ -126,6 +133,10 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
     setCopiedShare(true)
     setTimeout(() => setCopiedShare(false), 2500)
   }
+
+  const quotaDisplay = formatEventQuota(post)
+  const quotaBase = formatEventQuotaBase(post)
+  const hasGenderQuota = Boolean(getGenderQuota(post))
 
   // Format date time helper matching student card: "29/09/2026 · 19:30"
   const formatDisplayDateTime = (startStr?: string, endStr?: string): string => {
@@ -300,7 +311,7 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
 
       {/* 2. Title & Description (Max 2 lines, inline expandable like student card) */}
       <div className="px-3 py-0 flex flex-col gap-1.5">
-        {!post.bannerUrl && post.eventTypeName && (
+        {!displayBannerUrl && post.eventTypeName && (
           <div className="inline-flex items-center gap-1.5 self-start px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold select-none">
             <Tag className="h-3 w-3" />
             <span>{post.eventTypeName}</span>
@@ -344,13 +355,13 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
       </div>
 
       {/* 3. Event Poster / Media with Ambient Blurred Background & Compact Information Badge */}
-      {post.bannerUrl && (
-        <div className="relative w-full min-h-[380px] max-h-[620px] flex items-center justify-center overflow-hidden bg-slate-900 select-none">
-          <PosterBackdrop src={post.bannerUrl} />
+      {displayBannerUrl && (
+        <div className="relative w-full min-h-[220px] sm:min-h-[380px] max-h-[620px] flex items-center justify-center overflow-hidden bg-slate-900 select-none">
+          <PosterBackdrop src={displayBannerUrl} />
 
           {/* Top-Left Badge: Event Type */}
           {post.eventTypeName && (
-            <div className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white shadow-md text-xs font-semibold tracking-wide pointer-events-none select-none">
+            <div className="hidden sm:inline-flex absolute top-3 left-3 z-10 items-center gap-1.5 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white shadow-md text-xs font-semibold tracking-wide pointer-events-none select-none">
               <Tag className="h-3 w-3 text-white/90" />
               <span>{post.eventTypeName}</span>
             </div>
@@ -364,7 +375,7 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
               className="relative z-1 max-h-[580px] w-auto max-w-full flex items-center justify-center cursor-pointer"
             >
               <img
-                src={post.bannerUrl}
+                src={displayBannerUrl}
                 alt={post.title}
                 className="max-h-[580px] w-auto max-w-full object-contain rounded-sm shadow-md"
                 loading="lazy"
@@ -373,7 +384,7 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
           </Tooltip>
 
           {/* Frosted Glass Info Badge - Bottom Right over poster */}
-          <div className="absolute bottom-2.5 right-2.5 z-10 max-w-[85%] sm:max-w-[280px] bg-black/70 backdrop-blur-md border border-white/20 rounded-lg px-2.5 py-2 text-white shadow-lg flex flex-col gap-1.5 text-[11px] leading-tight select-none pointer-events-auto">
+          <div className="absolute bottom-2.5 right-2.5 z-10 max-w-[85%] sm:max-w-[300px] bg-black/70 backdrop-blur-md border border-white/20 rounded-lg px-2.5 py-2 text-white shadow-lg flex flex-col gap-1.5 text-[11px] leading-tight select-none pointer-events-auto">
             {/* Date & Time */}
             <div className="flex items-center gap-2 min-w-0">
               <CalendarIcon className="h-3.5 w-3.5 text-white shrink-0 stroke-[2.2]" />
@@ -410,20 +421,28 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
             {/* Quota */}
             <div className="flex items-center gap-2 min-w-0">
               <Users className="h-3.5 w-3.5 text-white shrink-0 stroke-[2.2]" />
-              <span className="truncate font-medium text-white/85">
-                {post.capacity && post.capacity > 0
-                  ? `${post.registeredCount || 0}/${post.capacity} sinh viên`
-                  : (post.registeredCount || 0) > 0
-                    ? `${post.registeredCount} sinh viên`
-                    : post.quotaText || 'Không giới hạn'}
-              </span>
+              {hasGenderQuota ? (
+                <Tooltip content={quotaDisplay}>
+                  <span className="inline-flex items-center">
+                    <GenderQuota
+                      source={post}
+                      variant="onDark"
+                      className="font-medium text-white/85"
+                    />
+                  </span>
+                </Tooltip>
+              ) : (
+                <Tooltip content={quotaDisplay}>
+                  <span className="truncate font-medium text-white/85">{quotaBase}</span>
+                </Tooltip>
+              )}
             </div>
           </div>
         </div>
       )}
 
       {/* Fallback metadata if event has NO poster/banner */}
-      {!post.bannerUrl && (
+      {!displayBannerUrl && (
         <div className="px-3 py-1">
           <div className="border-t border-[#E5E7EB] dark:border-border/60 pt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
             <div className="flex items-center gap-2 min-w-0">
@@ -455,27 +474,31 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
             )}
             <div className="flex items-center gap-2 min-w-0">
               <Users className="h-3.5 w-3.5 text-[#0070A5] dark:text-blue-400 shrink-0" />
-              <span className="truncate text-muted-foreground font-medium">
-                {post.capacity && post.capacity > 0
-                  ? `${post.registeredCount || 0}/${post.capacity} sinh viên`
-                  : (post.registeredCount || 0) > 0
-                    ? `${post.registeredCount} sinh viên`
-                    : post.quotaText || 'Không giới hạn'}
-              </span>
+              {hasGenderQuota ? (
+                <Tooltip content={quotaDisplay}>
+                  <span className="inline-flex items-center">
+                    <GenderQuota source={post} className="font-medium text-muted-foreground" />
+                  </span>
+                </Tooltip>
+              ) : (
+                <Tooltip content={quotaDisplay}>
+                  <span className="truncate text-muted-foreground font-medium">{quotaBase}</span>
+                </Tooltip>
+              )}
             </div>
           </div>
         </div>
       )}
 
       {/* 4. Footer Actions: NO Like button ("bỏ thích"), Keep Comment, Share, and View Analytics ("giữ lại xem số liệu") */}
-      <div className="px-3 pt-0 pb-0 flex items-center justify-between">
+      <div className="px-3 pt-0 pb-0 flex flex-wrap items-center justify-between gap-2">
         {/* Left: Comment & Share */}
         <div className="flex items-center gap-4">
           <Tooltip content="Bình luận">
             <button
               type="button"
               onClick={() => {
-                if (post.bannerUrl) {
+                if (displayBannerUrl) {
                   setIsPhotoViewerOpen(true)
                 }
               }}
@@ -520,7 +543,7 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
       </div>
 
       {/* Lightbox xem ảnh to rõ chuẩn Facebook với thông tin quan trọng đặt dưới phần bình luận */}
-      {post.bannerUrl && (
+      {displayBannerUrl && (
         <EventPhotoViewerModal
           isOpen={isPhotoViewerOpen}
           onClose={() => setIsPhotoViewerOpen(false)}
@@ -529,7 +552,7 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
             eventId: post.eventId || post.id.replace('post-', ''),
             title: post.title,
             description: post.summary,
-            bannerUrl: post.bannerUrl,
+            bannerUrl: displayBannerUrl,
             startTime: post.startTime,
             endTime: post.endTime,
             location: post.location,
@@ -538,6 +561,12 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
             status: post.status,
             dateClose: post.dateClose,
             capacity: post.capacity,
+            registeredCount: post.registeredCount,
+            registeredMaleCount: post.registeredMaleCount,
+            registeredFemaleCount: post.registeredFemaleCount,
+            genderConstraint: post.genderConstraint,
+            maleQuantity: post.maleQuantity,
+            femaleQuantity: post.femaleQuantity,
             quotaText: post.quotaText,
             organizerName: post.authorName,
             organizerAvatarUrl: post.authorAvatarUrl,

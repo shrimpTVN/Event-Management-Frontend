@@ -1,6 +1,8 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { StudentLeftSidebar } from '@/features/events'
+import { useAuthStore } from '@/features/auth/store/authStore'
+import { isStaffUser, isStudentUser } from '@/features/auth/utils/authUtils'
 import { notificationPath } from '@/features/notifications/notificationPath'
 import { usePersonalNotificationFeed } from '@/features/notifications/hooks/usePersonalNotificationFeed'
 import { NotificationFilters, PersonalNotificationList } from '@/features/notifications/components/PersonalNotificationList'
@@ -9,11 +11,19 @@ import { useScrollActivity } from '@/shared/hooks/useScrollActivity'
 
 export const NotificationsPage: React.FC = () => {
   const navigate = useNavigate()
+  const user = useAuthStore((s) => s.user)
+  const isStaffOnly = Boolean(user && isStaffUser(user) && !isStudentUser(user))
   const feed = usePersonalNotificationFeed()
   const handleScroll = useScrollActivity()
   const openNotification = (entry: NotificationFeedEntry) => {
     if (entry.unread) entry.notificationIds.forEach((id) => feed.markAsRead(id))
-    const destination = entry.notification && notificationPath(entry.notification)
+    const destination = entry.notification
+      ? notificationPath(entry.notification, { isStaffOnly })
+      : entry.invitation
+        ? isStaffOnly
+          ? `/fanpage/workspace?fanpageId=${entry.invitation.fanpageId}&tab=members`
+          : `/fanpage/${entry.invitation.fanpageId}`
+        : null
     if (destination) navigate(destination)
   }
   return (

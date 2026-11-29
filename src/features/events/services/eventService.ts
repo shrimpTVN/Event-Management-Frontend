@@ -40,52 +40,6 @@ export function resolveEventTypeId(raw: any): number | undefined {
   return undefined
 }
 
-export const KNOWN_CRITERIA_MAP: Record<string, number> = {
-  // 10: Đạo đức tốt
-  'điểm rèn luyện đạt từ 85 điểm trở lên': 101,
-  'không vi phạm pháp luật': 102,
-  'tham gia cuộc thi tìm hiểu về các môn khoa học chính trị': 1031,
-  'tham gia hoạt động giáo dục lòng yêu nước': 1032,
-  'tham gia hoạt động giáo dục đạo đức, lối sống văn hóa cho sinh viên': 1033,
-  'thanh niên tiêu biểu': 1034,
-  'đảng viên hoàn thành tốt nhiệm vụ': 1035,
-  'đạo đức tốt': 10,
-
-  // 20: Học tập tốt
-  'điểm trung bình cộng năm học xét đạt từ 3.0 trở lên': 201,
-  'tích lũy tối thiểu 12 tín chỉ': 202,
-  'học tập tốt': 20,
-
-  // 30: Thể lực tốt
-  'học phần giáo dục thể chất': 301,
-  'tham gia ít nhất 01 hoạt động rèn luyện thể lực do đoàn - hội cấp cơ sở trở lên tổ chức': 302,
-  'thể lực tốt': 30,
-
-  // 40: Tình nguyện tốt
-  'được các cấp đảng, đoàn, hội, chính quyền khen thưởng trong hoạt động tình nguyện': 401,
-  'tham gia ít nhất 03 ngày tình nguyện trong năm học': 402,
-  'tham gia ít nhất 02 lần hiến máu tình nguyện trong năm học': 403,
-  'tình nguyện tốt': 40,
-
-  // 50: Hội nhập tốt
-  'được khen thưởng cuộc thi ngoại ngữ cấp đại học cần thơ trở lên': 5011,
-  'chứng chỉ ngoại ngữ': 5012,
-  'hoàn thành hoặc được miễn 03 học phần ngoại ngữ': 5013,
-  'hoàn thành hoặc được miễn 02 học phần ngoại ngữ': 5014,
-  'sinh viên chuyên ngành ngoại ngữ': 5015,
-  'chứng chỉ ứng dụng công nghệ thông tin cơ bản': 5021,
-  'chứng chỉ tin học quốc tế ic3 hoặc mos': 5022,
-  'cuộc thi tin học': 5023,
-  'năng lực số ứng dụng': 5024,
-  'chuyên ngành công nghệ thông tin': 5026,
-  'hoạt động hội nhập': 5031,
-  'khen thưởng thành tích xuất sắc phong trào tn-sv': 5032,
-  'tập huấn bồi dưỡng kỹ năng': 5033,
-  'học phần kỹ năng': 5034,
-  'kiến thức hội nhập': 5035,
-  'hội nhập tốt': 50,
-}
-
 export const ROOT_CRITERIA_CHILDREN: Record<number, number[]> = {
   10: [10, 101, 102, 103, 1031, 1032, 1033, 1034, 1035],
   20: [20, 201, 202],
@@ -102,10 +56,6 @@ export function resolveCriteriaId(raw: any): number | undefined {
   if (raw.criteria?.id !== undefined && raw.criteria?.id !== null) return Number(raw.criteria.id)
   if (raw.sv5tCriteriaId !== undefined && raw.sv5tCriteriaId !== null)
     return Number(raw.sv5tCriteriaId)
-  const name = String(raw.criteriaName || raw.sv5tCriteriaName || raw.criteria?.name || '')
-    .toLowerCase()
-    .trim()
-  if (name && KNOWN_CRITERIA_MAP[name]) return KNOWN_CRITERIA_MAP[name]
   return undefined
 }
 
@@ -335,6 +285,19 @@ export function normalizeEvent(raw: Partial<EventResponseDto> & Record<string, a
     location,
     capacity,
     registeredCount,
+    registeredMaleCount:
+      raw.registeredMaleCount != null ? Number(raw.registeredMaleCount) : undefined,
+    registeredFemaleCount:
+      raw.registeredFemaleCount != null ? Number(raw.registeredFemaleCount) : undefined,
+    genderConstraint: Boolean(raw.genderConstraint),
+    maleQuantity:
+      raw.maleQuantity !== undefined && raw.maleQuantity !== null
+        ? Number(raw.maleQuantity)
+        : undefined,
+    femaleQuantity:
+      raw.femaleQuantity !== undefined && raw.femaleQuantity !== null
+        ? Number(raw.femaleQuantity)
+        : undefined,
     price: Number(raw.price) || 0,
     organizerId,
     organizerName,
@@ -370,6 +333,8 @@ export function normalizeEvent(raw: Partial<EventResponseDto> & Record<string, a
       : raw.organizerId
         ? Number(raw.organizerId)
         : undefined,
+    schoolId: raw.schoolId != null ? Number(raw.schoolId) : undefined,
+    schoolName: raw.schoolName || undefined,
     createdAt: raw.createdAt || raw.updatedAt || '',
     updatedAt: raw.updatedAt || raw.createdAt || '',
   }
@@ -645,19 +610,41 @@ export function formatRecommendationExplain(item: any, normalizedEvent: Event): 
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+export interface EventFeedArray extends Array<Event> {
+  __failedStatuses?: string[]
+}
+
+export interface EventFeedResult {
+  events: EventFeedArray
+  partialError: boolean
+  failedStatuses: string[]
+}
+
+export const eventFeedQueryKey = (statuses: string[] = ['PUBLISHED']) =>
+  ['events', 'feed', ...statuses] as const
+
 export const eventService = {
   /**
    * Fetches public active event list with optional keyword, status, and category filters.
-   * Connects to GET /events.
+   * Connects to GET /events. Rejects when all requested status calls fail.
    */
-  async getEvents(filters?: EventFilters): Promise<Event[]> {
+  async getEvents(filters?: EventFilters): Promise<EventFeedArray> {
+    const result = await eventService.getEventsWithStatus(filters)
+    return result.events
+  },
+
+  /**
+   * Fetches public active event list with explicit partial-failure metadata so callers
+   * can distinguish full failure (rejected), partial failure, and empty 200 results.
+   */
+  async getEventsWithStatus(filters?: EventFilters): Promise<EventFeedResult> {
     const cachePromise = loadFanpagesCache().catch(() => {})
 
     // When status is specifically requested, query Backend directly with that status
     if (filters?.status && (filters.status as any) !== 'ALL') {
       const params = buildEventFilterParams(filters)
       const [res]: [any, unknown] = await Promise.all([
-        apiClient.get('/events', { params }),
+        apiClient.get('/events', { params, signal: filters?.signal }),
         cachePromise,
       ])
 
@@ -672,7 +659,11 @@ export const eventService = {
         rawList = res.data.content
       }
 
-      return rawList.map(normalizeEvent)
+      return {
+        events: rawList.map(normalizeEvent),
+        partialError: false,
+        failedStatuses: [],
+      }
     }
 
     // Public feeds need the full dataset before applying hierarchical local filters.
@@ -688,6 +679,7 @@ export const eventService = {
     const fetchStatus = async (status: string) => {
       const first: any = await apiClient.get('/events', {
         params: { ...params, status, size: params.size ?? 100, page: params.page ?? 0 },
+        signal: filters?.signal,
       })
       const list = [...readList(first)]
       if (!explicitPage) {
@@ -695,6 +687,7 @@ export const eventService = {
         for (let page = 1; page < totalPages; page++) {
           const next = await apiClient.get('/events', {
             params: { ...params, status, size: 100, page },
+            signal: filters?.signal,
           })
           list.push(...readList(next))
         }
@@ -709,16 +702,44 @@ export const eventService = {
       statusesToFetch.map(fetchStatus)
     )
     await cachePromise
+
+    const failedStatuses: string[] = []
+    let firstRejection: unknown = null
     const eventMap = new Map<string, any>()
-    responses.forEach((response) => {
-      if (response.status === 'fulfilled')
+    responses.forEach((response, index) => {
+      if (response.status === 'fulfilled') {
         response.value.forEach((item) => {
           if (item?.id != null) eventMap.set(String(item.id), item)
         })
+      } else {
+        failedStatuses.push(statusesToFetch[index])
+        if (firstRejection === null) {
+          firstRejection = response.reason
+        }
+      }
     })
-    const result = [...eventMap.values()].map(normalizeEvent)
+
+    if (failedStatuses.length === statusesToFetch.length && statusesToFetch.length > 0) {
+      throw firstRejection instanceof Error
+        ? firstRejection
+        : new Error('Không thể tải danh sách sự kiện')
+    }
+
+    const normalized = [...eventMap.values()].map(normalizeEvent)
     const limit = filters?.size ?? filters?.limit
-    return limit !== undefined ? result.slice(0, limit) : result
+    const events: EventFeedArray = limit !== undefined ? normalized.slice(0, limit) : normalized
+    if (failedStatuses.length > 0) {
+      Object.defineProperty(events, '__failedStatuses', {
+        value: failedStatuses,
+        enumerable: false,
+      })
+    }
+
+    return {
+      events,
+      partialError: failedStatuses.length > 0,
+      failedStatuses,
+    }
   },
 
   /**
@@ -726,7 +747,7 @@ export const eventService = {
    */
   async getEventsPaginated(filters?: EventFilters): Promise<PageResponse<Event>> {
     const params = buildEventFilterParams(filters)
-    const res: any = await apiClient.get('/events', { params })
+    const res: any = await apiClient.get('/events', { params, signal: filters?.signal })
 
     if (res && Array.isArray(res.content)) {
       return {

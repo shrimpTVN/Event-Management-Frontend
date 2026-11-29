@@ -77,7 +77,7 @@ function renderMobileHome() {
     criterias: [],
     pointCategories: [],
   })
-  client.setQueryData(['events', 'feed'], sampleEvents)
+  client.setQueryData(['events', 'feed', 'PUBLISHED'], sampleEvents)
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -143,24 +143,28 @@ describe('HomePage on Mobile (< 768px)', () => {
 
     expect(screen.getByText('Hội thảo Công nghệ Web 2026')).toBeInTheDocument()
     expect(screen.getByText('Giải Bóng đá Sinh viên')).toBeInTheDocument()
+
+    // Supports Vietnamese diacritic-insensitive search
+    fireEvent.change(searchInput, { target: { value: 'hoi thao' } })
+    expect(screen.getByText('Hội thảo Công nghệ Web 2026')).toBeInTheDocument()
+    expect(screen.queryByText('Giải Bóng đá Sinh viên')).not.toBeInTheDocument()
   })
 
-  it('opens bottom sheet filter and applies feedScope conditions (Gợi ý/Theo dõi) without losing functionality', () => {
+  it('opens the bottom sheet without source tabs and applies event types', () => {
     renderMobileHome()
 
     const filterBtn = screen.getByRole('button', { name: 'Bộ lọc sự kiện' })
     fireEvent.click(filterBtn)
 
-    // Check feedScope classification chip "Đang theo dõi"
-    const followingChip = screen.getByRole('button', { name: 'Đang theo dõi' })
-    expect(followingChip).toBeInTheDocument()
-    fireEvent.click(followingChip)
+    expect(screen.queryByText('Nguồn sự kiện & Phân loại')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Đang theo dõi' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Workshop' }))
 
-    // Click Apply button on mobile (shows "Áp dụng (1)")
+    // Apply the draft filters
     const applyBtn = screen.getByRole('button', { name: /Áp dụng/ })
     fireEvent.click(applyBtn)
 
-    // Only followed event should be visible
+    // Only the selected event type should be visible.
     expect(screen.getByText('Hội thảo Công nghệ Web 2026')).toBeInTheDocument()
     expect(screen.queryByText('Giải Bóng đá Sinh viên')).not.toBeInTheDocument()
 

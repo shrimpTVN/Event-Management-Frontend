@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { FanpageEventDetailAdminView } from '../FanpageEventDetailAdminView'
 import { fanpageAdminService } from '../../services/fanpageAdminService'
+import { fanpageStatisticsService } from '../../services/fanpageStatisticsService'
 import type { AdminEvent, EventRegistrationItem } from '../../types/fanpageAdmin.types'
 
 vi.mock('../../services/fanpageAdminService', () => ({
@@ -20,6 +21,24 @@ vi.mock('../../services/fanpageAdminService', () => ({
     completeEventAttendance: vi.fn(),
     exportAttendeesCsv: vi.fn(),
   },
+}))
+
+vi.mock('../../services/fanpageStatisticsService', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../services/fanpageStatisticsService')>()
+  return {
+    ...original,
+    fanpageStatisticsService: {
+      getEventOverview: vi.fn(),
+      getEventStatusFunnel: vi.fn(),
+      getEventCheckInTimeline: vi.fn(),
+    },
+  }
+})
+
+vi.mock('@/components/ui/EChartsReact', () => ({
+  EChartsReact: ({ option }: { option: unknown }) => (
+    <div data-testid="check-in-chart" data-option={JSON.stringify(option)} />
+  ),
 }))
 
 const event: AdminEvent = {
@@ -89,6 +108,29 @@ beforeEach(() => {
   vi.mocked(fanpageAdminService.getEventAttendees).mockImplementation(async () =>
     serverRows.map((row) => ({ ...row }))
   )
+  vi.mocked(fanpageStatisticsService.getEventOverview).mockImplementation(async () => ({
+    capacity: 100,
+    totalRegistrations: serverRows.length,
+    totalAttended: serverRows.filter((row) =>
+      ['CHECKED_IN', 'SELF_CHECKED_IN', 'SPENDING_CONFIRM', 'CONFIRMED', 'COMPLETED'].includes(
+        row.status
+      )
+    ).length,
+    attendanceRate: 0,
+  }))
+  vi.mocked(fanpageStatisticsService.getEventStatusFunnel).mockImplementation(async () => {
+    const count = (status: string) => serverRows.filter((row) => row.status === status).length
+    return {
+      registeredCount: count('REGISTERED'),
+      selfCheckedInCount: count('SELF_CHECKED_IN'),
+      checkedInCount: count('CHECKED_IN'),
+      spendingConfirmCount: count('SPENDING_CONFIRM'),
+      confirmedCount: count('CONFIRMED'),
+      completedCount: count('COMPLETED'),
+      absentCount: count('ABSENT'),
+      cancelledCount: count('CANCELLED'),
+    }
+  })
   vi.mocked(fanpageAdminService.batchCheckInAttendees).mockImplementation(async (_eventId, ids) => {
     serverRows = serverRows.map((row) =>
       ids.includes(row.userId) ? { ...row, status: 'CHECKED_IN' } : row
@@ -130,6 +172,53 @@ function renderDetail(overrides: Partial<AdminEvent> = {}) {
 }
 
 describe('event management layout', () => {
+  it('loads the check-in chart on demand and keeps hourly gaps in the backend time slots', async () => {
+    const fetchTimeline = vi.mocked(fanpageStatisticsService.getEventCheckInTimeline)
+    fetchTimeline.mockResolvedValue([
+      { timeSlot: '2026-11-13 07:00', checkInCount: 2 },
+      { timeSlot: '2026-11-13 08:00', checkInCount: 5 },
+    ])
+    renderDetail()
+    const toggle = screen.getByRole('button', { name: 'Biểu đồ check-in' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(fetchTimeline).not.toHaveBeenCalled()
+    fireEvent.click(toggle)
+    const chart = await screen.findByTestId('check-in-chart')
+    expect(fetchTimeline).toHaveBeenCalledExactlyOnceWith('7', '10')
+    expect(JSON.parse(chart.dataset.option!)).toMatchObject({
+      useUTC: true,
+      xAxis: { type: 'time' },
+      series: [
+        {
+          type: 'bar',
+          data: [
+            [Date.parse('2026-11-13T07:00:00Z'), 2],
+            [Date.parse('2026-11-13T08:00:00Z'), 5],
+          ],
+        },
+      ],
+    })
+    fireEvent.click(toggle)
+    expect(screen.queryByTestId('check-in-chart')).not.toBeInTheDocument()
+  })
+
+  it('distinguishes photo review, confirmed attendance and recorded results in the list', async () => {
+    serverRows[0].status = 'RECORDED'
+    serverRows[1].status = 'SPENDING_CONFIRM'
+    serverRows.push({
+      ...attendees[0],
+      id: '3',
+      userId: '13',
+      fullName: 'Sinh viên đã xác nhận',
+      status: 'CONFIRMED',
+    })
+    renderDetail({ attendanceMethod: 'STUDENT_PROOF' })
+    const list = within(screen.getByRole('region', { name: 'Danh sách đăng ký' }))
+    expect(await list.findByText('Đã ghi nhận')).toHaveClass('rounded-md')
+    expect(list.getByText('Chờ duyệt ảnh')).toHaveClass('rounded-md')
+    expect(list.getByText('Đã xác nhận')).toHaveClass('rounded-md')
+  })
+
   it('sorts registration dates without changing attendance selections', async () => {
     serverRows[0].registeredAt = '11:00:00 12/11/2026'
     serverRows[0].registeredAtRaw = '2026-11-12T04:00:00Z'
@@ -281,8 +370,14 @@ describe('event management layout', () => {
   })
   it('warns that pending confirmation becomes absent and shows counts from saved data before finalizing', async () => {
     serverRows[1].status = 'SPENDING_CONFIRM'
+    vi.mocked(fanpageAdminService.completeEventAttendance).mockImplementationOnce(async () => {
+      serverRows[0].status = 'RECORDED'
+      serverRows[1].status = 'ABSENT'
+    })
     renderDetail({ attendanceMethod: 'STUDENT_PROOF' })
-    await screen.findByText('Trần Bình')
+    expect(
+      within(await screen.findByRole('article', { name: 'Chờ duyệt minh chứng' })).getByText('1')
+    ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Kết thúc sự kiện' }))
     const dialog = screen.getByRole('dialog', { name: 'Kết thúc sự kiện?' })
     expect(within(dialog).getByText(/kể cả đang chờ xác nhận/)).toBeInTheDocument()
@@ -292,6 +387,17 @@ describe('event management layout', () => {
     expect(fanpageAdminService.completeEventAttendance).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc sự kiện' }))
     await screen.findByText('Đã kết thúc sự kiện và ghi nhận kết quả điểm danh.')
+    expect(
+      within(await screen.findByRole('article', { name: 'Vắng mặt' })).getByText('1')
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole('article', { name: 'Đã điểm danh' })).getByText('1')
+      ).toBeInTheDocument()
+      expect(
+        within(screen.getByRole('article', { name: 'Đã hoàn thành' })).getByText('1')
+      ).toBeInTheDocument()
+    })
     expect(fanpageAdminService.completeEventAttendance).toHaveBeenCalledExactlyOnceWith('10')
     expect(fanpageAdminService.confirmAttendance).not.toHaveBeenCalled()
   })
@@ -301,8 +407,13 @@ describe('event management layout', () => {
     serverRows[1].status = 'ABSENT'
     renderDetail({ status: 'COMPLETED' })
     await screen.findByText('Trần Bình')
-    expect(screen.getByText('Hoàn thành')).toBeInTheDocument()
-    expect(screen.getByText('Vắng mặt')).toBeInTheDocument()
+    expect(screen.getByText('Đã ghi nhận')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('region', { name: 'Danh sách đăng ký' })).getByText('Vắng mặt')
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('article', { name: 'Vắng mặt' })).getByText('1')
+    ).toBeInTheDocument()
     expect(screen.getByText('Đã kết thúc')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Kết thúc sự kiện' })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
@@ -547,7 +658,7 @@ describe('event management layout', () => {
     )
   })
   it('keeps full event information, attendance counts, search and page actions', async () => {
-    const { onBack, onEditClick } = renderDetail()
+    const { onBack, onEditClick } = renderDetail({ endsAt: null })
     await screen.findByText('Nguyễn An')
     const breadcrumb = screen.getByRole('navigation', { name: 'Đường dẫn trang' })
     expect(within(breadcrumb).getByText('Quản trị fanpage')).toBeInTheDocument()
@@ -563,19 +674,11 @@ describe('event management layout', () => {
     expect(within(summary).getByText(event.sv5tCriteriaName!)).toBeInTheDocument()
     expect(within(summary).queryByText('Không cấp chứng nhận')).not.toBeInTheDocument()
     const stats = screen.getByRole('region', { name: 'Thống kê tham gia' })
-    expect(within(stats).getByText('2')).toBeInTheDocument()
-    expect(within(stats).getAllByText('1')).toHaveLength(2)
-    expect(within(stats).getByRole('progressbar', { name: 'Đã đăng ký' })).toHaveAttribute(
-      'aria-valuenow',
-      '2'
+    expect(within(stats).getByRole('article', { name: 'Đăng ký hợp lệ' })).toHaveTextContent(
+      '/100 chỗ'
     )
-    expect(within(stats).getByRole('progressbar', { name: 'Đã hoàn thành' })).toHaveAttribute(
-      'aria-valuenow',
-      '50'
-    )
-    expect(within(stats).getByRole('progressbar', { name: 'Chưa điểm danh' })).toHaveAttribute(
-      'aria-valuenow',
-      '50'
+    expect(within(stats).getByRole('article', { name: 'Đã hoàn thành' })).toHaveTextContent(
+      '50% đăng ký hợp lệ'
     )
     fireEvent.change(screen.getByPlaceholderText('Tìm kiếm sinh viên, MSSV, ngành...'), {
       target: { value: 'B456' },
@@ -583,7 +686,7 @@ describe('event management layout', () => {
     expect(screen.queryByText('Nguyễn An')).not.toBeInTheDocument()
     expect(screen.getByText('Trần Bình')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Chỉnh sửa sự kiện' }))
-    expect(onEditClick).toHaveBeenCalledWith(event)
+    expect(onEditClick).toHaveBeenCalledWith({ ...event, endsAt: null })
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại danh sách sự kiện' }))
     expect(onBack).toHaveBeenCalledOnce()
   })
@@ -628,13 +731,86 @@ describe('event management layout', () => {
   })
 
   it('handles missing registration dates and zero denominators without inventing values', async () => {
-    vi.mocked(fanpageAdminService.getEventAttendees).mockResolvedValue([])
+    serverRows = []
+    vi.mocked(fanpageStatisticsService.getEventOverview).mockResolvedValueOnce({
+      capacity: 0,
+      totalRegistrations: 0,
+      totalAttended: 0,
+      attendanceRate: 0,
+    })
     renderDetail({ capacity: 0, dateOpen: undefined, dateClose: undefined })
     const summary = screen.getByRole('region', { name: 'Thông tin sự kiện' })
     expect(within(summary).getAllByText('Chưa cập nhật')).toHaveLength(2)
-    screen
-      .getAllByRole('progressbar')
-      .forEach((bar) => expect(bar).toHaveAttribute('aria-valuenow', '0'))
+    expect(await screen.findByRole('article', { name: 'Đăng ký hợp lệ' })).toHaveTextContent(
+      'Chưa có chỉ tiêu'
+    )
+    expect(screen.getByRole('article', { name: 'Đã điểm danh' })).toHaveTextContent(
+      'Chưa có đăng ký'
+    )
+  })
+
+  it('excludes cancellations and keeps statistics separate from the list filters', async () => {
+    serverRows[0].status = 'RECORDED'
+    serverRows.push({
+      ...attendees[0],
+      id: '3',
+      userId: '13',
+      fullName: 'Sinh viên mới check-in',
+      status: 'CHECKED_IN',
+    })
+    vi.mocked(fanpageStatisticsService.getEventOverview).mockResolvedValueOnce({
+      capacity: 100,
+      totalRegistrations: 4,
+      totalAttended: 1,
+      attendanceRate: 25,
+    })
+    const fetchFunnel = vi.mocked(fanpageStatisticsService.getEventStatusFunnel)
+    fetchFunnel.mockResolvedValueOnce({
+      registeredCount: 1,
+      selfCheckedInCount: 0,
+      checkedInCount: 1,
+      spendingConfirmCount: 0,
+      confirmedCount: 0,
+      completedCount: 0,
+      absentCount: 0,
+      cancelledCount: 1,
+    })
+    renderDetail({ attendanceMethod: 'MANUAL', status: 'COMPLETED' })
+    const valid = await screen.findByRole('article', { name: 'Đăng ký hợp lệ' })
+    expect(within(valid).getByText('3')).toBeInTheDocument()
+    expect(fetchFunnel).toHaveBeenCalledWith('7', '10')
+    const search = screen.getByPlaceholderText('Tìm kiếm sinh viên, MSSV, ngành...')
+    fireEvent.change(search, { target: { value: 'B456' } })
+    const attended = screen.getByRole('article', { name: 'Đã điểm danh' })
+    expect(within(attended).getByText('2')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('region', { name: 'Thống kê tham gia' })).queryByRole('button')
+    ).not.toBeInTheDocument()
+    fireEvent.click(attended)
+    expect(search).toHaveValue('B456')
+    expect(screen.queryByText('Sinh viên mới check-in')).not.toBeInTheDocument()
+    expect(screen.getByText('Trần Bình')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Lọc theo trạng thái' })).toHaveTextContent(
+      'Tất cả trạng thái'
+    )
+    expect(
+      within(screen.getByRole('article', { name: 'Đã hoàn thành' })).getByText('1')
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('article', { name: 'Vắng mặt' })).getByText('0')
+    ).toBeInTheDocument()
+  })
+
+  it('retries unavailable statistics without blocking the registrations list', async () => {
+    vi.mocked(fanpageStatisticsService.getEventStatusFunnel).mockRejectedValueOnce(
+      new Error('Unavailable')
+    )
+    renderDetail()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tải lại thống kê' }))
+    expect(
+      within(await screen.findByRole('article', { name: 'Đăng ký hợp lệ' })).getByText('2')
+    ).toBeInTheDocument()
+    expect(screen.getByText('Nguyễn An')).toBeInTheDocument()
   })
 
   it('opens available images and confirms only pending registrations through the confirmation API', async () => {
@@ -853,6 +1029,7 @@ describe('event management layout', () => {
   })
   it('keeps closed events read-only without default selections or closing actions', async () => {
     renderDetail({ status: 'CLOSED' })
+    expect(screen.queryByRole('button', { name: /Chỉnh sửa sự kiện/i })).not.toBeInTheDocument()
     await screen.findByText('Trần Bình')
     expect(screen.queryByRole('button', { name: 'Lưu' })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Check-in Trần Bình' })).not.toBeInTheDocument()

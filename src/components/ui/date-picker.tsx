@@ -21,7 +21,7 @@ import { cn } from '@/shared/utils/cn'
 
 export interface DatePickerProps extends Pick<
   React.InputHTMLAttributes<HTMLInputElement>,
-  'aria-invalid' | 'aria-describedby'
+  'aria-invalid' | 'aria-describedby' | 'aria-label'
 > {
   value?: string // format: 'YYYY-MM-DD'
   onChange?: (val: string) => void
@@ -31,6 +31,7 @@ export interface DatePickerProps extends Pick<
   id?: string
   minDate?: string
   maxDate?: string
+  align?: 'start' | 'end'
 }
 
 // Auto-masking helper: formats raw input into DD/MM/YYYY with automatic slashes
@@ -72,6 +73,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   id,
   minDate,
   maxDate,
+  align = 'start',
   ...inputProps
 }) => {
   const [isOpen, setIsOpen] = useState(false)
@@ -201,10 +203,27 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           <button
             type="button"
             disabled={disabled}
-            onClick={() => !disabled && setIsOpen((prev) => !prev)}
+            onClick={() => {
+              if (isOpen) {
+                setIsOpen(false)
+                return
+              }
+              if (
+                minDate &&
+                (value ? value < minDate : format(currentMonth, 'yyyy-MM') < minDate.slice(0, 7))
+              ) {
+                const earliest = parseISO(minDate)
+                if (isValid(earliest)) setCurrentMonth(startOfMonth(earliest))
+              }
+              setIsOpen(true)
+            }}
             className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-foreground hover:text-primary hover:bg-muted/60 transition-colors cursor-pointer"
-            aria-label="Mở lịch chọn ngày"
-            tabIndex={-1}
+            aria-label={
+              inputProps['aria-label']
+                ? `Mở lịch ${inputProps['aria-label'].toLocaleLowerCase('vi')}`
+                : 'Mở lịch chọn ngày'
+            }
+            aria-expanded={isOpen}
           >
             <CalendarIcon className="h-4 w-4" />
           </button>
@@ -213,7 +232,14 @@ export const DatePicker: React.FC<DatePickerProps> = ({
 
       {/* Popover Calendar Dropdown */}
       {isOpen && (
-        <div className="absolute left-0 top-full mt-1.5 z-50 w-72 rounded-xl border border-border bg-white dark:bg-card p-3 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+        <div
+          role="group"
+          aria-label="Lịch chọn ngày"
+          className={cn(
+            'absolute top-full z-50 mt-1.5 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-white p-3 shadow-xl dark:bg-card',
+            align === 'end' ? 'right-0' : 'left-0'
+          )}
+        >
           {/* Header: Month title & Navigation */}
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
             <span className="font-semibold text-xs text-foreground font-sans">
@@ -268,7 +294,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                   onClick={() => handleSelectDay(dayDate)}
                   disabled={isDayDisabled(dayDate)}
                   className={cn(
-                    'h-8 w-8 mx-auto flex items-center justify-center rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-30',
+                    'h-8 w-full max-w-8 mx-auto flex items-center justify-center rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-30',
                     isSelected
                       ? 'bg-primary text-white font-bold shadow-xs'
                       : inCurrentMonth

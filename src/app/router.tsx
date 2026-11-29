@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { PageShell, RootLayout } from '@/shared'
-import { AuthGuard } from '@/features/auth/components/AuthGuard'
+import { AuthGuard, GuestRoute, RoleHomeRedirect } from '@/features/auth/components/AuthGuard'
 import { STAFF_ROLES, ADMIN_ROLES, STUDENT_ROLES } from '@/features/auth/types/auth.types'
 import { HomePage } from '../pages/HomePage'
 import { EventDetailPage } from '../pages/EventDetailPage'
@@ -33,15 +33,27 @@ export const appRoutes = [
       // 1. Standalone Authentication & Onboarding Routes
       {
         path: '/login',
-        element: <LoginPage />,
+        element: (
+          <GuestRoute>
+            <LoginPage />
+          </GuestRoute>
+        ),
       },
       {
         path: '/register',
-        element: <RegisterPage />,
+        element: (
+          <GuestRoute>
+            <RegisterPage />
+          </GuestRoute>
+        ),
       },
       {
         path: '/verify-otp',
-        element: <VerifyOtpPage />,
+        element: (
+          <GuestRoute allowWithPendingRegistration>
+            <VerifyOtpPage />
+          </GuestRoute>
+        ),
       },
       {
         path: '/onboarding/student',
@@ -62,7 +74,11 @@ export const appRoutes = [
       {
         path: '/staff/fanpages',
         element: (
-          <AuthGuard allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]} roleRedirectPath="/">
+          <AuthGuard
+            allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]}
+            disallowedRoles={ADMIN_ROLES}
+            roleRedirectPath="/"
+          >
             <StaffFanpageHubPage />
           </AuthGuard>
         ),
@@ -70,7 +86,11 @@ export const appRoutes = [
       {
         path: '/register/fanpage',
         element: (
-          <AuthGuard allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]} roleRedirectPath="/">
+          <AuthGuard
+            allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]}
+            disallowedRoles={ADMIN_ROLES}
+            roleRedirectPath="/"
+          >
             <FanpageRegistrationPage />
           </AuthGuard>
         ),
@@ -94,7 +114,11 @@ export const appRoutes = [
       {
         path: '/fanpage/admin',
         element: (
-          <AuthGuard allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]} roleRedirectPath="/">
+          <AuthGuard
+            allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]}
+            disallowedRoles={ADMIN_ROLES}
+            roleRedirectPath="/"
+          >
             <FanpageAdminPage />
           </AuthGuard>
         ),
@@ -102,7 +126,11 @@ export const appRoutes = [
       {
         path: '/fanpage/workspace',
         element: (
-          <AuthGuard allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]} roleRedirectPath="/">
+          <AuthGuard
+            allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]}
+            disallowedRoles={ADMIN_ROLES}
+            roleRedirectPath="/"
+          >
             <FanpageAdminPage />
           </AuthGuard>
         ),
@@ -110,7 +138,11 @@ export const appRoutes = [
       {
         path: '/fanpage/manage',
         element: (
-          <AuthGuard allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]} roleRedirectPath="/">
+          <AuthGuard
+            allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]}
+            disallowedRoles={ADMIN_ROLES}
+            roleRedirectPath="/"
+          >
             <FanpageAdminPage />
           </AuthGuard>
         ),
@@ -118,7 +150,11 @@ export const appRoutes = [
       {
         path: '/admin/fanpage',
         element: (
-          <AuthGuard allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]} roleRedirectPath="/">
+          <AuthGuard
+            allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]}
+            disallowedRoles={ADMIN_ROLES}
+            roleRedirectPath="/"
+          >
             <FanpageAdminPage />
           </AuthGuard>
         ),
@@ -128,17 +164,37 @@ export const appRoutes = [
         element: <Navigate to="/fanpage/workspace" replace />,
       },
       {
+        path: '/dashboard',
+        element: (
+          <AuthGuard>
+            <RoleHomeRedirect />
+          </AuthGuard>
+        ),
+      },
+      {
         path: '/dang-nhap',
-        element: <LoginPage />,
+        element: (
+          <GuestRoute>
+            <LoginPage />
+          </GuestRoute>
+        ),
       },
       {
         path: '/dang-ky',
-        element: <RegisterPage />,
+        element: (
+          <GuestRoute>
+            <RegisterPage />
+          </GuestRoute>
+        ),
       },
       {
         path: '/dang-ky-fanpage',
         element: (
-          <AuthGuard allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]} roleRedirectPath="/">
+          <AuthGuard
+            allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]}
+            disallowedRoles={ADMIN_ROLES}
+            roleRedirectPath="/"
+          >
             <FanpageRegistrationPage />
           </AuthGuard>
         ),
@@ -268,10 +324,6 @@ export const appRoutes = [
                 <Sv5tPage />
               </AuthGuard>
             ),
-          },
-          {
-            path: 'dashboard',
-            element: <Navigate to="/staff/fanpages" replace />,
           },
           {
             path: 'fanpage',

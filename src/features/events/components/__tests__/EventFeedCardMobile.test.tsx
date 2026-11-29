@@ -83,6 +83,19 @@ describe('EventFeedCard on Mobile (Facebook feed style)', () => {
     const registerBtn = screen.getByRole('button', { name: 'Đăng ký tham gia' })
     expect(registerBtn).toBeInTheDocument()
     expect(registerBtn).toHaveClass('w-full')
+    expect(registerBtn.parentElement).toHaveClass('w-full')
+    expect(registerBtn.parentElement).not.toHaveClass('inline-block')
+
+    // 6. Footer action bar distributes Comment, Share, Save evenly in a 3-column grid
+    const commentBtn = screen.getByRole('button', { name: 'Bình luận' })
+    const shareBtn = screen.getByRole('button', { name: 'Chia sẻ' })
+    const saveBtn = screen.getByRole('button', { name: 'Lưu sự kiện' })
+    expect(commentBtn.parentElement).toHaveClass('grid', 'grid-cols-3')
+    expect(shareBtn.parentElement).toBe(commentBtn.parentElement)
+    expect(saveBtn.parentElement).toBe(commentBtn.parentElement)
+    expect(commentBtn).toHaveClass('w-full')
+    expect(shareBtn).toHaveClass('w-full')
+    expect(saveBtn).toHaveClass('w-full')
   })
 
   it('shows "Xem đăng ký" button when user is already registered', () => {

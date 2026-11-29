@@ -1,15 +1,17 @@
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
+import { resolveApiErrorMessage } from '@/shared/utils/apiError'
 import { useTimeBoundary } from '@/shared/hooks/useTimeBoundary'
-import { isUpcomingRegistration, nextTimeBoundary } from '@/shared/utils/registrationEligibility'
+import { nextTimeBoundary } from '@/shared/utils/registrationEligibility'
 import { matchesPageSearch, useMobilePageSearch } from '@/shared/components/layout/MobileSubpageHeader'
 import React, { useState, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiClient } from '@/shared'
+import { academicYearsQueryOptions, semestersQueryOptions } from '@/shared/services/academicCatalog'
 import {
   HistoryTabBar,
   MobileHistoryTabBar,
   MobileFilterSheet,
   HistorySearchBar,
+  HistoryFilterModal,
   RegisteredEventCard,
   RegisteredEventTable,
   ProofModal,
@@ -17,13 +19,24 @@ import {
   CancelConfirmModal,
   StudentAttendanceModal,
   historyService,
-  normalizeHistoryStatus,
   getEventTerm,
+  getHistoryTabStatus,
+  sortHistoryEvents,
+  EMPTY_HISTORY_FILTERS,
+  extractHistoryOrganizers,
+  hasActiveHistoryFilters,
+  historyFilterChipItems,
+  historyFilterOptionsQueryOptions,
+  matchesHistoryFilters,
+  removeHistoryFilter,
   type RegisteredEventItem,
   type HistoryStatus,
+  type HistoryFilterValues,
+  type HistorySortOrder,
   type AbsenceFormData,
 } from '@/features/registration-history'
 import { StudentLeftSidebar } from '@/features/events'
+import { useFanpageFilterOptions } from '@/features/events/hooks/useFanpageFilterOptions'
 import {
   Select,
   SelectContent,
@@ -31,12 +44,33 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { CalendarDays, CheckCircle, AlertCircle, RotateCw } from 'lucide-react'
+import {
+  CalendarDays,
+  CheckCircle,
+  AlertCircle,
+  RotateCw,
+  ArrowUpDown,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export const EventHistoryPage: React.FC = () => {
   const queryClient = useQueryClient()
   const [activeStatus, setActiveStatus] = useState<HistoryStatus>('ALL')
+  const [sortOrder, setSortOrder] = useState<HistorySortOrder>('NEWEST')
+  const [historyFilters, setHistoryFilters] = useState<HistoryFilterValues>(EMPTY_HISTORY_FILTERS)
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false)
+  const hasFilters = hasActiveHistoryFilters(historyFilters)
+
+  const prefetchFilterOptions = () => {
+    void queryClient.prefetchQuery(historyFilterOptionsQueryOptions)
+  }
+
+  const { data: filterOptions } = useQuery({
+    ...historyFilterOptionsQueryOptions,
+    enabled: isFilterModalOpen || hasFilters,
+  })
   const mobileSearch = useMobilePageSearch()
   const [desktopSearchTerm, setDesktopSearchTerm] = useState('')
   const searchTerm = mobileSearch.active ? mobileSearch.query : desktopSearchTerm
@@ -48,30 +82,18 @@ export const EventHistoryPage: React.FC = () => {
   const [appliedYear, setAppliedYear] = useState('2026 - 2027')
   const [appliedSemester, setAppliedSemester] = useState('1')
 
-  // Fetch real Academic Years and Semesters from backend
-  const { data: academicYears = [] } = useQuery<any[]>({
-    queryKey: ['academic-years'],
-    queryFn: async () => {
-      try {
-        const res: any = await apiClient.get('/academic-years')
-        return res?.data || (Array.isArray(res) ? res : [])
-      } catch {
-        return []
-      }
-    },
-  })
+  // Fetch real Academic Years and Semesters using shared catalog queries without poisoning cache on error
+  const {
+    data: academicYears = [],
+    isError: isAcademicYearsError,
+    refetch: refetchAcademicYears,
+  } = useQuery(academicYearsQueryOptions())
 
-  const { data: semesters = [] } = useQuery<any[]>({
-    queryKey: ['semesters'],
-    queryFn: async () => {
-      try {
-        const res: any = await apiClient.get('/semesters')
-        return res?.data || (Array.isArray(res) ? res : [])
-      } catch {
-        return []
-      }
-    },
-  })
+  const {
+    data: semesters = [],
+    isError: isSemestersError,
+    refetch: refetchSemesters,
+  } = useQuery(semestersQueryOptions())
 
   // Generate Year options
   const yearOptions = useMemo(() => {
@@ -127,6 +149,16 @@ export const EventHistoryPage: React.FC = () => {
     }))
   }, [currentYearSemesters])
 
+  const clearModalTermFilters = () => {
+    setHistoryFilters((prev) => {
+      if (!prev.academicYear && !prev.semesterId) return prev
+      const next = { ...prev }
+      delete next.academicYear
+      delete next.semesterId
+      return next
+    })
+  }
+
   // Synchronous Year change: updates applied values immediately, validates semester
   const handleYearChange = (newYear: string) => {
     const validSemesters = getSemestersForYear(newYear)
@@ -142,12 +174,14 @@ export const EventHistoryPage: React.FC = () => {
     setAppliedYear(newYear)
     setSelectedSemester(nextSemester)
     setAppliedSemester(nextSemester)
+    clearModalTermFilters()
   }
 
   // Synchronous Semester change: updates applied value immediately
   const handleSemesterChange = (newSemester: string) => {
     setSelectedSemester(newSemester)
     setAppliedSemester(newSemester)
+    clearModalTermFilters()
   }
 
   // View mode switcher: 'TABLE' (Mặc định dạng bảng tinh gọn) | 'GRID' (Dạng lưới thẻ)
@@ -201,10 +235,16 @@ export const EventHistoryPage: React.FC = () => {
     }, 4000)
   }
 
-  // Filter events by applied academic year and semester if dates are available
+  const hasModalTermFilter = Boolean(
+    (historyFilters.academicYear && historyFilters.academicYear !== 'ALL') ||
+      (historyFilters.semesterId && historyFilters.semesterId !== 'ALL')
+  )
+
+  // Filter events by applied academic year and semester unless drawer overrides term
   const termFilteredList = useMemo(() => {
     const list = Array.isArray(events) ? events : []
     if (list.length === 0) return []
+    if (hasModalTermFilter) return list
 
     const normYear = (y?: string) => (y || '').replace(/\s+/g, '')
 
@@ -222,34 +262,79 @@ export const EventHistoryPage: React.FC = () => {
       return matched
     }
     return list
-  }, [events, appliedYear, appliedSemester])
+  }, [events, appliedYear, appliedSemester, hasModalTermFilter])
 
   const now = useTimeBoundary(nextTimeBoundary(events.map((event) => event.startsAt)))
 
-  // Tab counts
+  // Tab counts (mutually exclusive & exhaustive buckets so sub-tabs always sum to Tất cả)
   const counts = useMemo(() => {
-    return {
+    const result = {
       all: termFilteredList.length,
-      upcoming: termFilteredList.filter((e) => isUpcomingRegistration(e, now))
-        .length,
-      completed: termFilteredList.filter((e) => normalizeHistoryStatus(e.status) === 'COMPLETED')
-        .length,
-      absent: termFilteredList.filter((e) => normalizeHistoryStatus(e.status) === 'ABSENT').length,
-      cancelled: termFilteredList.filter((e) => normalizeHistoryStatus(e.status) === 'CANCELLED')
-        .length,
+      upcoming: 0,
+      processing: 0,
+      completed: 0,
+      absent: 0,
+      cancelled: 0,
     }
+    for (const evt of termFilteredList) {
+      switch (getHistoryTabStatus(evt, now)) {
+        case 'UPCOMING':
+          result.upcoming += 1
+          break
+        case 'PROCESSING':
+          result.processing += 1
+          break
+        case 'COMPLETED':
+          result.completed += 1
+          break
+        case 'ABSENT':
+          result.absent += 1
+          break
+        case 'CANCELLED':
+          result.cancelled += 1
+          break
+      }
+    }
+    return result
   }, [termFilteredList, now])
 
-  // Filtered event list combining status, year/semester, and diacritic-insensitive search
+  const organizerOptions = useMemo(
+    () => extractHistoryOrganizers(termFilteredList),
+    [termFilteredList]
+  )
+
+  const selectedFanpageOptions = useFanpageFilterOptions(
+    historyFilters.fanpageIds || [],
+    filterOptions?.fanpages
+  )
+
+  const resolvedFanpageOptions = useMemo(
+    () => [...selectedFanpageOptions, ...organizerOptions],
+    [selectedFanpageOptions, organizerOptions]
+  )
+
+  const activeFilterChips = useMemo(
+    () =>
+      historyFilterChipItems(historyFilters, filterOptions, resolvedFanpageOptions, termFilteredList),
+    [historyFilters, filterOptions, resolvedFanpageOptions, termFilteredList]
+  )
+
+  const activeFilterCount = activeFilterChips.length
+
+  // Filtered event list combining status, drawer filters, search, and sort order
   const filteredEvents = useMemo(() => {
-    return termFilteredList.filter((evt) => {
+    const filtered = termFilteredList.filter((evt) => {
       // Filter by status tab
-      if (activeStatus !== 'ALL') {
-        if (activeStatus === 'UPCOMING' && !isUpcomingRegistration(evt, now)) return false
-        const itemStatus = normalizeHistoryStatus(evt.status)
-        if (itemStatus !== activeStatus) {
-          return false
-        }
+      if (activeStatus !== 'ALL' && getHistoryTabStatus(evt, now) !== activeStatus) {
+        return false
+      }
+
+      // Filter by detailed drawer criteria
+      if (
+        hasFilters &&
+        !matchesHistoryFilters(evt, historyFilters, filterOptions, resolvedFanpageOptions)
+      ) {
+        return false
       }
 
       // Filter by search query using diacritic-insensitive matchesPageSearch
@@ -264,7 +349,19 @@ export const EventHistoryPage: React.FC = () => {
 
       return true
     })
-  }, [termFilteredList, activeStatus, searchTerm, now])
+
+    return sortHistoryEvents(filtered, sortOrder, now)
+  }, [
+    termFilteredList,
+    activeStatus,
+    hasFilters,
+    historyFilters,
+    filterOptions,
+    resolvedFanpageOptions,
+    searchTerm,
+    sortOrder,
+    now,
+  ])
 
   // Contextual empty state message
   const emptyStateInfo = useMemo(() => {
@@ -273,6 +370,16 @@ export const EventHistoryPage: React.FC = () => {
         title: 'Không tìm thấy sự kiện phù hợp',
         description: `Không có sự kiện nào khớp với từ khóa "${searchTerm}". Hãy thử kiểm tra lại từ khóa hoặc xóa tìm kiếm.`,
         showClearSearch: true,
+        showClearFilters: hasFilters,
+      }
+    }
+    if (hasFilters) {
+      return {
+        title: 'Không có sự kiện khớp bộ lọc hiện tại',
+        description:
+          'Không tìm thấy sự kiện nào đáp ứng toàn bộ tiêu chí bạn đã chọn. Hãy bỏ bớt hoặc đặt lại bộ lọc.',
+        showClearSearch: false,
+        showClearFilters: true,
       }
     }
     switch (activeStatus) {
@@ -281,33 +388,46 @@ export const EventHistoryPage: React.FC = () => {
           title: 'Chưa có sự kiện sắp diễn ra trong học kỳ này',
           description: 'Bạn chưa có sự kiện nào sắp tới trong học kỳ đã chọn.',
           showClearSearch: false,
+          showClearFilters: false,
+        }
+      case 'PROCESSING':
+        return {
+          title: 'Chưa có sự kiện đang xử lý trong học kỳ này',
+          description:
+            'Các sự kiện đang diễn ra, chờ xác nhận điểm danh hoặc chờ chốt kết quả sẽ hiển thị tại đây.',
+          showClearSearch: false,
+          showClearFilters: false,
         }
       case 'COMPLETED':
         return {
-          title: 'Chưa có sự kiện đã điểm danh trong học kỳ này',
-          description: 'Bạn chưa có sự kiện nào đã điểm danh trong học kỳ này.',
+          title: 'Chưa có sự kiện hoàn thành trong học kỳ này',
+          description: 'Các sự kiện đã chốt kết quả và ghi nhận quyền lợi sẽ hiển thị tại đây.',
           showClearSearch: false,
+          showClearFilters: false,
         }
       case 'ABSENT':
         return {
           title: 'Chưa có sự kiện vắng trong học kỳ này',
           description: 'Bạn không có sự kiện nào vắng mặt trong học kỳ này.',
           showClearSearch: false,
+          showClearFilters: false,
         }
       case 'CANCELLED':
         return {
           title: 'Chưa có sự kiện đã hủy trong học kỳ này',
           description: 'Bạn chưa hủy sự kiện nào trong học kỳ này.',
           showClearSearch: false,
+          showClearFilters: false,
         }
       default:
         return {
           title: 'Không có sự kiện đăng ký nào',
           description: 'Bạn chưa có sự kiện nào trong học kỳ này.',
           showClearSearch: false,
+          showClearFilters: false,
         }
     }
-  }, [searchTerm, activeStatus])
+  }, [searchTerm, hasFilters, activeStatus])
 
   // Handlers for modal actions
   const handleAbsenceSubmit = (_data: AbsenceFormData) => {
@@ -340,12 +460,10 @@ export const EventHistoryPage: React.FC = () => {
       showToast(`Đã hủy đăng ký thành công sự kiện "${title}".`, 'info')
     } catch (err: any) {
       console.error('Failed to cancel registration:', err)
-      const rawMsg = err?.response?.data?.message || err?.message || ''
-      let msg = 'Không thể hủy đăng ký sự kiện. Vui lòng thử lại sau!'
-      if (rawMsg.includes('after event close')) {
-        msg = 'Không thể hủy đăng ký sau khi sự kiện đã đóng hạn!'
-      }
-      showToast(msg, 'info')
+      showToast(
+        resolveApiErrorMessage(err, 'Không thể hủy đăng ký sự kiện. Vui lòng thử lại sau!'),
+        'info'
+      )
     }
   }
 
@@ -361,6 +479,7 @@ export const EventHistoryPage: React.FC = () => {
   const handleApplyFilter = () => {
     setAppliedYear(selectedYear)
     setAppliedSemester(selectedSemester)
+    clearModalTermFilters()
     showToast(
       `Đã lọc danh sách sự kiện theo Năm học ${selectedYear} - Học kì ${selectedSemester}.`,
       'info'
@@ -493,6 +612,25 @@ export const EventHistoryPage: React.FC = () => {
               )}
             </div>
 
+            {(isAcademicYearsError || isSemestersError) && (
+              <div
+                role="alert"
+                className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2"
+              >
+                <span>Không tải được danh mục năm học/học kỳ từ máy chủ.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isAcademicYearsError) void refetchAcademicYears()
+                    if (isSemestersError) void refetchSemesters()
+                  }}
+                  className="font-semibold underline cursor-pointer shrink-0"
+                >
+                  Tải lại danh mục
+                </button>
+              </div>
+            )}
+
             {/* Main Section: Desktop folder-style tab bar connected seamlessly to White Container */}
             <div className="flex flex-col mt-1 sm:mt-2">
               {!compactHistory && (
@@ -520,16 +658,98 @@ export const EventHistoryPage: React.FC = () => {
                     onSearchChange={setSearchTerm}
                     viewMode={effectiveViewMode}
                     onViewModeChange={compactHistory ? undefined : handleViewModeChange}
-                    onToggleFilterModal={() => {
-                      showToast('Đang mở bộ lọc nâng cao...', 'info')
-                    }}
+                    onToggleFilterModal={() => setIsFilterModalOpen(true)}
+                    activeFilterCount={activeFilterCount}
+                    onPrefetchFilters={prefetchFilterOptions}
                   />
                 </div>
 
-                {/* Results count indicator */}
-                {!isLoading && !isError && filteredEvents.length > 0 && (
-                  <div className="flex items-center justify-between text-xs text-muted-foreground font-medium px-1">
-                    <span>{filteredEvents.length} sự kiện</span>
+                {/* Results count indicator + mobile filter trigger + desktop sort */}
+                {!isLoading && !isError && (filteredEvents.length > 0 || hasFilters || termFilteredList.length > 0) && (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground font-medium px-1">
+                      <span>{filteredEvents.length} sự kiện</span>
+
+                      {compactHistory && (
+                        <button
+                          type="button"
+                          onClick={() => setIsFilterModalOpen(true)}
+                          onMouseEnter={prefetchFilterOptions}
+                          onFocus={prefetchFilterOptions}
+                          aria-label="Bộ lọc lịch sử tham gia"
+                          aria-haspopup="dialog"
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                            activeFilterCount > 0
+                              ? 'border-brand-subtle-foreground/30 bg-brand-subtle text-brand-subtle-foreground'
+                              : 'border-border/80 bg-white dark:bg-card text-foreground'
+                          }`}
+                        >
+                          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Bộ lọc</span>
+                          {activeFilterCount > 0 && (
+                            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+                              {activeFilterCount}
+                            </span>
+                          )}
+                        </button>
+                      )}
+
+                      <div className="hidden md:flex items-center">
+                        <Select
+                          value={sortOrder}
+                          onValueChange={(value) => setSortOrder(value as HistorySortOrder)}
+                        >
+                          <SelectTrigger
+                            aria-label="Sắp xếp sự kiện"
+                            className="h-8 w-auto rounded-lg border-transparent dark:border-transparent bg-transparent dark:bg-transparent px-2.5 py-1 text-xs font-medium text-foreground shadow-none hover:bg-muted/60 focus:ring-1 focus:ring-primary/20 focus:border-transparent cursor-pointer"
+                          >
+                            <div className="inline-flex items-center gap-1.5">
+                              <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              <span className="text-muted-foreground font-normal">Sắp xếp:</span>
+                              <span className="font-semibold text-foreground">
+                                <SelectValue placeholder="Mới nhất" />
+                              </span>
+                            </div>
+                          </SelectTrigger>
+                          <SelectContent align="end">
+                            <SelectItem value="NEWEST">Mới nhất</SelectItem>
+                            <SelectItem value="UPCOMING_SOON">Sắp diễn ra trước</SelectItem>
+                            <SelectItem value="OLDEST">Cũ nhất</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    {activeFilterChips.length > 0 && (
+                      <div
+                        className="flex flex-wrap items-center gap-1.5 px-1"
+                        aria-label="Bộ lọc đang áp dụng"
+                      >
+                        {activeFilterChips.map((chip) => (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            aria-label={`Bỏ lọc: ${chip.label}`}
+                            onClick={() =>
+                              setHistoryFilters((prev) =>
+                                removeHistoryFilter(prev, chip.key, chip.itemValue, filterOptions)
+                              )
+                            }
+                            className="inline-flex h-7 max-w-[240px] items-center gap-1 rounded-lg border border-brand-subtle-foreground/30 bg-brand-subtle px-2 text-xs font-medium text-brand-subtle-foreground hover:bg-brand-subtle/80 transition-colors cursor-pointer"
+                          >
+                            <span className="truncate">{chip.label}</span>
+                            <X className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => setHistoryFilters(EMPTY_HISTORY_FILTERS)}
+                          className="h-7 px-2 text-xs font-normal text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          Xóa tất cả
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -577,18 +797,26 @@ export const EventHistoryPage: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-4 animate-pulse">
-                      {[1, 2, 3, 4].map((n) => (
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-5 animate-pulse">
+                      {[1, 2, 3, 4, 5, 6].map((n) => (
                         <div
                           key={n}
-                          className="rounded-xl border border-border bg-card p-4 flex flex-col gap-3 shadow-2xs"
+                          className="overflow-hidden rounded-xl border border-border bg-card flex flex-col shadow-2xs"
                         >
-                          <Skeleton className="h-32 w-full rounded-lg" />
-                          <Skeleton className="h-4 w-3/4 rounded" />
-                          <Skeleton className="h-3 w-1/2 rounded" />
-                          <div className="flex justify-between items-center mt-2">
-                            <Skeleton className="h-5 w-20 rounded-full" />
-                            <Skeleton className="h-7 w-20 rounded-lg" />
+                          <Skeleton className="aspect-[16/9] w-full rounded-none" />
+                          <div className="p-4 flex flex-col gap-3">
+                            <div className="space-y-1.5">
+                              <Skeleton className="h-4 w-4/5 rounded" />
+                              <Skeleton className="h-3 w-1/2 rounded" />
+                            </div>
+                            <div className="space-y-2 pt-0.5">
+                              <Skeleton className="h-3.5 w-2/3 rounded" />
+                              <Skeleton className="h-3.5 w-3/4 rounded" />
+                              <Skeleton className="h-5 w-24 rounded-md" />
+                            </div>
+                            <div className="pt-3 border-t border-border/50">
+                              <Skeleton className="h-9 w-full rounded-lg" />
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -633,7 +861,7 @@ export const EventHistoryPage: React.FC = () => {
                   ) : (
                     <div
                       key={activeStatus}
-                      className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-4 animate-in fade-in-50 slide-in-from-bottom-1 duration-200 ease-out"
+                      className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-5 animate-in fade-in-50 slide-in-from-bottom-1 duration-200 ease-out"
                     >
                       {filteredEvents.map((evt, idx) => (
                         <RegisteredEventCard
@@ -658,14 +886,27 @@ export const EventHistoryPage: React.FC = () => {
                     <p className="text-xs text-muted-foreground max-w-sm">
                       {emptyStateInfo.description}
                     </p>
-                    {emptyStateInfo.showClearSearch && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchTerm('')}
-                        className="mt-2 px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
-                      >
-                        Xóa tìm kiếm
-                      </button>
+                    {(emptyStateInfo.showClearSearch || emptyStateInfo.showClearFilters) && (
+                      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                        {emptyStateInfo.showClearSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setSearchTerm('')}
+                            className="px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
+                          >
+                            Xóa tìm kiếm
+                          </button>
+                        )}
+                        {emptyStateInfo.showClearFilters && (
+                          <button
+                            type="button"
+                            onClick={() => setHistoryFilters(EMPTY_HISTORY_FILTERS)}
+                            className="px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
+                          >
+                            Xóa bộ lọc
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
@@ -709,6 +950,15 @@ export const EventHistoryPage: React.FC = () => {
           queryClient.invalidateQueries({ queryKey: ['point-transactions'] })
           queryClient.invalidateQueries({ queryKey: ['criteria-progress'] })
         }}
+      />
+      <HistoryFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        initialValues={historyFilters}
+        onApply={setHistoryFilters}
+        events={termFilteredList}
+        organizerOptions={organizerOptions}
+        options={filterOptions}
       />
     </div>
   )

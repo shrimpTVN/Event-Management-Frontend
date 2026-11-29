@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
+import { resolveApiErrorMessage } from '@/shared/utils/apiError'
 import {
   isAttendanceComplete,
   isAttendanceStarted,
@@ -11,6 +12,7 @@ import {
   isPhotoAttendance,
 } from '../hooks/useAttendanceDraft'
 import { AttendanceTick } from './AttendanceTick'
+import { AttendanceStatusBadge } from './AttendanceStatusBadge'
 import { AttendanceProofDialog } from './AttendanceProofDialog'
 import { AttendanceOnBehalfDialog } from './AttendanceOnBehalfDialog'
 import { DateSortButton } from './DateSortButton'
@@ -18,21 +20,11 @@ import { sortByDate, type DateSortDirection } from '../utils/dateSort'
 import { buildPointCategoryCodes } from '@/shared/utils/pointCategoryCodes'
 import { createSv5tLabelFormatter } from '@/shared/utils/sv5tLabels'
 import { EventManagementSummary } from './EventManagementSummary'
+import { EventParticipationStats, participationFilterLabels } from './EventParticipationStats'
+import { EventCheckInTimeline } from './EventCheckInTimeline'
 import React, { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import {
-  Check,
-  CheckCircle2,
-  Download,
-  Search,
-  Clock,
-  X,
-  Eye,
-  Camera,
-  Loader2,
-  UserX,
-  UserCheck,
-} from 'lucide-react'
+import { Download, Search, Clock, X, Eye, Loader2, UserCheck } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -43,8 +35,12 @@ import {
 } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import type { AdminEvent, EventRegistrationItem } from '../types/fanpageAdmin.types'
 import { fanpageAdminService } from '../services/fanpageAdminService'
+import { adminEventActions, adminEventState, adminEventTiming } from '../utils/adminEventState'
+import { useTimeBoundary } from '@/shared/hooks/useTimeBoundary'
+import { nextTimeBoundary } from '@/shared/utils/registrationEligibility'
 
 interface FanpageEventDetailAdminViewProps {
   event: AdminEvent
@@ -57,6 +53,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
   onBack,
   onEditClick,
 }) => {
+  const isMobile = useMediaQuery('(max-width: 767px)')
   // Attendance method and session configuration
   const sessionType: 'START' | 'END' | 'BOTH' = event.attendanceSessionType || 'BOTH'
   const attendance = useAttendanceDraft(event)
@@ -70,6 +67,18 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
   } = attendance
   const isStudentProof = isPhotoAttendance(event, source)
   const currentEventStatus = attendance.effectiveStatus
+  const { start, end } = adminEventTiming(event)
+  const now = useTimeBoundary(
+    nextTimeBoundary(
+      [start, end].map((time) => (time === null ? undefined : new Date(time).toISOString()))
+    )
+  )
+  const tab = adminEventState(
+    { ...event, status: currentEventStatus },
+    event.registeredCount,
+    now
+  ).tab
+  const actions = adminEventActions(tab)
   const [closeDialogOpen, setCloseDialogOpen] = useState(false)
   const [onBehalfOpen, setOnBehalfOpen] = useState(false)
   const [reviewingId, setReviewingId] = useState<string | null>(null)
@@ -159,9 +168,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
         link.remove()
       }
     } catch (error) {
-      setExportError(
-        error instanceof Error ? error.message : 'Không xuất được CSV. Vui lòng thử lại.'
-      )
+      setExportError(resolveApiErrorMessage(error, 'Không xuất được CSV. Vui lòng thử lại.'))
     } finally {
       if (url) URL.revokeObjectURL(url)
       exportLock.current = false
@@ -188,6 +195,10 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
     const committed = source.find((row) => row.id === item.id) ?? item
     const matchStatus =
       selectedStatus === 'ALL' ||
+      (selectedStatus === 'VALID_REGISTRATIONS' && committed.status !== 'CANCELLED') ||
+      (selectedStatus === 'ATTENDED' &&
+        (['CHECKED_IN', 'SELF_CHECKED_IN', 'SPENDING_CONFIRM'].includes(committed.status) ||
+          isAttendanceComplete(committed.status))) ||
       (selectedStatus === 'COMPLETED' && isAttendanceComplete(committed.status)) ||
       (selectedStatus === 'CHECKED_IN' && isAttendanceStarted(committed.status)) ||
       (selectedStatus === 'PENDING' &&
@@ -239,78 +250,8 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
     return name.slice(0, 2).toUpperCase()
   }
 
-  // Counts for attendance
-  const registeredCount = registrations.length || 0
-  const completedCount = source.filter((r) => isAttendanceComplete(r.status)).length
-  const absentedCount = source.filter((r) => isAttendanceAbsent(r.status)).length
-  const pendingCount = source.filter(
-    (r) =>
-      !isAttendanceStarted(r.status) && !isAttendanceAbsent(r.status) && r.status !== 'CANCELLED'
-  ).length
-  const pendingProofCount = source.filter((row) => isAttendancePending(row.status)).length
-
-  // Result Badge Helper (Strictly consistent with design: Đã điểm danh / Chưa điểm danh / Vắng mặt)
-  const getResultBadge = (item: EventRegistrationItem) => {
-    const hasProof = Boolean(item.startEvidenceUrl || item.endEvidenceUrl || item.evidenceUrl)
-    switch (item.status) {
-      case 'CONFIRMED':
-      case 'COMPLETED':
-      case 'RECORDED':
-        return (
-          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap">
-            <CheckCircle2 className="h-3 w-3" />
-            Hoàn thành
-          </span>
-        )
-      case 'SELF_CHECKED_IN':
-      case 'CHECKED_IN':
-      case 'ENTRY_CHECKED':
-        return (
-          <span className="px-2.5 py-0.5 rounded-full bg-brand-subtle text-brand-subtle-foreground text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap">
-            <Check className="h-3 w-3" />
-            Đã check-in
-          </span>
-        )
-      case 'ABSENT':
-      case 'ABSENTED':
-        return (
-          <span className="px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400 border border-red-200 dark:border-red-800 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap">
-            <UserX className="h-3 w-3" />
-            Vắng mặt
-          </span>
-        )
-      case 'SPENDING_CONFIRM':
-        return (
-          <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">
-            Chờ xác nhận
-          </span>
-        )
-      case 'REGISTERED':
-      case 'APPROVED':
-      case 'PENDING':
-        if (isStudentProof && hasProof) {
-          return (
-            <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap">
-              <Camera className="h-3 w-3" />
-              Chờ duyệt ảnh
-            </span>
-          )
-        }
-        return (
-          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[11px] font-medium whitespace-nowrap">
-            Chờ điểm danh
-          </span>
-        )
-      case 'CANCELLED':
-        return (
-          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700 text-[11px] font-medium whitespace-nowrap">
-            Đã hủy
-          </span>
-        )
-      default:
-        return null
-    }
-  }
+  // The statistics endpoints predate the final RECORDED status.
+  const recordedCount = source.filter((row) => row.status === 'RECORDED').length
 
   return (
     <div className="flex w-full flex-col gap-5 text-left animate-in fade-in duration-300">
@@ -320,27 +261,44 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
         date={formatDateVN(event.dateStart)}
         trainingPoints={trainingPointBenefits}
         sv5tCriteria={sv5tCriteriaLabel}
-        registered={registeredCount}
-        completed={completedCount}
-        pending={isStudentProof ? pendingProofCount : pendingCount}
-        absent={absentedCount}
         isStudentProof={isStudentProof}
         sessionType={sessionType}
         isCopied={isCopied}
         onBack={onBack}
-        onEdit={onEditClick}
+        onEdit={actions.canEdit ? onEditClick : undefined}
+        editLabel={actions.editLabel}
         onCopyLink={handleCopyLink}
         onCloseEvent={!readOnly ? () => setCloseDialogOpen(true) : undefined}
         closingDisabled={isSaving || attendance.isClosing}
       />
+      <EventParticipationStats
+        fanpageId={event.fanpageId}
+        eventId={event.id}
+        recordedCount={recordedCount}
+        isLoadingAttendees={isLoadingAttendees}
+        isAttendeesError={attendance.isError}
+        retryAttendees={attendance.retry}
+        isStudentProof={isStudentProof}
+        isClosed={readOnly && currentEventStatus !== 'DRAFT'}
+        isPublished={currentEventStatus === 'PUBLISHED'}
+      />
+      <EventCheckInTimeline
+        key={`${event.fanpageId}:${event.id}`}
+        fanpageId={event.fanpageId}
+        eventId={event.id}
+        isPublished={currentEventStatus === 'PUBLISHED'}
+      />
 
       {/* 3. Main Content: Full-width Registrations List */}
-      <div className="w-full space-y-4">
+      <div role="region" aria-labelledby="event-registrations-heading" className="w-full space-y-4">
         {/* Main Panel Container */}
-        <div className="bg-white dark:bg-card border border-[#E5E7EB] dark:border-border rounded-xl p-4 sm:p-5 flex flex-col gap-4 shadow-2xs">
+        <div className="bg-transparent md:bg-white md:dark:bg-card border-0 md:border md:border-[#E5E7EB] md:dark:border-border rounded-xl p-0 md:p-5 flex flex-col gap-3.5 md:gap-4 shadow-none md:shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
             <div>
-              <h3 className="font-k2d text-base font-bold text-foreground sm:text-lg">
+              <h3
+                id="event-registrations-heading"
+                className="font-k2d text-base font-bold text-foreground sm:text-lg"
+              >
                 Danh sách đăng ký
               </h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -358,7 +316,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
                     attendance.clearNotice()
                     setOnBehalfOpen(true)
                   }}
-                  className="gap-1.5"
+                  className="h-10 sm:h-9 gap-1.5"
                 >
                   <UserCheck className="h-4 w-4" />
                   Điểm danh thay
@@ -370,7 +328,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
                 size="sm"
                 onClick={handleExportCsv}
                 disabled={isExporting}
-                className="gap-1.5"
+                className="hidden sm:inline-flex gap-1.5"
               >
                 {isExporting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -408,7 +366,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
           )}
 
           {/* Search & Filter Toolbar with shadcn Input and Select */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
             {/* Search Bar using shadcn Input */}
             <div className="relative flex-1 sm:w-72 lg:w-80">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9CA3AF] pointer-events-none" />
@@ -417,7 +375,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
                 placeholder="Tìm kiếm sinh viên, MSSV, ngành..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9 pr-8 h-9 text-xs sm:text-sm bg-white dark:bg-card"
+                className="pl-9 pr-8 h-10 sm:h-9 text-xs sm:text-sm bg-white dark:bg-card"
               />
               {searchTerm && (
                 <Button
@@ -434,16 +392,27 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
 
             {/* Status Select using shadcn Select */}
             <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-              <SelectTrigger className="w-[190px] h-9 text-xs bg-white dark:bg-card">
+              <SelectTrigger
+                aria-label="Lọc theo trạng thái"
+                className="w-full sm:w-[190px] h-10 sm:h-9 text-xs bg-white dark:bg-card"
+              >
                 <SelectValue placeholder="Tất cả trạng thái" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
-                <SelectItem value="COMPLETED">Đã hoàn thành</SelectItem>
+                <SelectItem value="VALID_REGISTRATIONS">
+                  {participationFilterLabels.VALID_REGISTRATIONS}
+                </SelectItem>
+                <SelectItem value="ATTENDED">{participationFilterLabels.ATTENDED}</SelectItem>
+                <SelectItem value="COMPLETED">{participationFilterLabels.COMPLETED}</SelectItem>
                 <SelectItem value="CHECKED_IN">Đã check-in đầu giờ</SelectItem>
-                <SelectItem value="PENDING">Chưa điểm danh</SelectItem>
-                {isStudentProof && <SelectItem value="WAITING_CONFIRM">Chờ xác nhận</SelectItem>}
-                <SelectItem value="ABSENTED">Vắng mặt</SelectItem>
+                <SelectItem value="PENDING">{participationFilterLabels.PENDING}</SelectItem>
+                {isStudentProof && (
+                  <SelectItem value="WAITING_CONFIRM">
+                    {participationFilterLabels.WAITING_CONFIRM}
+                  </SelectItem>
+                )}
+                <SelectItem value="ABSENTED">{participationFilterLabels.ABSENTED}</SelectItem>
                 {isStudentProof && (
                   <SelectItem value="PROOF_SUBMITTED">Có ảnh minh chứng</SelectItem>
                 )}
@@ -505,7 +474,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
                     ))}
                   </div>
                 )}
-                {selectedIds.length > 0 && (
+                {!isMobile && selectedIds.length > 0 && (
                   <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                     <span role="status" className="text-xs text-muted-foreground">
                       Đã chọn {selectedIds.length}
@@ -540,13 +509,11 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
               </div>
             )}
 
-          {/* Bảng danh sách: Floating Rounded Rows Layout */}
-          <div className="p-3 sm:p-4 bg-[#F9FAFB]/50 dark:bg-background/40 rounded-xl overflow-x-auto">
-            <div className="min-w-[850px]">
-              {/* Header hàng cột phẳng */}
-              <div className="grid grid-cols-12 items-center px-5 py-2.5 text-xs font-medium text-[#6B7280] dark:text-muted-foreground">
-                <div className="col-span-4 flex items-center gap-2">
-                  {!readOnly && (
+          {isMobile ? (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+                {!readOnly ? (
+                  <label className="inline-flex min-h-10 items-center gap-2 cursor-pointer">
                     <AttendanceTick
                       compact
                       label="Chọn tất cả"
@@ -562,172 +529,360 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
                         )
                       }
                     />
-                  )}
-                  Sinh viên
-                </div>
-                <div className="col-span-3">
-                  <DateSortButton
-                    label="Thời gian & Lịch sử"
-                    direction={registrationDateSort}
-                    onChange={setRegistrationDateSort}
-                  />
-                </div>
-                <div className="col-span-3">Điểm danh & minh chứng</div>
-                <div className="col-span-2 text-center">Trạng thái</div>
+                    <span className="font-medium text-foreground">
+                      Chọn tất cả ({selectableRows.length})
+                    </span>
+                  </label>
+                ) : (
+                  <span />
+                )}
+                <DateSortButton
+                  label="Thời gian & Lịch sử"
+                  direction={registrationDateSort}
+                  onChange={setRegistrationDateSort}
+                />
               </div>
 
-              {/* Danh sách các hàng Floating Rounded Cards */}
-              <div className="flex flex-col gap-2.5 mt-1">
-                {isLoadingAttendees && registrations.length === 0 ? (
-                  <div className="flex flex-col gap-2.5 animate-pulse">
-                    {[1, 2, 3, 4].map((i) => (
-                      <div
-                        key={i}
-                        className="bg-white dark:bg-card border border-border/80 rounded-xl px-5 py-3.5 grid grid-cols-12 items-center shadow-2xs"
-                      >
-                        {/* Col 1: Sinh viên (3 cols) */}
-                        <div className="col-span-4 min-w-0 pr-3 flex items-center gap-2.5">
-                          <Skeleton className="w-8 h-8 rounded-full shrink-0" />
-                          <div className="space-y-1.5 flex-1 min-w-0">
-                            <Skeleton className="h-4 w-28 rounded" />
-                            <Skeleton className="h-3 w-20 rounded" />
-                          </div>
-                        </div>
-
-                        {/* Col 2: Thời gian (2 cols) */}
-                        <div className="col-span-3 flex flex-col gap-1.5 pr-2">
-                          <Skeleton className="h-3.5 w-28 rounded" />
+              {isLoadingAttendees && registrations.length === 0 ? (
+                <div className="flex flex-col gap-2.5 animate-pulse">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div
+                      key={i}
+                      className="rounded-xl border border-border/80 bg-white dark:bg-card p-3.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Skeleton className="h-9 w-9 rounded-full shrink-0" />
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-4 w-32 rounded" />
                           <Skeleton className="h-3 w-20 rounded" />
                         </div>
+                      </div>
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                    </div>
+                  ))}
+                </div>
+              ) : filteredRegistrations.length === 0 ? (
+                <div className="p-8 text-center text-muted-foreground bg-white dark:bg-card rounded-xl border border-border/80 text-xs">
+                  Không tìm thấy sinh viên nào phù hợp với bộ lọc.
+                </div>
+              ) : (
+                sortedRegistrations.map((item) => {
+                  const hasCheckInPhoto = Boolean(item.startEvidenceUrl || item.evidenceUrl)
+                  const saved = source.find((row) => row.id === item.id)
 
-                        {/* Col 3: Phiên điểm danh (2 cols) */}
-                        <div className="col-span-3 flex flex-col gap-1.5">
-                          <Skeleton className="h-3.5 w-24 rounded" />
-                          <Skeleton className="h-3.5 w-24 rounded" />
+                  return (
+                    <article
+                      key={item.id}
+                      className="rounded-xl border border-border/80 bg-white dark:bg-card p-3.5 flex flex-col gap-2.5 shadow-2xs"
+                    >
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {!readOnly && (
+                            <AttendanceTick
+                              label={selectionLabel}
+                              name={item.fullName}
+                              checked={selectedIds.includes(item.id)}
+                              disabled={isSaving || !saved || !isSelectable(saved)}
+                              onChange={() =>
+                                isStudentProof
+                                  ? attendance.toggleProof(item.id)
+                                  : attendance.toggleSession(item.id, attendance.manualSession)
+                              }
+                            />
+                          )}
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
+                            {getInitials(item.fullName)}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="line-clamp-2 break-words text-sm font-semibold text-foreground">
+                              {item.fullName}
+                            </p>
+                            <p className="text-xs text-muted-foreground truncate">
+                              {item.studentId}
+                            </p>
+                          </div>
                         </div>
-
-                        {/* Col 4: Trạng thái (2 cols) */}
-                        <div className="col-span-2 flex justify-center">
-                          <Skeleton className="h-6 w-24 rounded-full" />
+                        <div className="shrink-0 pt-0.5">
+                          <AttendanceStatusBadge
+                            item={saved ?? item}
+                            isStudentProof={isStudentProof}
+                          />
                         </div>
                       </div>
-                    ))}
-                  </div>
-                ) : filteredRegistrations.length === 0 ? (
-                  <div className="p-10 text-center text-muted-foreground bg-white dark:bg-card rounded-xl border border-border/80 text-xs">
-                    Không tìm thấy sinh viên nào phù hợp với bộ lọc.
-                  </div>
-                ) : (
-                  sortedRegistrations.map((item) => {
-                    const hasCheckInPhoto = Boolean(item.startEvidenceUrl || item.evidenceUrl)
-                    const saved = source.find((row) => row.id === item.id)
 
-                    return (
-                      <div
-                        key={item.id}
-                        className="bg-white dark:bg-card border border-border/80 dark:border-border/60 rounded-xl shadow-2xs hover:border-border hover:bg-muted/20 transition-all px-5 py-3.5 grid grid-cols-12 items-center group"
-                      >
-                        {/* Cột 1: Thông tin sinh viên (3 cols) */}
-                        <div className="col-span-4 min-w-0 pr-3">
-                          <div className="flex items-center gap-2.5">
-                            {!readOnly && (
-                              <AttendanceTick
-                                compact
-                                label={selectionLabel}
-                                name={item.fullName}
-                                checked={selectedIds.includes(item.id)}
-                                disabled={isSaving || !saved || !isSelectable(saved)}
-                                onChange={() =>
-                                  isStudentProof
-                                    ? attendance.toggleProof(item.id)
-                                    : attendance.toggleSession(item.id, attendance.manualSession)
-                                }
-                              />
-                            )}
-                            <div className="w-8 h-8 rounded-full bg-muted text-muted-foreground font-medium text-[11px] flex items-center justify-center shrink-0">
-                              {getInitials(item.fullName)}
+                      {isStudentProof ? (
+                        <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2 text-xs">
+                          <span className="text-muted-foreground">
+                            {hasCheckInPhoto ? 'Đã gửi minh chứng' : 'Chưa gửi hình'}
+                          </span>
+                          {hasCheckInPhoto && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-9 gap-1.5 text-xs"
+                              onClick={() => setReviewingId(item.id)}
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              Xem ảnh
+                            </Button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-2 rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                          <span>
+                            Check-in:{' '}
+                            <strong className="font-medium text-foreground">
+                              {saved?.entryCheckInTime || isAttendanceStarted(saved?.status ?? '')
+                                ? 'Đã vào'
+                                : 'Chưa'}
+                            </strong>
+                          </span>
+                          <span>
+                            Check-out:{' '}
+                            <strong className="font-medium text-foreground">
+                              {saved?.checkOutTime || isAttendanceComplete(saved?.status ?? '')
+                                ? 'Đã ra'
+                                : 'Chưa'}
+                            </strong>
+                          </span>
+                        </div>
+                      )}
+                    </article>
+                  )
+                })
+              )}
+
+              {selectedIds.length > 0 && (
+                <div className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur">
+                  <span role="status" className="text-xs font-semibold text-foreground">
+                    Đã chọn {selectedIds.length}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isSaving}
+                      onClick={attendance.discard}
+                      className="h-11 text-sm"
+                    >
+                      {isStudentProof ? 'Bỏ chọn' : 'Hủy'}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isSaving}
+                      onClick={() => attendance.save(isStudentProof ? 'PROOF' : 'MANUAL')}
+                      className="h-11 gap-1.5 px-3 text-sm"
+                    >
+                      {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                      {isStudentProof
+                        ? isSaving
+                          ? 'Đang xác nhận...'
+                          : `Xác nhận (${selectedIds.length})`
+                        : isSaving
+                          ? 'Đang lưu...'
+                          : `Lưu ${attendance.manualSession === 'START' ? 'check-in' : 'check-out'} (${selectedIds.length})`}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            /* Bảng danh sách: Floating Rounded Rows Layout */
+            <div className="p-3 sm:p-4 bg-[#F9FAFB]/50 dark:bg-background/40 rounded-xl overflow-x-auto">
+              <div className="min-w-[850px]">
+                {/* Header hàng cột phẳng */}
+                <div className="grid grid-cols-12 items-center px-5 py-2.5 text-xs font-medium text-[#6B7280] dark:text-muted-foreground">
+                  <div className="col-span-4 flex items-center gap-2">
+                    {!readOnly && (
+                      <AttendanceTick
+                        compact
+                        label="Chọn tất cả"
+                        name="trong danh sách đang lọc"
+                        checked={allVisibleSelected}
+                        indeterminate={someVisibleSelected && !allVisibleSelected}
+                        disabled={isSaving || selectableRows.length === 0}
+                        onChange={() =>
+                          attendance.selectRows(
+                            selectableRows.map((row) => row.id),
+                            !allVisibleSelected,
+                            selectionMode
+                          )
+                        }
+                      />
+                    )}
+                    Sinh viên
+                  </div>
+                  <div className="col-span-3">
+                    <DateSortButton
+                      label="Thời gian & Lịch sử"
+                      direction={registrationDateSort}
+                      onChange={setRegistrationDateSort}
+                    />
+                  </div>
+                  <div className="col-span-3">Điểm danh & minh chứng</div>
+                  <div className="col-span-2 text-center">Trạng thái</div>
+                </div>
+
+                {/* Danh sách các hàng Floating Rounded Cards */}
+                <div className="flex flex-col gap-2.5 mt-1">
+                  {isLoadingAttendees && registrations.length === 0 ? (
+                    <div className="flex flex-col gap-2.5 animate-pulse">
+                      {[1, 2, 3, 4].map((i) => (
+                        <div
+                          key={i}
+                          className="bg-white dark:bg-card border border-border/80 rounded-xl px-5 py-3.5 grid grid-cols-12 items-center shadow-2xs"
+                        >
+                          {/* Col 1: Sinh viên (3 cols) */}
+                          <div className="col-span-4 min-w-0 pr-3 flex items-center gap-2.5">
+                            <Skeleton className="w-8 h-8 rounded-full shrink-0" />
+                            <div className="space-y-1.5 flex-1 min-w-0">
+                              <Skeleton className="h-4 w-28 rounded" />
+                              <Skeleton className="h-3 w-20 rounded" />
                             </div>
-                            <div className="min-w-0">
-                              <p className="font-semibold text-xs text-foreground truncate">
-                                {item.fullName}
-                              </p>
-                              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5">
-                                <span className="shrink-0">{item.studentId}</span>
-                                <span>•</span>
-                                <span className="truncate">{item.major}</span>
+                          </div>
+
+                          {/* Col 2: Thời gian (2 cols) */}
+                          <div className="col-span-3 flex flex-col gap-1.5 pr-2">
+                            <Skeleton className="h-3.5 w-28 rounded" />
+                            <Skeleton className="h-3 w-20 rounded" />
+                          </div>
+
+                          {/* Col 3: Phiên điểm danh (2 cols) */}
+                          <div className="col-span-3 flex flex-col gap-1.5">
+                            <Skeleton className="h-3.5 w-24 rounded" />
+                            <Skeleton className="h-3.5 w-24 rounded" />
+                          </div>
+
+                          {/* Col 4: Trạng thái (2 cols) */}
+                          <div className="col-span-2 flex justify-center">
+                            <Skeleton className="h-6 w-24 rounded-full" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : filteredRegistrations.length === 0 ? (
+                    <div className="p-10 text-center text-muted-foreground bg-white dark:bg-card rounded-xl border border-border/80 text-xs">
+                      Không tìm thấy sinh viên nào phù hợp với bộ lọc.
+                    </div>
+                  ) : (
+                    sortedRegistrations.map((item) => {
+                      const hasCheckInPhoto = Boolean(item.startEvidenceUrl || item.evidenceUrl)
+                      const saved = source.find((row) => row.id === item.id)
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="bg-white dark:bg-card border border-border/80 dark:border-border/60 rounded-xl shadow-2xs hover:border-border hover:bg-muted/20 transition-all px-5 py-3.5 grid grid-cols-12 items-center group"
+                        >
+                          {/* Cột 1: Thông tin sinh viên (3 cols) */}
+                          <div className="col-span-4 min-w-0 pr-3">
+                            <div className="flex items-center gap-2.5">
+                              {!readOnly && (
+                                <AttendanceTick
+                                  compact
+                                  label={selectionLabel}
+                                  name={item.fullName}
+                                  checked={selectedIds.includes(item.id)}
+                                  disabled={isSaving || !saved || !isSelectable(saved)}
+                                  onChange={() =>
+                                    isStudentProof
+                                      ? attendance.toggleProof(item.id)
+                                      : attendance.toggleSession(item.id, attendance.manualSession)
+                                  }
+                                />
+                              )}
+                              <div className="w-8 h-8 rounded-full bg-muted text-muted-foreground font-medium text-[11px] flex items-center justify-center shrink-0">
+                                {getInitials(item.fullName)}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-semibold text-xs text-foreground truncate">
+                                  {item.fullName}
+                                </p>
+                                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5">
+                                  <span className="shrink-0">{item.studentId}</span>
+                                  <span>•</span>
+                                  <span className="truncate">{item.major}</span>
+                                </div>
                               </div>
                             </div>
                           </div>
-                        </div>
 
-                        {/* Cột 2: Thời gian & Lịch sử (2 cols) */}
-                        <div className="col-span-3 flex flex-col gap-1 text-[11px] pr-2">
-                          <div className="flex items-center gap-1.5 text-foreground font-medium">
-                            <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                            <span>Đăng ký: {item.registeredAt || 'Chưa cập nhật'}</span>
-                          </div>
-                          <div className="text-muted-foreground whitespace-nowrap">
-                            {saved?.entryCheckInTime || saved?.checkOutTime ? (
-                              <span>
-                                Vào: {saved.entryCheckInTime || '—'}{' '}
-                                <span className="px-1 text-muted-foreground/60">·</span> Ra:{' '}
-                                {saved.checkOutTime || '—'}
-                              </span>
-                            ) : (
-                              <span>—</span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Cột 3: Tiến độ phiên điểm danh / Minh chứng (2 cols) */}
-                        <div className="col-span-3 text-xs">
-                          <div className="flex flex-col items-start gap-2">
-                            {!isStudentProof && (
-                              <div className="flex flex-col gap-1 text-muted-foreground">
+                          {/* Cột 2: Thời gian & Lịch sử (2 cols) */}
+                          <div className="col-span-3 flex flex-col gap-1 text-[11px] pr-2">
+                            <div className="flex items-center gap-1.5 text-foreground font-medium">
+                              <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              <span>Đăng ký: {item.registeredAt || 'Chưa cập nhật'}</span>
+                            </div>
+                            <div className="text-muted-foreground whitespace-nowrap">
+                              {saved?.entryCheckInTime || saved?.checkOutTime ? (
                                 <span>
-                                  Check-in:{' '}
-                                  {saved?.entryCheckInTime ||
-                                  isAttendanceStarted(saved?.status ?? '')
-                                    ? 'Đã vào'
-                                    : 'Chưa'}
+                                  Vào: {saved.entryCheckInTime || '—'}{' '}
+                                  <span className="px-1 text-muted-foreground/60">·</span> Ra:{' '}
+                                  {saved.checkOutTime || '—'}
                                 </span>
-                                <span>
-                                  Check-out:{' '}
-                                  {saved?.checkOutTime || isAttendanceComplete(saved?.status ?? '')
-                                    ? 'Đã ra'
-                                    : 'Chưa'}
-                                </span>
-                              </div>
-                            )}
-                            {hasCheckInPhoto && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="gap-1.5 text-xs"
-                                onClick={() => setReviewingId(item.id)}
-                              >
-                                <Eye className="h-3.5 w-3.5" />
-                                Xem ảnh
-                              </Button>
-                            )}
-                            {isStudentProof && !hasCheckInPhoto && (
-                              <span className="text-xs text-muted-foreground">Chưa gửi hình</span>
-                            )}
+                              ) : (
+                                <span>—</span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Cột 3: Tiến độ phiên điểm danh / Minh chứng (2 cols) */}
+                          <div className="col-span-3 text-xs">
+                            <div className="flex flex-col items-start gap-2">
+                              {!isStudentProof && (
+                                <div className="flex flex-col gap-1 text-muted-foreground">
+                                  <span>
+                                    Check-in:{' '}
+                                    {saved?.entryCheckInTime ||
+                                    isAttendanceStarted(saved?.status ?? '')
+                                      ? 'Đã vào'
+                                      : 'Chưa'}
+                                  </span>
+                                  <span>
+                                    Check-out:{' '}
+                                    {saved?.checkOutTime ||
+                                    isAttendanceComplete(saved?.status ?? '')
+                                      ? 'Đã ra'
+                                      : 'Chưa'}
+                                  </span>
+                                </div>
+                              )}
+                              {hasCheckInPhoto && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="gap-1.5 text-xs"
+                                  onClick={() => setReviewingId(item.id)}
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                  Xem ảnh
+                                </Button>
+                              )}
+                              {isStudentProof && !hasCheckInPhoto && (
+                                <span className="text-xs text-muted-foreground">Chưa gửi hình</span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Cột 4: Trạng thái (2 cols) */}
+                          <div className="col-span-2 flex justify-center">
+                            <AttendanceStatusBadge
+                              item={saved ?? item}
+                              isStudentProof={isStudentProof}
+                            />
                           </div>
                         </div>
-
-                        {/* Cột 4: Trạng thái (2 cols) */}
-                        <div className="col-span-2 flex justify-center">
-                          {getResultBadge(saved ?? item)}
-                        </div>
-                      </div>
-                    )
-                  })
-                )}
+                      )
+                    })
+                  )}
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 

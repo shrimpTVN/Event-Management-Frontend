@@ -5,6 +5,8 @@ import {
 import { createEventFilterMatcher } from '@/features/events/utils/eventFilters'
 import type { EventFilterFormValues } from '@/features/events/components/EventFilterModal'
 import { eventFilterOptionsService } from '@/features/events/services/eventFilterOptionsService'
+import { matchesPageSearch } from '@/shared/components/layout/MobileSubpageHeader'
+import { profileService } from '@/features/profile'
 import { Tooltip } from '@/components/ui/tooltip'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
@@ -13,10 +15,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { useAuthStore } from '@/features/auth'
-import { apiClient } from '@/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fanpageService } from '@/features/fanpage'
 import { isEventMatchingRegistrationStatus } from '@/features/events/services/eventService'
+import {
+  followedFanpagesQueryKey,
+  fetchFollowedFanpages,
+} from '@/shared/services/followedFanpages'
+import { userRegistrationsQueryOptions } from '@/shared/services/userRegistrations'
 import {
   StudentLeftSidebar,
   StudentRightSidebar,
@@ -66,16 +72,33 @@ export const HomePage: React.FC = () => {
 
   const { isAuthenticated, user, token } = useAuthStore()
   const viewUserKey = isAuthenticated ? String(user?.id ?? user?.email ?? 'auth') : null
+  const { data: myProfile } = useQuery({
+    queryKey: ['profile', 'me'],
+    queryFn: async () => {
+      try {
+        return await profileService.getMyProfile()
+      } catch {
+        return null
+      }
+    },
+    enabled: isAuthenticated,
+    staleTime: 5 * 60_000,
+  })
   const scrollContainerRef = useRef<HTMLElement | null>(null)
   const feedListRef = useRef<HTMLDivElement | null>(null)
 
-  const { data: events = [], isLoading } = useQuery({
-    queryKey: ['events', 'feed'],
+  const {
+    data: events = [],
+    isLoading: isFeedLoading,
+    isError: isFeedError,
+    refetch: refetchFeed,
+  } = useQuery({
+    queryKey: ['events', 'feed', 'PUBLISHED'],
     queryFn: () => eventService.getEvents({ statuses: ['PUBLISHED'] }),
   })
 
   // Fetch personalized event recommendations for authenticated student
-  const { data: recommendedEvents = [], isLoading: isLoadingRecommendations } = useQuery<Event[]>({
+  const { data: recommendedEvents = [] } = useQuery<Event[]>({
     queryKey: ['events', 'recommendations', isAuthenticated],
     queryFn: async () => {
       if (!isAuthenticated) return []
@@ -102,19 +125,10 @@ export const HomePage: React.FC = () => {
     return map
   }, [recommendedEvents])
 
-  // Fetch followed fanpages for the user to accurately mark follow state
-  const { data: followedFanpages = [] } = useQuery<any[]>({
-    queryKey: ['fanpages', 'sidebar', isAuthenticated],
-    queryFn: async () => {
-      if (!isAuthenticated) return []
-      try {
-        const res: any = await apiClient.get('/fanpages/following', { params: { size: 50 } })
-        const list = res?.content || res?.data || (Array.isArray(res) ? res : [])
-        return list
-      } catch {
-        return []
-      }
-    },
+  // Fetch followed fanpages using shared normalized query key & shape across Home/Detail/Sidebar
+  const { data: followedFanpages = [] } = useQuery({
+    queryKey: followedFanpagesQueryKey(isAuthenticated),
+    queryFn: () => (isAuthenticated ? fetchFollowedFanpages() : Promise.resolve([])),
     enabled: isAuthenticated,
   })
 
@@ -140,48 +154,14 @@ export const HomePage: React.FC = () => {
     return new Set(storedEvents.map((e) => String(e.id)))
   }, [storedEvents])
 
-  // Fetch registered events for the user to accurately mark isRegistered and registrationStatus state
-  const { data: userRegistrations = [] } = useQuery<any[]>({
-    queryKey: ['registrations', 'me', isAuthenticated],
-    queryFn: async () => {
-      if (!isAuthenticated) return []
-      try {
-        const [historyRes, upcomingRes] = await Promise.allSettled([
-          apiClient.get('/registrations/me/history', { params: { size: 100 } }),
-          apiClient.get('/registrations/me/upcoming'),
-        ])
-        const historyVal = historyRes.status === 'fulfilled' ? (historyRes.value as any) : null
-        const upcomingVal = upcomingRes.status === 'fulfilled' ? (upcomingRes.value as any) : null
-
-        const historyList =
-          historyVal?.content || historyVal?.data?.content || historyVal?.data || []
-        const upcomingList =
-          upcomingVal?.content || upcomingVal?.data?.content || upcomingVal?.data || []
-
-        const combined = [
-          ...(Array.isArray(historyList) ? historyList : []),
-          ...(Array.isArray(upcomingList) ? upcomingList : []),
-        ]
-        return combined
-      } catch {
-        return []
-      }
-    },
-    enabled: isAuthenticated,
-  })
+  // Fetch registered events using shared user-scoped query (loads all pages, rejects on source failure)
+  const { data: registeredStatusMap = {} } = useQuery(
+    userRegistrationsQueryOptions(isAuthenticated, user?.id)
+  )
 
   const registeredEventMap = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const r of userRegistrations) {
-      const eid = String(r.eventId || r.id)
-      const status = String(r.status || 'REGISTERED').toUpperCase()
-      // Bất kỳ trạng thái nào ngoài CANCELLED đều có nghĩa là sinh viên đã đăng ký sự kiện này
-      if (status !== 'CANCELLED') {
-        map.set(eid, status)
-      }
-    }
-    return map
-  }, [userRegistrations])
+    return new Map<string, string>(Object.entries(registeredStatusMap))
+  }, [registeredStatusMap])
 
   const eventsWithFollowState = useMemo(() => {
     return events.map((evt) => {
@@ -215,17 +195,6 @@ export const HomePage: React.FC = () => {
     isAuthenticated,
   ])
 
-  const handleTabChange = (tab: FeedTabType) => {
-    setActiveTab(tab)
-    if (filterValues.feedScope) {
-      setFilterValues((prev) => {
-        const next = { ...prev }
-        delete next.feedScope
-        return next
-      })
-    }
-  }
-
   // HomePage only displays events currently open for registration
   const openRegistrationEvents = useMemo(
     () =>
@@ -235,27 +204,9 @@ export const HomePage: React.FC = () => {
     [eventsWithFollowState]
   )
 
-  const activeFeedScope = filterValues.feedScope || (activeTab !== 'DISCOVER' ? activeTab : undefined)
-
-  // Filter & rank events by selected feed tab (or feedScope in filter values)
   const tabEvents = useMemo(() => {
-    if (activeFeedScope === 'FOLLOWING') {
+    if (activeTab === 'FOLLOWING') {
       return openRegistrationEvents.filter((evt) => evt.isFollowed === true)
-    }
-    if (activeFeedScope === 'RECOMMENDED') {
-      if (isAuthenticated && recommendationMap.size > 0) {
-        return openRegistrationEvents
-          .filter((evt) => recommendationMap.has(String(evt.id)))
-          .sort(
-            (a, b) =>
-              (recommendationMap.get(String(a.id))?.rankIndex ?? Number.MAX_SAFE_INTEGER) -
-              (recommendationMap.get(String(b.id))?.rankIndex ?? Number.MAX_SAFE_INTEGER)
-          )
-      }
-      if (!isAuthenticated) {
-        return openRegistrationEvents.filter((evt) => Boolean(evt.pointsReward))
-      }
-      return []
     }
     // DISCOVER: prioritize personalized recommended events at top, then remaining open events
     if (isAuthenticated && recommendationMap.size > 0) {
@@ -269,32 +220,30 @@ export const HomePage: React.FC = () => {
       })
     }
     return openRegistrationEvents
-  }, [openRegistrationEvents, activeFeedScope, isAuthenticated, recommendationMap])
+  }, [openRegistrationEvents, activeTab, isAuthenticated, recommendationMap])
 
-  const isFeedLoading =
-    isLoading || (activeFeedScope === 'RECOMMENDED' && isAuthenticated && isLoadingRecommendations)
-
-  const filteredEvents = tabEvents.filter(createEventFilterMatcher(filterValues, filterOptions))
+  const filteredEvents = tabEvents.filter(
+    createEventFilterMatcher(filterValues, filterOptions, undefined, {
+      userSchoolId: myProfile?.schoolId,
+      userSchoolName: myProfile?.faculty,
+    })
+  )
 
   const searchedEvents = useMemo(() => {
     if (!searchQuery.trim()) return filteredEvents
-    const q = searchQuery.toLowerCase().trim()
     return filteredEvents.filter((event) => {
-      const title = (event.title || '').toLowerCase()
-      const org = (event.organizerName || '').toLowerCase()
-      const desc = (event.description || '').toLowerCase()
       const locStr =
         typeof event.location === 'string'
           ? event.location
           : `${event.location?.address || ''} ${event.location?.city || ''}`
-      const loc = locStr.toLowerCase()
-      const category = (event.category || event.eventTypeName || '').toLowerCase()
-      return (
-        title.includes(q) ||
-        org.includes(q) ||
-        desc.includes(q) ||
-        loc.includes(q) ||
-        category.includes(q)
+      return matchesPageSearch(
+        searchQuery,
+        event.title,
+        event.organizerName,
+        event.description,
+        locStr,
+        event.category,
+        event.eventTypeName
       )
     })
   }, [filteredEvents, searchQuery])
@@ -367,21 +316,24 @@ export const HomePage: React.FC = () => {
   }, [isAuthenticated, viewUserKey, token, queryClient])
 
   const handleRegister = (eventId: string) => {
-    queryClient.setQueryData(['events', 'feed'], (old: Event[] = []) =>
+    queryClient.setQueryData(['events', 'feed', 'PUBLISHED'], (old: Event[] = []) =>
       old.map((evt) =>
         String(evt.id) === String(eventId)
           ? {
-              ...evt,
-              isRegistered: true,
-              registeredCount: (evt.registeredCount || 0) + 1,
-            }
+            ...evt,
+            isRegistered: true,
+            registeredCount: (evt.registeredCount || 0) + 1,
+          }
           : evt
       )
     )
-    queryClient.setQueryData(['registrations', 'me', isAuthenticated], (old: any[] = []) => [
-      ...(Array.isArray(old) ? old : []),
-      { eventId: Number(eventId), status: 'REGISTERED' },
-    ])
+    queryClient.setQueriesData<Record<string, string>>(
+      { queryKey: ['registrations', 'me'] },
+      (old) => ({
+        ...(old && !Array.isArray(old) ? old : {}),
+        [String(eventId)]: 'REGISTERED',
+      })
+    )
     queryClient.invalidateQueries({ queryKey: ['events'], refetchType: 'none' })
     queryClient.invalidateQueries({ queryKey: ['events', 'recommendations'] })
     queryClient.invalidateQueries({ queryKey: ['registrations'] })
@@ -390,21 +342,25 @@ export const HomePage: React.FC = () => {
   }
 
   const handleCancelRegister = (eventId: string) => {
-    queryClient.setQueryData(['events', 'feed'], (old: Event[] = []) =>
+    queryClient.setQueryData(['events', 'feed', 'PUBLISHED'], (old: Event[] = []) =>
       old.map((evt) =>
         String(evt.id) === String(eventId)
           ? {
-              ...evt,
-              isRegistered: false,
-              registeredCount: Math.max(0, (evt.registeredCount || 1) - 1),
-            }
+            ...evt,
+            isRegistered: false,
+            registeredCount: Math.max(0, (evt.registeredCount || 1) - 1),
+          }
           : evt
       )
     )
-    queryClient.setQueryData(['registrations', 'me', isAuthenticated], (old: any[] = []) =>
-      (Array.isArray(old) ? old : []).filter(
-        (r: any) => String(r.eventId || r.id) !== String(eventId)
-      )
+    queryClient.setQueriesData<Record<string, string>>(
+      { queryKey: ['registrations', 'me'] },
+      (old) => {
+        if (!old || Array.isArray(old)) return old
+        const next = { ...old }
+        delete next[String(eventId)]
+        return next
+      }
     )
     queryClient.invalidateQueries({ queryKey: ['events'], refetchType: 'none' })
     queryClient.invalidateQueries({ queryKey: ['events', 'recommendations'] })
@@ -417,7 +373,7 @@ export const HomePage: React.FC = () => {
     const isCurrentlySaved = storedEventIds.has(String(eventId))
     const nextSavedState = !isCurrentlySaved
 
-    queryClient.setQueryData(['events', 'feed'], (old: Event[] = []) =>
+    queryClient.setQueryData(['events', 'feed', 'PUBLISHED'], (old: Event[] = []) =>
       old.map((evt) =>
         String(evt.id) === String(eventId) ? { ...evt, isSaved: nextSavedState } : evt
       )
@@ -443,7 +399,7 @@ export const HomePage: React.FC = () => {
     const isCurrentlyFollowed = followedFanpageIds.has(String(organizerId))
     const nextState = !isCurrentlyFollowed
 
-    queryClient.setQueryData(['events', 'feed'], (old: Event[] = []) =>
+    queryClient.setQueryData(['events', 'feed', 'PUBLISHED'], (old: Event[] = []) =>
       old.map((evt) => (evt.organizerId === organizerId ? { ...evt, isFollowed: nextState } : evt))
     )
 
@@ -514,8 +470,11 @@ export const HomePage: React.FC = () => {
                   values={filterValues}
                   onChange={setFilterValues}
                   options={filterOptions}
-                  events={tabEvents}
                   hideStatusFilter
+                  hideTermFilter
+                  showStudentQuickFilters
+                  canFilterMySchool={Boolean(myProfile?.schoolId || myProfile?.faculty)}
+                  mySchoolLabel={myProfile?.faculty || undefined}
                   showLabelOnMobile
                   className="h-10 shrink-0 px-2.5 sm:px-3 rounded-xl shadow-2xs"
                 />
@@ -524,14 +483,17 @@ export const HomePage: React.FC = () => {
               /* Desktop Feed Filter Tabs & View switcher (>= 768px) */
               <div className="flex min-w-0 items-center justify-between gap-3">
                 <div className="w-auto flex-1 min-w-0">
-                  <FeedTabs activeTab={activeTab} onTabChange={handleTabChange} />
+                  <FeedTabs activeTab={activeTab} onTabChange={setActiveTab} />
                 </div>
                 <EventFilterButton
                   values={filterValues}
                   onChange={setFilterValues}
                   options={filterOptions}
-                  events={tabEvents}
                   hideStatusFilter
+                  hideTermFilter
+                  showStudentQuickFilters
+                  canFilterMySchool={Boolean(myProfile?.schoolId || myProfile?.faculty)}
+                  mySchoolLabel={myProfile?.faculty || undefined}
                   className="h-9"
                 />
                 <div
@@ -616,6 +578,27 @@ export const HomePage: React.FC = () => {
                     </div>
                   ))}
                 </div>
+              ) : isFeedError ? (
+                <div
+                  role="alert"
+                  className="rounded-2xl border border-destructive/30 bg-card p-8 sm:p-10 text-center flex flex-col items-center justify-center gap-3"
+                >
+                  <h3 className="font-semibold text-foreground text-base">
+                    Không thể tải danh sách sự kiện
+                  </h3>
+                  <p className="text-xs text-muted-foreground max-w-sm">
+                    Đã xảy ra lỗi khi kết nối đến máy chủ. Vui lòng thử lại.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void refetchFeed()}
+                    className="mt-1"
+                  >
+                    Thử lại
+                  </Button>
+                </div>
               ) : searchedEvents.length > 0 ? (
                 searchedEvents.map((event) => (
                   <EventFeedCard
@@ -658,11 +641,8 @@ export const HomePage: React.FC = () => {
                   ) : (
                     <div className="flex flex-col items-center gap-3">
                       <p className="text-xs text-muted-foreground max-w-sm">
-                        {activeFeedScope === 'RECOMMENDED'
-                          ? isAuthenticated
-                            ? 'Hiện chưa có sự kiện gợi ý mới nào chưa đăng ký phù hợp với tiến độ ĐRL/SV5T của bạn. Hãy xem thêm ở tab Khám phá hoặc trang Tìm kiếm.'
-                            : 'Trang chủ chỉ hiển thị các sự kiện đang mở đăng ký. Đăng nhập để nhận gợi ý cá nhân hóa theo điểm rèn luyện và Sinh viên 5 tốt.'
-                          : 'Trang chủ chỉ hiển thị các sự kiện đang mở đăng ký. Bạn có thể xem các sự kiện đã đóng hoặc đã kết thúc tại trang Tìm kiếm.'}
+                        Trang chủ chỉ hiển thị các sự kiện đang mở đăng ký. Bạn có thể xem các sự
+                        kiện đã đóng hoặc đã kết thúc tại trang Tìm kiếm.
                       </p>
                       <Link
                         to="/events"

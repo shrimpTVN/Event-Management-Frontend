@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import * as Dialog from '@radix-ui/react-dialog'
 import React, { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -6,20 +7,22 @@ import {
   Loader2,
   ChevronDown,
   ChevronUp,
-  AlertCircle,
   CalendarCheck,
   Ban,
   GraduationCap,
+  X,
 } from 'lucide-react'
 import { apiClient } from '@/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth'
 import { canCancelRegistration } from '@/shared/utils/registrationEligibility'
+import { getApiErrorCode, resolveApiErrorMessage } from '@/shared/utils/apiError'
 import { useTimeBoundary } from '@/shared/hooks/useTimeBoundary'
 
 export interface RegisterButtonProps {
   eventId: string | number
   eventTitle?: string
+  schoolName?: string
   dateClose?: string | null
   isRegistered?: boolean
   registrationStatus?: 'REGISTERED' | 'CHECKED_IN' | 'COMPLETED' | 'CANCELLED' | string
@@ -42,6 +45,7 @@ export interface RegisterButtonProps {
 export const RegisterButton: React.FC<RegisterButtonProps> = ({
   eventId,
   eventTitle,
+  schoolName,
   dateClose,
   isRegistered: initialRegistered = false,
   registrationStatus: initialStatus,
@@ -68,9 +72,11 @@ export const RegisterButton: React.FC<RegisterButtonProps> = ({
   const [errorModal, setErrorModal] = useState<{
     isOpen: boolean
     message: string
+    requiresProfile?: boolean
   }>({
     isOpen: false,
     message: '',
+    requiresProfile: false,
   })
   const [showCancelConfirm, setShowCancelConfirm] = useState(false)
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties | null>(null)
@@ -200,34 +206,41 @@ export const RegisterButton: React.FC<RegisterButtonProps> = ({
       onRegisterSuccess?.()
     } catch (err: any) {
       console.error('Registration failed:', err)
-      const rawMsg = (err?.response?.data?.message || err?.message || '').toString()
-      let serverMsg =
-        'Đã có lỗi xảy ra trong quá trình đăng ký sự kiện. Vui lòng thử lại sau hoặc liên hệ Ban tổ chức.'
+      const code = getApiErrorCode(err)
+      const rawMsg = (err?.response?.data?.message || '').toString().toLowerCase()
 
-      // Nếu hệ thống yêu cầu thông tin sinh viên trước khi đăng ký
-      if (
-        rawMsg.toLowerCase().includes('profile') ||
-        rawMsg.toLowerCase().includes('student profile') ||
-        rawMsg.toLowerCase().includes('thông tin cá nhân') ||
-        rawMsg.toLowerCase().includes('hồ sơ')
-      ) {
+      if (code === 'USER.001' || rawMsg.includes('student profile')) {
         useAuthStore.getState().updateUser({ isProfileComplete: false })
         setShowProfilePrompt(true)
         return
       }
 
-      if (rawMsg.includes('had registered') || rawMsg.includes('already registered')) {
-        serverMsg = 'Bạn đã đăng ký tham gia sự kiện này rồi!'
+      if (code === 'EVENT.006' || rawMsg.includes('had registered') || rawMsg.includes('already registered')) {
         setIsRegistered(true)
-      } else if (rawMsg.includes('not open yet') || rawMsg.includes('already closed')) {
-        serverMsg = 'Sự kiện hiện chưa mở đăng ký hoặc đã hết thời hạn đăng ký!'
-      } else if (rawMsg) {
-        serverMsg = rawMsg
+      }
+
+      let message: string
+      let requiresProfile = false
+
+      if (rawMsg.includes('only open to students from the designated school')) {
+        message = schoolName
+          ? `Sự kiện này chỉ dành cho sinh viên thuộc ${schoolName}.`
+          : 'Sự kiện này chỉ dành cho sinh viên thuộc khoa/trường được chỉ định.'
+      } else if (rawMsg.includes('update your gender')) {
+        message =
+          'Vui lòng cập nhật giới tính (Nam hoặc Nữ) trong hồ sơ trước khi đăng ký sự kiện này.'
+        requiresProfile = true
+      } else {
+        message = resolveApiErrorMessage(
+          err,
+          'Đã có lỗi xảy ra trong quá trình đăng ký sự kiện. Vui lòng thử lại sau hoặc liên hệ Ban tổ chức.'
+        )
       }
 
       setErrorModal({
         isOpen: true,
-        message: serverMsg,
+        message,
+        requiresProfile,
       })
     } finally {
       setIsLoading(false)
@@ -257,16 +270,13 @@ export const RegisterButton: React.FC<RegisterButtonProps> = ({
       onCancelSuccess?.()
     } catch (err: any) {
       console.error('Cancel registration failed:', err)
-      const rawMsg = err?.response?.data?.message || err?.message || ''
-      let serverMsg = 'Không thể hủy đăng ký sự kiện. Vui lòng thử lại sau!'
-      if (rawMsg.includes('after event close')) {
-        serverMsg = 'Không thể hủy đăng ký sau khi sự kiện đã đóng hạn!'
-      } else if (rawMsg) {
-        serverMsg = rawMsg
-      }
       setErrorModal({
         isOpen: true,
-        message: serverMsg,
+        message: resolveApiErrorMessage(
+          err,
+          'Không thể hủy đăng ký sự kiện. Vui lòng thử lại sau!'
+        ),
+        requiresProfile: false,
       })
     } finally {
       setIsLoading(false)
@@ -315,8 +325,12 @@ export const RegisterButton: React.FC<RegisterButtonProps> = ({
             : 'Không thể đăng ký'
         : label || 'Đăng ký ngay'
 
+  const isFullWidth = /(^|\s)w-full(\s|$)/.test(className)
+
   return (
-    <div className="relative inline-block text-left select-none">
+    <div
+      className={`relative ${isFullWidth ? 'block w-full' : 'inline-block'} text-left select-none`}
+    >
       {/* 1. Main Button */}
       <Button
         variant="ghost"
@@ -482,63 +496,64 @@ export const RegisterButton: React.FC<RegisterButtonProps> = ({
         )}
 
       {/* 4. Modal popup thông báo thất bại */}
-      {errorModal.isOpen &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
-            onClick={() => setErrorModal({ isOpen: false, message: '' })}
-          >
-            <div
-              className="bg-card text-card-foreground border border-border w-full max-w-sm rounded-xl p-5 shadow-2xl flex flex-col gap-4 animate-in zoom-in-95 duration-150 select-text"
-              role="dialog"
-              aria-modal="true"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-start gap-3.5">
-                <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
-                  <AlertCircle className="h-5 w-5" />
-                </div>
-                <div className="space-y-1 text-left flex-1 min-w-0">
-                  <h3 className="font-bold text-base text-foreground font-heading">
-                    Đăng ký không thành công
-                  </h3>
-                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                    {errorModal.message}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border/60">
-                {(errorModal.message.toLowerCase().includes('profile') ||
-                  errorModal.message.toLowerCase().includes('thông tin') ||
-                  errorModal.message.toLowerCase().includes('hồ sơ')) && (
-                  <Button
-                    variant="ghost"
-                    type="button"
-                    onClick={() => {
-                      setErrorModal({ isOpen: false, message: '' })
-                      navigate(
-                        `/onboarding/student?redirect=${encodeURIComponent(window.location.pathname)}`
-                      )
-                    }}
-                    className="px-4 py-1.5 bg-[#1F5CA9] hover:bg-[#1B4B8A] text-white text-xs sm:text-sm font-semibold rounded-md transition-colors cursor-pointer"
-                  >
-                    Cập nhật thông tin ngay
-                  </Button>
-                )}
+      <Dialog.Root
+        open={errorModal.isOpen}
+        onOpenChange={(open) => {
+          if (!open) setErrorModal({ isOpen: false, message: '' })
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[99998] bg-black/50" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-[99999] flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-xl border border-border bg-background p-5 text-foreground shadow-xl focus:outline-none">
+            <div className="flex items-center justify-between gap-3">
+              <Dialog.Title className="font-heading text-base font-semibold text-foreground">
+                Đăng ký không thành công
+              </Dialog.Title>
+              <Dialog.Close asChild>
                 <Button
-                  variant="ghost"
                   type="button"
-                  onClick={() => setErrorModal({ isOpen: false, message: '' })}
-                  className="px-4 py-1.5 border border-border hover:bg-muted text-xs sm:text-sm font-medium rounded-md transition-colors cursor-pointer"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Đóng"
+                  className="-mr-1.5 h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
                 >
-                  Đã hiểu
+                  <X className="h-4 w-4" />
                 </Button>
-              </div>
+              </Dialog.Close>
             </div>
-          </div>,
-          document.body
-        )}
+            <Dialog.Description className="text-sm leading-relaxed text-muted-foreground text-pretty">
+              {errorModal.message}
+            </Dialog.Description>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {errorModal.requiresProfile && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-9"
+                  onClick={() => {
+                    setErrorModal({ isOpen: false, message: '' })
+                    navigate(
+                      `/onboarding/student?redirect=${encodeURIComponent(window.location.pathname)}`
+                    )
+                  }}
+                >
+                  Cập nhật hồ sơ
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant={errorModal.requiresProfile ? 'outline' : 'default'}
+                size="sm"
+                className="h-9 px-4"
+                onClick={() => setErrorModal({ isOpen: false, message: '' })}
+              >
+                Đã hiểu
+              </Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       {/* 5. Modal yêu cầu hoàn thiện thông tin sinh viên trước khi đăng ký sự kiện */}
       {showProfilePrompt &&

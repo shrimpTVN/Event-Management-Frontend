@@ -225,7 +225,7 @@ describe('AccountNavigationPopup', () => {
       id: '99',
       email: 'organizer@ctu.edu.vn',
       name: 'Nguyễn Minh Anh',
-      role: RoleEnum.ADMIN,
+      role: RoleEnum.FANPAGE_ADMIN,
       createdAt: '2026-01-01',
     }
 
@@ -252,7 +252,7 @@ describe('AccountNavigationPopup', () => {
       id: '99',
       email: 'organizer@ctu.edu.vn',
       name: 'Nguyễn Minh Anh',
-      role: RoleEnum.ADMIN,
+      role: RoleEnum.FANPAGE_ADMIN,
       createdAt: '2026-01-01',
     }
 
@@ -301,5 +301,112 @@ describe('AccountNavigationPopup', () => {
     // On /fanpage/1 (public fanpage view), active profile must be the student, NOT a fanpage workspace!
     expect(screen.getByText('Đoàn Tài Lộc')).toBeInTheDocument()
     expect(screen.getByText('MSSV: B2300000')).toBeInTheDocument()
+  })
+
+  it('preserves userFanpagesStore and shows retry alert when getAvailableFanpages fails', async () => {
+    const { useUserFanpagesStore } = await import('@/features/fanpage/store/userFanpagesStore')
+    const { fanpageAdminService } = await import('@/features/fanpage-admin')
+    useUserFanpagesStore.getState().setMyFanpages([
+      { id: '99', name: 'CLB Đã Lưu', role: 'Quản trị viên' },
+    ])
+    const spy = vi
+      .spyOn(fanpageAdminService, 'getAvailableFanpages')
+      .mockRejectedValue(new Error('Network error'))
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/']}>
+          <AccountNavigationPopup
+            isOpen={true}
+            onClose={vi.fn()}
+            onLogout={vi.fn()}
+            user={{
+              id: 'err-student',
+              email: 'err@student.ctu.edu.vn',
+              name: 'Sinh viên lỗi',
+              role: RoleEnum.STUDENT,
+              createdAt: '2026-01-01',
+            }}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    expect(await screen.findByText('Không tải được danh sách fanpage.')).toBeInTheDocument()
+    expect(useUserFanpagesStore.getState().myFanpages).toEqual([
+      { id: '99', name: 'CLB Đã Lưu', role: 'Quản trị viên' },
+    ])
+
+    spy.mockRestore()
+  })
+
+  it('shows only system admin identity and logout for super admin without fanpage membership UI', async () => {
+    const { fanpageAdminService } = await import('@/features/fanpage-admin')
+    const spy = vi.spyOn(fanpageAdminService, 'getAvailableFanpages')
+    const onLogout = vi.fn()
+    const onClose = vi.fn()
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/admin']}>
+          <AccountNavigationPopup
+            isOpen={true}
+            onClose={onClose}
+            onLogout={onLogout}
+            user={{
+              id: 'sa-1',
+              email: 'superadmin@gmail.com',
+              name: 'shrimp',
+              role: RoleEnum.ADMIN,
+              createdAt: '2026-01-01',
+            }}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    expect(screen.getByText('shrimp')).toBeInTheDocument()
+    expect(screen.getByText('Quản trị hệ thống')).toBeInTheDocument()
+    expect(screen.queryByText('Ban quản trị Fanpage')).not.toBeInTheDocument()
+    expect(screen.queryByText('Chuyển sang fanpage')).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Xem tất cả fanpage' })).not.toBeInTheDocument()
+    expect(spy).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Đăng xuất' }))
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(onLogout).toHaveBeenCalledOnce()
+
+    spy.mockRestore()
+  })
+
+  it('hides fanpage registration and hub links for super admin in accountPicker mode', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/admin']}>
+          <AccountNavigationPopup
+            isOpen
+            embedded
+            accountPicker
+            onClose={vi.fn()}
+            onLogout={vi.fn()}
+            user={{
+              id: 'sa-1',
+              email: 'superadmin@gmail.com',
+              name: 'shrimp',
+              role: RoleEnum.ADMIN,
+              createdAt: '2026-01-01',
+            }}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    expect(screen.getByText('shrimp')).toBeInTheDocument()
+    expect(screen.getByText('Quản trị hệ thống')).toBeInTheDocument()
+    expect(screen.queryByText('Đăng ký fanpage')).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Xem tất cả fanpage' })).not.toBeInTheDocument()
   })
 })

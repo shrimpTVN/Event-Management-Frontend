@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button'
 import { TextTooltip } from '@/components/ui/text-tooltip'
 import { Tooltip } from '@/components/ui/tooltip'
 import type { Event } from '../types/event.types'
+import { formatEventQuotaBase, getGenderQuota } from '../utils/eventQuota'
+import { GenderQuota } from './GenderQuota'
 import { RegistrationDeadline, type useRegistrationDeadline } from './RegistrationDeadline'
 
 interface EventListItemProps {
@@ -43,11 +45,14 @@ export function EventListItem({
         aria-label={`Xem sự kiện ${event.title}`}
         className="flex h-28 items-center justify-center overflow-hidden rounded-lg bg-muted sm:row-span-2 sm:h-36"
       >
-        {event.bannerUrl ? (
-          <img src={event.bannerUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-        ) : (
-          <ImageIcon className="h-7 w-7 text-muted-foreground/60" aria-hidden="true" />
-        )}
+        {(() => {
+          const thumbnailUrl = event.bannerUrl || event.organizerAvatarUrl
+          return thumbnailUrl ? (
+            <img src={thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ) : (
+            <ImageIcon className="h-7 w-7 text-muted-foreground/60" aria-hidden="true" />
+          )
+        })()}
       </Link>
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
@@ -112,7 +117,11 @@ export function EventListItem({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <Users className="h-3.5 w-3.5" />
-              {event.capacity > 0 ? `${event.registeredCount}/${event.capacity}` : 'Không giới hạn'}
+              {getGenderQuota(event) ? (
+                <GenderQuota source={event} />
+              ) : (
+                formatEventQuotaBase(event, { compact: true })
+              )}
             </span>
             <RegistrationDeadline info={deadline} isRegistered={event.isRegistered} />
           </div>

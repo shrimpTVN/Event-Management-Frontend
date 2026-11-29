@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { MapPin, Calendar as CalendarIcon, Tag, Users } from 'lucide-react'
 import { formatDate, formatCurrency } from '@/shared'
 import type { Event } from '../types/event.types'
+import { formatEventQuotaBase, getGenderQuota } from '../utils/eventQuota'
+import { GenderQuota } from './GenderQuota'
 
 interface EventCardProps {
   event: Event
@@ -38,13 +40,11 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
           </div>
           <div className="flex items-center gap-1.5">
             <Users className="h-3.5 w-3.5 text-primary" />
-            <span>
-              {event.capacity > 0
-                ? `${event.registeredCount || 0}/${event.capacity} sinh viên`
-                : (event.registeredCount || 0) > 0
-                  ? `${event.registeredCount} sinh viên`
-                  : 'Không giới hạn'}
-            </span>
+            {getGenderQuota(event) ? (
+              <GenderQuota source={event} />
+            ) : (
+              <span>{formatEventQuotaBase(event)}</span>
+            )}
           </div>
         </div>
 

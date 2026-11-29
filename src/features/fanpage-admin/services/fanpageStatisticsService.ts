@@ -63,6 +63,26 @@ export interface FanpageDashboardData {
 }
 
 const count = z.number().int().nonnegative()
+const eventStatusFunnelSchema = z.object({
+  registeredCount: count,
+  selfCheckedInCount: count,
+  checkedInCount: count,
+  spendingConfirmCount: count,
+  confirmedCount: count,
+  completedCount: count,
+  absentCount: count,
+  cancelledCount: count,
+})
+const eventCheckInTimelineSchema = z.array(
+  z.object({
+    timeSlot: z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/),
+    checkInCount: count,
+  })
+)
+
+export const eventStatisticsKey = (fanpageId: string | number, eventId: string | number) =>
+  ['event-statistics', fanpageId, eventId] as const
+
 const absentRateSchema = z.object({
   month: z.number().int().min(1).max(12),
   monthName: z.string(),
@@ -226,6 +246,16 @@ export const fanpageStatisticsService = {
       await apiClient.get(`/fanpages/${fanpageId}/statistics/dashboard`, {
         params: { ...(year ? { year } : {}), ...(semesterId ? { semesterId } : {}) },
       })
+    ),
+
+  getEventStatusFunnel: async (fanpageId: string | number, eventId: string | number) =>
+    eventStatusFunnelSchema.parse(
+      await apiClient.get(`/fanpages/${fanpageId}/events/${eventId}/statistics/status-funnel`)
+    ),
+
+  getEventCheckInTimeline: async (fanpageId: string | number, eventId: string | number) =>
+    eventCheckInTimelineSchema.parse(
+      await apiClient.get(`/fanpages/${fanpageId}/events/${eventId}/statistics/timeline`)
     ),
 
   getEventOverview: async (
