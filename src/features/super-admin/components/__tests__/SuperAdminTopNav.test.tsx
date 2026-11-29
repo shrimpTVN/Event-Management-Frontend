@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { SuperAdminTopNav } from '../SuperAdminTopNav'
+import { SuperAdminSidebar } from '../SuperAdminSidebar'
 import { superAdminService } from '../../services/superAdminService'
 
 vi.mock('@/features/auth', () => ({
@@ -141,5 +142,14 @@ describe('SuperAdminTopNav', () => {
     const userRow = await screen.findByText('Nguyễn Văn A')
     fireEvent.click(userRow.closest('button')!)
     expect(onSelectUserResult).toHaveBeenCalledWith(expect.objectContaining({ id: '10' }))
+  })
+
+  it('does not render a link to the fanpage organizer workspace in SuperAdminSidebar', () => {
+    render(
+      <MemoryRouter>
+        <SuperAdminSidebar activeTab="overview" onSelectTab={vi.fn()} />
+      </MemoryRouter>
+    )
+    expect(screen.queryByText('Đến Ban tổ chức Fanpage')).not.toBeInTheDocument()
   })
 })

@@ -80,7 +80,8 @@ export function FanpageNotificationDropdown({
   if (!isOpen) return null
   const openNotification = (entry: NotificationFeedEntry) => {
     if (entry.unread) entry.notificationIds.forEach((id) => actions.markAsRead(id))
-    const destination = entry.notification && notificationPath(entry.notification)
+    const destination =
+      entry.notification && notificationPath(entry.notification, { context: 'fanpage-admin', fanpageId })
     if (destination) {
       navigate(destination)
       onClose()

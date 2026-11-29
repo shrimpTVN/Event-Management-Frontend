@@ -71,4 +71,26 @@ describe('SV5T event selection', () => {
     expect(close).toHaveBeenCalledOnce()
     expect(confirm).not.toHaveBeenCalled()
   })
+  it('replaces the selected criterion in single mode so exactly one ID is confirmed', async () => {
+    const confirm = vi.fn()
+    render(
+      <SelectSv5tCriteriaModal
+        isOpen
+        selectionMode="single"
+        onClose={vi.fn()}
+        onConfirm={confirm}
+        criterias={catalogue}
+      />
+    )
+    fireEvent.keyDown(screen.getByLabelText('Cấp xét'), { key: 'ArrowDown' })
+    fireEvent.click(await screen.findByRole('option', { name: 'Cấp ĐHCT' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tình nguyện tốt' }))
+    const choices = screen.getAllByRole('checkbox')
+    fireEvent.click(choices[0])
+    fireEvent.click(choices[1])
+    expect(choices[0]).toHaveAttribute('aria-checked', 'false')
+    expect(choices[1]).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận (1)' }))
+    expect(confirm).toHaveBeenCalledWith([expect.objectContaining({ id: 20 })])
+  })
 })

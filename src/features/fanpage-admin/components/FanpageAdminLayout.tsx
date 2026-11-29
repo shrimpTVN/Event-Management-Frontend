@@ -1,4 +1,15 @@
 import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import * as Dialog from '@radix-ui/react-dialog'
+import { LogOut, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useAuthStore } from '@/features/auth'
+import { authService } from '@/features/auth/services/authService'
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
+import { useScrollActivity } from '@/shared/hooks/useScrollActivity'
+import { MobileAccountMenu } from '@/shared/components/layout/MobileAccountMenu'
+import '@/shared/components/layout/studentMobileMenu.css'
 import type { FanpageSummary, AdminNavTab } from '../types/fanpageAdmin.types'
 import { FanpageAdminTopNav } from './FanpageAdminTopNav'
 import { FanpageAdminSidebar } from './FanpageAdminSidebar'
@@ -29,6 +40,24 @@ export const FanpageAdminLayout: React.FC<FanpageAdminLayoutProps> = ({
   children,
 }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const isPhone = useMediaQuery('(max-width: 767px)')
+  const onScroll = useScrollActivity(isPhone)
+  const { user, clearAuth } = useAuthStore()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  const handleLogout = async () => {
+    try {
+      await authService.logout()
+    } catch {
+      // Proceed local cleanup even if backend request fails
+    } finally {
+      queryClient.clear()
+      clearAuth()
+      setIsSidebarOpen(false)
+      navigate('/login', { replace: true })
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#F0F2F5] dark:bg-background flex flex-col">
@@ -60,33 +89,94 @@ export const FanpageAdminLayout: React.FC<FanpageAdminLayoutProps> = ({
           />
         </div>
 
-        {/* Mobile / Tablet Drawer Sidebar */}
-        {isSidebarOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
-            {/* Backdrop */}
-            <div
-              className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
-              onClick={() => setIsSidebarOpen(false)}
-            />
-
-            {/* Slide-out Sidebar Panel */}
-            <div className="relative w-[280px] max-w-[80vw] h-full bg-white dark:bg-card shadow-2xl z-10 animate-in slide-in-from-left duration-200">
-              <FanpageAdminSidebar
-                currentFanpage={currentFanpage}
-                availableFanpages={availableFanpages}
-                onSelectFanpage={(fp) => {
-                  onSelectFanpage(fp)
-                  setIsSidebarOpen(false)
+        {/* Mobile / Tablet Drawer Sidebar (matching StudentNavigationDrawer) */}
+        <Dialog.Root open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/50 lg:hidden" />
+            <Dialog.Content className="student-mobile-drawer fixed inset-y-0 left-0 z-[71] flex h-dvh w-[min(20rem,calc(100vw-3rem))] flex-col gap-4 overflow-hidden border-r border-border bg-background p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl lg:hidden">
+              <div className="flex shrink-0 items-center justify-between gap-3">
+                <Dialog.Title className="font-k2d text-lg font-semibold">Menu</Dialog.Title>
+                <Dialog.Close asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-11 w-11"
+                    aria-label="Đóng menu fanpage"
+                  >
+                    <X className="h-5 w-5" />
+                  </Button>
+                </Dialog.Close>
+              </div>
+              <Dialog.Description className="sr-only">
+                Tài khoản, chuyển đổi fanpage và điều hướng quản lý fanpage.
+              </Dialog.Description>
+              <div
+                className="mobile-menu-scrollbar min-h-0 flex flex-1 flex-col gap-4 overflow-y-auto overscroll-contain"
+                onScroll={onScroll}
+                role="region"
+                aria-label="Nội dung menu fanpage"
+                onClick={(event) => {
+                  if ((event.target as HTMLElement).closest('a[href]')) setIsSidebarOpen(false)
                 }}
-                activeTab={activeTab}
-                onSelectTab={(tab) => {
-                  onSelectTab?.(tab)
-                  setIsSidebarOpen(false)
-                }}
-              />
-            </div>
-          </div>
-        )}
+              >
+                {isPhone && user && (
+                  <MobileAccountMenu
+                    user={user}
+                    currentFanpageId={currentFanpage?.id}
+                    currentFanpageRole={currentFanpage?.role}
+                    currentFanpageName={currentFanpage?.name}
+                    currentFanpageAvatarUrl={currentFanpage?.avatarUrl}
+                    availableFanpages={availableFanpages}
+                    onSelectFanpage={(fp) => {
+                      onSelectFanpage(fp)
+                      setIsSidebarOpen(false)
+                    }}
+                    onProfileClick={() => {
+                      setIsSidebarOpen(false)
+                      if (onPersonalProfileClick) {
+                        onPersonalProfileClick()
+                      } else {
+                        const isAdminRole =
+                          currentFanpage?.role === 'Quản trị viên' ||
+                          currentFanpage?.role === 'ADMIN'
+                        navigate(
+                          `${isAdminRole ? '/fanpage/admin' : '/fanpage/workspace'}?tab=personal-profile`
+                        )
+                      }
+                    }}
+                    onCloseMenu={() => setIsSidebarOpen(false)}
+                  />
+                )}
+                <FanpageAdminSidebar
+                  mobile
+                  currentFanpage={currentFanpage}
+                  availableFanpages={availableFanpages}
+                  onSelectFanpage={(fp) => {
+                    onSelectFanpage(fp)
+                    setIsSidebarOpen(false)
+                  }}
+                  activeTab={activeTab}
+                  onSelectTab={(tab) => {
+                    onSelectTab?.(tab)
+                    setIsSidebarOpen(false)
+                  }}
+                />
+              </div>
+              {isPhone && user && (
+                <div className="shrink-0 border-t border-border pt-2">
+                  <Button
+                    variant="ghost"
+                    className="h-11 w-full justify-start gap-3 text-sm text-muted-foreground"
+                    onClick={handleLogout}
+                  >
+                    <LogOut className="h-5 w-5" />
+                    Đăng xuất
+                  </Button>
+                </div>
+              )}
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
 
         {/* Center Main Content Area */}
         <main className="flex-1 w-full min-w-0 p-4 sm:p-5 lg:py-5 lg:px-6 flex justify-center">

@@ -251,6 +251,39 @@ export function normalizeRegisteredEvent(
     ? raw.attendanceSessions
     : []
 
+  const rawEventPoints = Array.isArray(info.eventPoints)
+    ? info.eventPoints
+    : Array.isArray(raw.eventPoints)
+      ? raw.eventPoints
+      : []
+  const normalizedEventPoints = rawEventPoints
+    .map((ep: any) => ({
+      pointCategoryId: Number(ep.pointCategoryId),
+      pointCategoryName: ep.pointCategoryName || undefined,
+      point: Number(ep.point ?? 0),
+    }))
+    .filter((ep: { pointCategoryId: number }) => Number.isFinite(ep.pointCategoryId))
+
+  const eventTypeIdRaw = info.eventTypeId ?? raw.eventTypeId
+  const eventTypeId =
+    eventTypeIdRaw != null && Number.isFinite(Number(eventTypeIdRaw))
+      ? Number(eventTypeIdRaw)
+      : undefined
+  const criteriaIdRaw = info.criteriaId ?? raw.criteriaId
+  const criteriaId =
+    criteriaIdRaw != null && Number.isFinite(Number(criteriaIdRaw))
+      ? Number(criteriaIdRaw)
+      : undefined
+  const fanpageId = getFanpageId(raw) || undefined
+  const rawSemester = info.semester || raw.semester
+  const semesterIdRaw = rawSemester?.id ?? info.semesterId ?? raw.semesterId
+  const semesterId =
+    semesterIdRaw != null && Number.isFinite(Number(semesterIdRaw))
+      ? Number(semesterIdRaw)
+      : undefined
+  const academicYear =
+    rawSemester?.academicYear || info.academicYear || raw.academicYear || undefined
+
   return {
     id,
     userId: raw.userId,
@@ -283,6 +316,20 @@ export function normalizeRegisteredEvent(
     capacity: Number(info.capacity ?? raw.capacity ?? 0),
     registeredCount: Number(raw.registeredCount || 0),
     bannerUrl: info.bannerUrl || raw.bannerUrl || '',
+    eventTypeId,
+    eventTypeName: info.eventTypeName || raw.eventTypeName || undefined,
+    criteriaId,
+    fanpageId,
+    semesterId,
+    academicYear,
+    semester: rawSemester
+      ? {
+          id: rawSemester.id != null ? Number(rawSemester.id) : semesterId,
+          number: rawSemester.number != null ? Number(rawSemester.number) : undefined,
+          academicYear: rawSemester.academicYear || academicYear,
+        }
+      : undefined,
+    eventPoints: normalizedEventPoints.length > 0 ? normalizedEventPoints : undefined,
     registrationDate: raw.registrationDate || raw.regDate || '',
     attendanceSessions,
     canCancel:

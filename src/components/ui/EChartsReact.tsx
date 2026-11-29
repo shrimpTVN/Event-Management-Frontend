@@ -40,25 +40,44 @@ export const EChartsReact: React.FC<EChartsReactProps> = ({
 }) => {
   const chartRef = useRef<HTMLDivElement | null>(null)
   const chartInstance = useRef<ECharts | null>(null)
+  const hasEnteredViewRef = useRef(false)
+  const lastSizeRef = useRef<{ width: number; height: number } | null>(null)
 
   useEffect(() => {
     if (!chartRef.current) return
 
+    const element = chartRef.current
     if (!chartInstance.current) {
-      chartInstance.current = init(chartRef.current)
+      chartInstance.current = init(element)
+      lastSizeRef.current = { width: element.clientWidth, height: element.clientHeight }
     }
 
     const chart = chartInstance.current
-    const element = chartRef.current
     let mounted = true
-    let visible = !animateOnView || typeof IntersectionObserver === 'undefined'
+    let visible =
+      !animateOnView || hasEnteredViewRef.current || typeof IntersectionObserver === 'undefined'
     let fontsReady = !document.fonts || document.fonts.status === 'loaded'
     let drawn = false
-    let width = element.clientWidth
-    let height = element.clientHeight
+
+    const syncSize = () => {
+      if (chart.isDisposed()) return
+      const nextWidth = element.clientWidth
+      const nextHeight = element.clientHeight
+      const prev = lastSizeRef.current
+      if (!prev) {
+        lastSizeRef.current = { width: nextWidth, height: nextHeight }
+        return
+      }
+      // The initial ResizeObserver notification must not finish the entrance animation.
+      if (nextWidth === prev.width && nextHeight === prev.height) return
+      lastSizeRef.current = { width: nextWidth, height: nextHeight }
+      chart.resize()
+    }
+
     const draw = () => {
       if (!mounted || loading || !visible || !fontsReady || drawn || chart.isDisposed()) return
       drawn = true
+      syncSize()
       chart.hideLoading()
       chart.setOption(
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -80,16 +99,6 @@ export const EChartsReact: React.FC<EChartsReactProps> = ({
       draw()
     }
 
-    const handleResize = () => {
-      const nextWidth = element.clientWidth
-      const nextHeight = element.clientHeight
-      // The initial ResizeObserver notification must not finish the entrance animation.
-      if (nextWidth === width && nextHeight === height) return
-      width = nextWidth
-      height = nextHeight
-      chart.resize()
-    }
-
     // Wait for the font before drawing, so a second paint cannot interrupt the animation.
     void document.fonts?.ready.then(() => {
       fontsReady = true
@@ -97,36 +106,39 @@ export const EChartsReact: React.FC<EChartsReactProps> = ({
     })
 
     const intersectionObserver =
-      animateOnView && typeof IntersectionObserver !== 'undefined'
+      !visible && animateOnView && typeof IntersectionObserver !== 'undefined'
         ? new IntersectionObserver(
             (entries) => {
               if (!entries.some((entry) => entry.isIntersecting)) return
+              hasEnteredViewRef.current = true
               visible = true
               draw()
               intersectionObserver?.disconnect()
             },
-            { threshold: 0.15 }
+            { threshold: 0 }
           )
         : null
     intersectionObserver?.observe(element)
 
     const resizeObserver = new ResizeObserver(() => {
-      handleResize()
+      syncSize()
     })
 
-    resizeObserver.observe(chartRef.current)
-    window.addEventListener('resize', handleResize)
+    resizeObserver.observe(element)
+    window.addEventListener('resize', syncSize)
 
     return () => {
       mounted = false
       intersectionObserver?.disconnect()
       resizeObserver.disconnect()
-      window.removeEventListener('resize', handleResize)
+      window.removeEventListener('resize', syncSize)
     }
-  }, [option, loading, animateOnView])
+  }, [option, loading, animateOnView, style?.height, style?.width])
 
   useEffect(() => {
     return () => {
+      hasEnteredViewRef.current = false
+      lastSizeRef.current = null
       if (chartInstance.current) {
         chartInstance.current.dispose()
         chartInstance.current = null

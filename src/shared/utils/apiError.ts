@@ -67,6 +67,24 @@ const EXACT_OR_SUBSTRING_TRANSLATIONS: Array<[RegExp, string]> = [
   [/already a member|already invited/i, 'Người dùng này đã là thành viên hoặc đã được mời trước đó.'],
   [/you are not admin|not a member|access denied|insufficient permission/i, 'Bạn không có quyền thực hiện thao tác này.'],
   [/not open yet|already closed/i, 'Sự kiện hiện chưa mở đăng ký hoặc đã hết thời hạn đăng ký.'],
+  [
+    /only open to students from the designated school/i,
+    'Sự kiện này chỉ dành cho sinh viên thuộc khoa/trường được chỉ định.',
+  ],
+  [
+    /missing major or school information/i,
+    'Hồ sơ sinh viên chưa có thông tin ngành học hoặc khoa/trường. Vui lòng cập nhật hồ sơ trước khi đăng ký.',
+  ],
+  [
+    /update your gender to male or female/i,
+    'Vui lòng cập nhật giới tính (Nam hoặc Nữ) trong hồ sơ trước khi đăng ký sự kiện này.',
+  ],
+  [/slots for male participants are full/i, 'Chỉ tiêu tham gia dành cho sinh viên nam đã đủ.'],
+  [/slots for female participants are full/i, 'Chỉ tiêu tham gia dành cho sinh viên nữ đã đủ.'],
+  [
+    /can only cancel a registration that is currently registered/i,
+    'Chỉ có thể hủy đăng ký khi trạng thái hiện tại là đã đăng ký.',
+  ],
   [/event is full|event capacity is full/i, 'Sự kiện đã đủ số lượng người tham gia.'],
   [/slots for your gender are full/i, 'Chỉ tiêu tham gia theo giới tính của bạn đã đủ.'],
   [/had registered|already registered/i, 'Bạn đã đăng ký tham gia sự kiện này rồi.'],

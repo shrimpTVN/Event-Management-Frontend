@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import { Calendar, MapPin, Users, Award, ShieldCheck, Clock, Building } from 'lucide-react'
 import { formatDate } from '@/shared'
 import type { Event } from '../types/event.types'
+import { getGenderQuota } from '../utils/eventQuota'
+import { GenderQuota } from './GenderQuota'
 import { RegisterButton } from './RegisterButton'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 
@@ -145,11 +147,15 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ event }) => {
           <div>
             <p className="text-xs text-muted-foreground">Số lượng tham gia</p>
             <p className="text-sm font-semibold">
-              {event.capacity > 0
-                ? `${event.registeredCount || 0} / ${event.capacity} sinh viên`
-                : (event.registeredCount || 0) > 0
-                  ? `${event.registeredCount} sinh viên đã đăng ký (Không giới hạn)`
-                  : 'Không giới hạn số lượng'}
+              {getGenderQuota(event) ? (
+                <GenderQuota source={event} />
+              ) : event.capacity > 0 ? (
+                `${event.registeredCount || 0} / ${event.capacity} sinh viên`
+              ) : (event.registeredCount || 0) > 0 ? (
+                `${event.registeredCount} sinh viên đã đăng ký (Không giới hạn)`
+              ) : (
+                'Không giới hạn số lượng'
+              )}
             </p>
           </div>
         </div>
@@ -165,6 +171,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ event }) => {
         <RegisterButton
           eventId={event.id}
           eventTitle={event.title}
+          schoolName={event.schoolName}
           dateClose={event.dateClose}
           registrationStatus={event.registrationStatus}
           isRegistered={Boolean(event.isRegistered || (event.status as string) === 'REGISTERED')}

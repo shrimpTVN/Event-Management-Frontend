@@ -28,7 +28,7 @@ export function AttendanceTick({
       aria-label={`${label} ${name}`}
       disabled={disabled}
       onClick={onChange}
-      className={`h-8 shrink-0 gap-1.5 text-xs font-medium text-foreground disabled:opacity-60 ${compact ? 'w-8 px-0' : 'px-2'}`}
+      className={`h-11 md:h-8 shrink-0 gap-1.5 text-sm md:text-xs font-medium text-foreground disabled:opacity-60 ${compact ? 'w-11 md:w-8 px-0' : 'px-3 md:px-2'}`}
     >
       <span
         aria-hidden="true"

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { FanpageEventListView } from '../FanpageEventListView'
+import { eventFilterOptionsService } from '@/features/events'
 import type { AdminEvent } from '../../types/fanpageAdmin.types'
 import { fanpageAdminService } from '../../services/fanpageAdminService'
 
@@ -83,6 +84,32 @@ const mockEvents: AdminEvent[] = [
 
 describe('FanpageEventListView Redesign', () => {
   afterEach(() => vi.restoreAllMocks())
+  it('keeps the draft edit action and uses icon-only details for finished events', () => {
+    const onEditClick = vi.fn()
+    const onEventClick = vi.fn()
+    const [base] = mockEvents
+    const draft = { ...base, id: 'draft', status: 'DRAFT' as const }
+    renderWithQueryClient(
+      <FanpageEventListView
+        events={[
+          draft,
+          { ...base, id: 'running', startsAt: '2020-01-01T00:00:00Z', endsAt: null },
+          { ...base, id: 'done', status: 'COMPLETED' },
+        ]}
+        onEditClick={onEditClick}
+        onEventClick={onEventClick}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }))
+    expect(onEditClick).toHaveBeenCalledWith(draft)
+    expect(screen.queryByRole('button', { name: 'Điểm danh' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Đã kết thúc/ }))
+    expect(screen.queryByRole('button', { name: 'Chỉnh sửa sự kiện' })).not.toBeInTheDocument()
+    const details = screen.getByRole('button', { name: 'Xem chi tiết sự kiện' })
+    expect(details.textContent).toBe('')
+    fireEvent.click(details)
+    expect(onEventClick).toHaveBeenCalledWith('done')
+  })
   it('uses the six agreed tabs and keeps expired future events only in All', () => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-25T10:00:00+07:00'))
     vi.spyOn(fanpageAdminService, 'getEventRegisteredCount').mockResolvedValue(10)
@@ -263,5 +290,62 @@ describe('FanpageEventListView Redesign', () => {
     expect(screen.getByText(/Hiển thị/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Trước' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sau' })).toBeInTheDocument()
+  })
+
+  it('opens FanpageEventFilterModal without duplicate status section and supports removable active filter chips', async () => {
+    vi.spyOn(eventFilterOptionsService, 'getFilterOptions').mockResolvedValue({
+      academicYears: [{ id: 1, label: '2026 - 2027', note: '2026-2027' }],
+      semesters: [
+        { id: 1, number: 1, label: 'HK1 - NH 2026 - 2027', shortLabel: 'HK1', academicYear: '2026 - 2027' },
+      ],
+      eventTypes: [
+        { id: 1, label: 'Workshop' },
+        { id: 2, label: 'Volunteer' },
+      ],
+      fanpages: [],
+      criterias: [],
+      pointCategories: [
+        { id: 1, label: 'Mục I · Học tập', level: 0 },
+        { id: 101, label: 'Mục I.a', level: 1, parentCategoryId: 1 },
+        { id: 102, label: 'Mục I.b', level: 1, parentCategoryId: 1 },
+        { id: 5, label: 'Mục V · Đoàn thể', level: 0 },
+        { id: 501, label: 'Mục V.a', level: 1, parentCategoryId: 5 },
+      ],
+    })
+
+    renderWithQueryClient(<FanpageEventListView events={mockEvents} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
+
+    expect(await screen.findByText('Năm học & Học kỳ')).toBeInTheDocument()
+    expect(screen.queryByText('Trạng thái sự kiện')).not.toBeInTheDocument()
+    expect(screen.getByText('Tình trạng chỗ đăng ký')).toBeInTheDocument()
+
+    // Expand ĐRL & SV5T section: only root categories appear initially, children appear after clicking a root
+    fireEvent.click(await screen.findByRole('button', { name: /Quyền lợi sinh viên/ }))
+    expect(screen.getByRole('button', { name: 'Mục I · Học tập' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mục V · Đoàn thể' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mục I.a' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mục V.a' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mục I · Học tập' }))
+    expect(screen.getByText('Chi tiết theo mục con:')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mục I.a' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mục I.b' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mục V.a' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mục I · Học tập' }))
+
+    // Toggle Workshop event type chip and apply
+    fireEvent.click(await screen.findByRole('button', { name: 'Workshop' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+
+    expect(screen.getByText('Workshop: Kỹ năng viết CV và phỏng vấn thành công')).toBeInTheDocument()
+    expect(screen.queryByText('Sự kiện chiếu phim gây quỹ')).not.toBeInTheDocument()
+
+    const removeWorkshopChip = screen.getByRole('button', { name: 'Xóa bộ lọc Workshop' })
+    expect(removeWorkshopChip).toBeInTheDocument()
+    fireEvent.click(removeWorkshopChip)
+
+    expect(screen.getByText('Sự kiện chiếu phim gây quỹ')).toBeInTheDocument()
   })
 })

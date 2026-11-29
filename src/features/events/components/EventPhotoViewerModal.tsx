@@ -27,6 +27,8 @@ import { apiClient } from '@/shared'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import { DEFAULT_FANPAGES_MAP } from '../services/eventService'
 import { RegisterButton } from './RegisterButton'
+import { GenderQuota } from './GenderQuota'
+import { formatEventQuota, formatEventQuotaBase, getGenderQuota } from '../utils/eventQuota'
 import { useRegistrationDeadline } from './RegistrationDeadline'
 import { cn } from '@/shared/utils/cn'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
@@ -45,10 +47,16 @@ export interface EventPhotoViewerData {
   benefitLines?: { label: string; title: string }[]
   capacity?: number
   registeredCount?: number
+  registeredMaleCount?: number
+  registeredFemaleCount?: number
   quotaText?: string
+  genderConstraint?: boolean
+  maleQuantity?: number
+  femaleQuantity?: number
   organizerName?: string
   organizerAvatarUrl?: string
   organizerId?: string
+  schoolName?: string
   timeAgo?: string
   isFollowed?: boolean
   isSaved?: boolean
@@ -721,10 +729,16 @@ export const EventPhotoViewerModal: React.FC<EventPhotoViewerModalProps> = ({
             {/* 4. Quota / Sức chứa */}
             <div className="flex items-center gap-2.5 min-w-0">
               <Users className="h-4 w-4 text-foreground/80 dark:text-muted-foreground shrink-0 stroke-[2.2]" />
-              <span className="truncate text-xs font-medium text-foreground">
-                {event.quotaText ||
-                  (event.capacity ? `${event.capacity} sinh viên` : 'Không giới hạn')}
-              </span>
+              {getGenderQuota(event) ? (
+                <GenderQuota source={event} className="text-xs font-medium text-foreground" />
+              ) : (
+                <span
+                  className="truncate text-xs font-medium text-foreground"
+                  title={formatEventQuota(event, { showRegistered: false })}
+                >
+                  {formatEventQuotaBase(event, { showRegistered: false })}
+                </span>
+              )}
             </div>
 
             {/* Các nút hành động: Đăng ký + Xem trang sự kiện */}
@@ -732,6 +746,7 @@ export const EventPhotoViewerModal: React.FC<EventPhotoViewerModalProps> = ({
               <RegisterButton
                 eventId={eventId}
                 eventTitle={event.title}
+                schoolName={event.schoolName}
                 dateClose={event.dateClose}
                 isRegistered={event.isRegistered}
                 registrationStatus={event.registrationStatus}

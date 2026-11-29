@@ -1,3 +1,13 @@
+export const SV5T_SCOPE_LABELS: Record<string, string> = {
+  UNIVERSITY: 'Cấp ĐHCT',
+  SCHOOL: 'Cấp cơ sở',
+  FACULTY: 'Cấp Trường CNTT&TT',
+  DEPARTMENT: 'Cấp Trường CNTT&TT',
+  PROVINCE: 'Cấp tỉnh',
+  CENTRAL: 'Cấp Trung ương',
+  NATIONAL: 'Cấp Trung ương',
+}
+
 interface CriteriaNode {
   id: number | string
   name: string

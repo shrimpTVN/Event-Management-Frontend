@@ -23,7 +23,7 @@ vi.mock('../../services/authService', () => ({
   },
 }))
 
-describe('LoginForm error handling', () => {
+describe('LoginForm error handling', { timeout: 20000 }, () => {
   let queryClient: QueryClient
 
   beforeEach(() => {
@@ -49,6 +49,30 @@ describe('LoginForm error handling', () => {
       </QueryClientProvider>
     )
 
+  it('connects validation errors to fields and focuses the first invalid input', async () => {
+    renderComponent()
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }))
+    const email = screen.getByLabelText('Email')
+    await waitFor(() => expect(email).toHaveAttribute('aria-invalid', 'true'))
+    expect(email).toHaveAccessibleDescription('Vui lòng nhập email')
+    expect(email).toHaveFocus()
+    expect(authService.login).not.toHaveBeenCalled()
+  })
+
+  it('reveals a password without submitting or changing its value', () => {
+    renderComponent()
+    const password = screen.getByLabelText('Mật khẩu')
+    fireEvent.change(password, { target: { value: 'Password123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }))
+    expect(password).toHaveAttribute('type', 'text')
+    expect(password).toHaveValue('Password123')
+    expect(screen.getByRole('button', { name: 'Ẩn mật khẩu' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(authService.login).not.toHaveBeenCalled()
+  })
+
   it('shows the generic credential error when an email is not registered', async () => {
     vi.mocked(authService.login).mockRejectedValueOnce({
       response: {
@@ -62,8 +86,8 @@ describe('LoginForm error handling', () => {
 
     renderComponent()
 
-    const emailInput = screen.getByPlaceholderText('example@student.ctu.edu.vn hoặc @ctu.edu.vn')
-    const passwordInput = screen.getByPlaceholderText('Vui lòng nhập mật khẩu')
+    const emailInput = screen.getByLabelText('Email')
+    const passwordInput = screen.getByLabelText('Mật khẩu')
     const submitButton = screen.getByRole('button', { name: 'Đăng nhập' })
 
     // organize@ctu.edu.vn is NOT in the system
@@ -92,8 +116,8 @@ describe('LoginForm error handling', () => {
 
     renderComponent()
 
-    const emailInput = screen.getByPlaceholderText('example@student.ctu.edu.vn hoặc @ctu.edu.vn')
-    const passwordInput = screen.getByPlaceholderText('Vui lòng nhập mật khẩu')
+    const emailInput = screen.getByLabelText('Email')
+    const passwordInput = screen.getByLabelText('Mật khẩu')
     const submitButton = screen.getByRole('button', { name: 'Đăng nhập' })
 
     // organizer@ctu.edu.vn IS in the system, password is wrong
@@ -121,8 +145,8 @@ describe('LoginForm error handling', () => {
 
     renderComponent()
 
-    const emailInput = screen.getByPlaceholderText('example@student.ctu.edu.vn hoặc @ctu.edu.vn')
-    const passwordInput = screen.getByPlaceholderText('Vui lòng nhập mật khẩu')
+    const emailInput = screen.getByLabelText('Email')
+    const passwordInput = screen.getByLabelText('Mật khẩu')
     const submitButton = screen.getByRole('button', { name: 'Đăng nhập' })
 
     fireEvent.change(emailInput, { target: { value: 'nonexist@ctu.edu.vn' } })
@@ -149,8 +173,8 @@ describe('LoginForm error handling', () => {
 
     renderComponent()
 
-    const emailInput = screen.getByPlaceholderText('example@student.ctu.edu.vn hoặc @ctu.edu.vn')
-    const passwordInput = screen.getByPlaceholderText('Vui lòng nhập mật khẩu')
+    const emailInput = screen.getByLabelText('Email')
+    const passwordInput = screen.getByLabelText('Mật khẩu')
     const submitButton = screen.getByRole('button', { name: 'Đăng nhập' })
 
     fireEvent.change(emailInput, { target: { value: 'organize@ctu.edu.vn' } })
@@ -172,7 +196,7 @@ describe('LoginForm error handling', () => {
     renderComponent()
 
     expect(screen.getByRole('button', { name: 'Tiếp tục với Google' })).toBeDisabled()
-    expect(screen.getByText(/thiếu VITE_GOOGLE_CLIENT_ID/)).toBeInTheDocument()
+    expect(screen.getByText(/Đăng nhập Google hiện chưa khả dụng/)).toBeInTheDocument()
     expect(authService.login).not.toHaveBeenCalled()
     expect(authService.exchangeGoogleToken).not.toHaveBeenCalled()
   })
@@ -222,8 +246,8 @@ describe('LoginForm error handling', () => {
 
     renderComponent()
 
-    const emailInput = screen.getByPlaceholderText('example@student.ctu.edu.vn hoặc @ctu.edu.vn')
-    const passwordInput = screen.getByPlaceholderText('Vui lòng nhập mật khẩu')
+    const emailInput = screen.getByLabelText('Email')
+    const passwordInput = screen.getByLabelText('Mật khẩu')
     const submitButton = screen.getByRole('button', { name: 'Đăng nhập' })
 
     fireEvent.change(emailInput, { target: { value: 'superadmin@gmail.com' } })

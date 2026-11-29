@@ -7,6 +7,7 @@ import {
   setAuthStatusGetter,
 } from '@/shared/services/authRefresh'
 import { isMockMode } from '@/shared/utils/env'
+import { useUserFanpagesStore } from '@/features/fanpage/store/userFanpagesStore'
 import type { User } from '../types/auth.types'
 
 interface AuthStoreState {
@@ -71,6 +72,17 @@ function getInitialUser(): User | null {
 const initialToken = getInitialToken()
 const initialUser = getInitialUser()
 
+function resetUserFanpagesStore() {
+  useUserFanpagesStore.setState({
+    myFanpages: [],
+    activeFanpageId: null,
+    notifications: [],
+  })
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem('ctu-user-fanpages-store')
+  }
+}
+
 export const useAuthStore = create<AuthStoreState>((set, get) => ({
   user: initialUser,
   token: initialToken,
@@ -80,6 +92,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
     const prevUser = get().user
     if (prevUser && (prevUser.id !== user.id || prevUser.email !== user.email)) {
       clearRegisteredQueryCache()
+      resetUserFanpagesStore()
     }
     markSessionAuthenticated()
     // Real backend authenticates via HttpOnly cookies; keep Bearer storage for mock/test mode only.
@@ -103,6 +116,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
   clearAuth: () => {
     invalidateAuthSession()
     clearRegisteredQueryCache()
+    resetUserFanpagesStore()
     if (typeof window !== 'undefined') {
       localStorage.removeItem(STORAGE_KEY_TOKEN)
       localStorage.removeItem(STORAGE_KEY_USER)

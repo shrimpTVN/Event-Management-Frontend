@@ -397,7 +397,6 @@ export const SearchPage: React.FC = () => {
                     values={currentModalValues}
                     onChange={handleApplyFilterModal}
                     options={filterOptions}
-                    events={rawEvents}
                     showLabelOnMobile={isPhone}
                     className={isPhone ? 'h-11 px-3 text-sm' : ''}
                   />

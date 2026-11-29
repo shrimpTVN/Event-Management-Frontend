@@ -1,0 +1,44 @@
+/* Match autofilled fields to the floating label without changing the saved value. */
+.auth-field__input:is(:autofill, :-webkit-autofill) {
+  animation: auth-field-autofill 1ms;
+  -webkit-text-fill-color: hsl(var(--foreground));
+  caret-color: hsl(var(--foreground));
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    inset 0 0 0 1000px hsl(var(--background)) !important;
+}
+
+@keyframes auth-field-autofill {
+  from {
+    outline-offset: 0;
+  }
+  to {
+    outline-offset: 0;
+  }
+}
+
+/* Only genuinely empty, unfocused fields may place their label inside. */
+.auth-field__input:placeholder-shown:not(:focus):not([data-has-value='true']):not(
+    :is(:autofill, :-webkit-autofill)
+  )
+  + .auth-field__label {
+  top: 50%;
+  font-size: 1rem;
+}
+
+.auth-field__input:placeholder-shown:not(:focus):not([data-has-value='true']):not(
+    :is(:autofill, :-webkit-autofill)
+  ):not([aria-invalid='true'])
+  + .auth-field__label {
+  color: hsl(var(--muted-foreground) / 0.8);
+}
+
+@media (min-width: 640px) {
+  .auth-field__input:placeholder-shown:not(:focus):not([data-has-value='true']):not(
+      :is(:autofill, :-webkit-autofill)
+    )
+    + .auth-field__label {
+    font-size: 0.875rem;
+  }
+}

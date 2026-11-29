@@ -131,8 +131,8 @@ describe('FanpageDetailPage Filters', () => {
     const filterBtn = screen.getByRole('button', { name: /bộ lọc sự kiện/i })
     fireEvent.click(filterBtn)
 
-    // Click "Xem ... sự kiện" button to apply
-    const applyBtn = screen.getByRole('button', { name: /xem .* sự kiện/i })
+    // Apply the draft filters
+    const applyBtn = screen.getByRole('button', { name: 'Áp dụng' })
     expect(applyBtn).toBeInTheDocument()
     fireEvent.click(applyBtn)
 

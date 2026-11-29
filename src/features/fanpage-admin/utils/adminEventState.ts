@@ -2,6 +2,13 @@ import type { AdminEvent } from '../types/fanpageAdmin.types'
 
 export type AdminEventTab = 'OPEN_REGISTRATION' | 'ONGOING' | 'COMPLETED' | 'CANCELLED' | 'DRAFT'
 
+export function adminEventActions(tab: AdminEventTab | null) {
+  return {
+    canEdit: tab !== 'COMPLETED' && tab !== 'CANCELLED',
+    editLabel: tab === 'DRAFT' ? 'Tiếp tục chỉnh sửa' : 'Chỉnh sửa sự kiện',
+  }
+}
+
 const timestamp = (value?: string | null) => {
   const result = value ? Date.parse(value) : NaN
   return Number.isFinite(result) ? result : null

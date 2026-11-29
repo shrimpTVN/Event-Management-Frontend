@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NotificationDropdown } from '../NotificationDropdown'
 import { fanpageService } from '@/features/fanpage/services/fanpageService'
+import { notificationService } from '@/features/notifications/services/notificationService'
+import { normalizeNotification } from '@/features/notifications/notificationPath'
 import { useAuthStore } from '@/features/auth/store/authStore'
 
 vi.mock('@/features/fanpage/services/fanpageService', () => ({
@@ -14,26 +16,19 @@ vi.mock('@/features/fanpage/services/fanpageService', () => ({
   },
 }))
 
+vi.mock('@/features/notifications/services/notificationService', () => ({
+  notificationService: {
+    getMyNotifications: vi.fn(),
+    getUnreadCount: vi.fn().mockResolvedValue(0),
+    markAsRead: vi.fn().mockResolvedValue(undefined),
+    markAllAsRead: vi.fn().mockResolvedValue(undefined),
+  },
+}))
+
 vi.mock('@/features/notifications', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/notifications')>()
   return {
     ...actual,
-    notificationService: {
-      ...actual.notificationService,
-      getMyNotifications: vi.fn().mockResolvedValue({
-        content: [],
-        totalElements: 0,
-        totalPages: 1,
-        size: 20,
-        number: 0,
-        last: true,
-        first: true,
-        empty: true,
-      }),
-      getUnreadCount: vi.fn().mockResolvedValue(0),
-      markAsRead: vi.fn().mockResolvedValue(undefined),
-      markAllAsRead: vi.fn().mockResolvedValue(undefined),
-    },
     useNotificationStream: vi.fn(),
   }
 })
@@ -54,6 +49,19 @@ describe('NotificationDropdown', () => {
       } as any,
     })
     vi.clearAllMocks()
+    vi.mocked(notificationService.getMyNotifications).mockResolvedValue({
+      content: [],
+      totalElements: 0,
+      totalPages: 1,
+      size: 20,
+      number: 0,
+      last: true,
+      first: true,
+      empty: true,
+    })
+    vi.mocked(notificationService.getUnreadCount).mockResolvedValue(0)
+    vi.mocked(notificationService.markAsRead).mockResolvedValue(undefined)
+    vi.mocked(notificationService.markAllAsRead).mockResolvedValue(undefined)
     vi.mocked(fanpageService.getMyInvitations).mockResolvedValue([
       {
         id: 1,
@@ -112,5 +120,55 @@ describe('NotificationDropdown', () => {
       expect(fanpageService.acceptInvitation).toHaveBeenCalledWith(1)
       expect(onAccepted).toHaveBeenCalledWith('Đoàn Trường CNTT & TT')
     })
+  })
+
+  it('navigates to /events/:id for EVENT_CREATED with numeric url and to /fanpage/:id when clicking invitation row', async () => {
+    const LocationDisplay = () => {
+      const location = useLocation()
+      return <div data-testid="current-path">{location.pathname + location.search}</div>
+    }
+
+    vi.mocked(notificationService.getMyNotifications).mockResolvedValue({
+      content: [
+        normalizeNotification({
+          id: 99,
+          type: 'EVENT_CREATED',
+          title: '',
+          message: 'A new event has been created for the fanpage you are following: "Workshop AI".',
+          url: '42',
+          status: 'UNREAD',
+          createdAt: '2026-11-29T10:00:00Z',
+        }),
+      ],
+      totalElements: 1,
+      totalPages: 1,
+      size: 20,
+      number: 0,
+      last: true,
+      first: true,
+      empty: false,
+    })
+
+    const onClose = vi.fn()
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/']}>
+          <LocationDisplay />
+          <NotificationDropdown isOpen={true} onClose={onClose} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/Workshop AI/i)).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByText(/Workshop AI/i))
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/events/42')
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByText(/Đoàn Trường CNTT & TT/i))
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/fanpage/10')
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 })

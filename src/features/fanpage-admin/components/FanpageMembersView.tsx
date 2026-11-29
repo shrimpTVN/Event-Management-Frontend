@@ -1,3 +1,5 @@
+import { FanpageMembersMobileView } from './FanpageMembersMobileView'
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { Tooltip } from '@/components/ui/tooltip'
 import { resolveApiErrorMessage } from '@/shared/utils/apiError'
 import React, { useState, useEffect, useRef } from 'react'
@@ -18,7 +20,6 @@ import {
   AlertCircle,
   MoreHorizontal,
   RotateCcw,
-  UserCheck,
   Eye,
   Copy,
   Check,
@@ -214,7 +215,7 @@ const formatDateDisplay = (dateStr?: string): string => {
   return trimmed
 }
 
-export const FanpageMembersView: React.FC<FanpageMembersViewProps> = ({
+const FanpageMembersDesktopView: React.FC<FanpageMembersViewProps> = ({
   currentFanpage,
   members: propMembers,
 }) => {
@@ -696,32 +697,6 @@ export const FanpageMembersView: React.FC<FanpageMembersViewProps> = ({
       console.error('Error resending invite', err)
       showFeedback('error', resolveApiErrorMessage(err, `Không thể gửi lại lời mời tới ${email}.`))
     }
-  }
-
-  const handleSimulateAcceptInvite = (invite: FanpageInvitation) => {
-    const rawEmail = invite?.email || 'thanhvien@student.ctu.edu.vn'
-    const namePrefix = rawEmail.split('@')[0]
-    const formattedName = namePrefix.charAt(0).toUpperCase() + namePrefix.slice(1)
-    const newMember: FanpageMember = {
-      id: `mem-${Date.now()}`,
-      userId: `usr-${Date.now()}`,
-      staffId: `B24${Math.floor(1000 + Math.random() * 9000)}`,
-      fullName: formattedName,
-      email: rawEmail,
-      avatarText: formattedName.slice(0, 2).toUpperCase(),
-      role: 'COLLABORATOR',
-      title: 'Cộng tác viên ban tổ chức',
-      phone: '0901 000 999',
-      joinedAt: new Date().toISOString().split('T')[0],
-      isActive: true,
-    }
-
-    setMembers((prev) => [newMember, ...prev])
-    setInvitations((prev) => prev.filter((i) => i.id !== invite.id))
-    showFeedback(
-      'success',
-      `Thành công: ${rawEmail} đã nhấn xác nhận tham gia và trở thành Cộng tác viên!`
-    )
   }
 
   const searchLower = (searchTerm || '').trim().toLowerCase()
@@ -1328,20 +1303,6 @@ export const FanpageMembersView: React.FC<FanpageMembersViewProps> = ({
                                   <Trash2 className="h-4 w-4" />
                                 </button>
                               </Tooltip>
-
-                              {/* Xác nhận tham gia */}
-                              <Tooltip content="Xác nhận tham gia (giả lập sinh viên nhấn đồng ý)">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => handleSimulateAcceptInvite(inv)}
-                                  className="h-7 px-2.5 text-[11px] font-medium border-border/80 gap-1 cursor-pointer rounded-lg hover:bg-muted ml-0.5"
-                                >
-                                  <UserCheck className="h-3 w-3 text-[#1B4B8A]" />
-                                  <span>Xác nhận</span>
-                                </Button>
-                              </Tooltip>
                             </div>
                           </div>
                         </div>
@@ -1922,4 +1883,10 @@ export const FanpageMembersView: React.FC<FanpageMembersViewProps> = ({
         )}
     </div>
   )
+}
+
+
+export const FanpageMembersView: React.FC<FanpageMembersViewProps> = (props) => {
+  const isMobile = useMediaQuery('(max-width: 767px)')
+  return isMobile ? <FanpageMembersMobileView {...props} /> : <FanpageMembersDesktopView {...props} />
 }

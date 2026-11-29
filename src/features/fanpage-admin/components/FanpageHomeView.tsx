@@ -7,9 +7,10 @@ import {
 import { createEventFilterMatcher, eventFilterChips } from '@/features/events/utils/eventFilters'
 import React, { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Pencil, CalendarPlus, Plus, RotateCcw } from 'lucide-react'
+import { Pencil, CalendarPlus, Plus, RotateCcw, ChevronDown, ArrowRight } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuthStore, isStaffUser } from '@/features/auth'
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   type EventFilterFormValues,
@@ -60,6 +61,7 @@ export const FanpageHomeView: React.FC<FanpageHomeViewProps> = ({
   onHideEvent,
 }) => {
   const navigate = useNavigate()
+  const isMobile = useMediaQuery('(max-width: 767px)')
   const [selectedPostForAnalytics, setSelectedPostForAnalytics] = useState<FanpageFeedPost | null>(
     null
   )
@@ -112,31 +114,90 @@ export const FanpageHomeView: React.FC<FanpageHomeViewProps> = ({
 
       {/* 2. 2-Column Content Layout: Left = Card thông tin & Card tạo sự kiện, Right = Feed bài viết */}
       <div className="w-full flex flex-col lg:flex-row items-start gap-4">
-        {/* Left Column: Card thông tin (Giới thiệu) + Tạo nhanh sự kiện */}
-        <div className="w-full lg:w-[320px] shrink-0 lg:sticky lg:top-20 self-start space-y-3.5">
-          <FanpageAboutCard
-            fanpage={currentFanpage}
-            onEditClick={
-              isCurrentUserAdmin
-                ? onEditProfileClick
-                  ? onEditProfileClick
-                  : () => navigate(`${basePath}?tab=profile`)
-                : undefined
-            }
-          />
-          <FanpageQuickCreateCard
-            reminder={reminder || undefined}
-            onCreateEvent={handleCreateEvent}
-          />
-          {/* On smaller screens (below xl where right sidebar is hidden), show activity stats card here */}
-          <div className="block xl:hidden">
-            <FanpageActivityStatsCard
-              stats={stats}
-              isLoading={statsLoading}
-              onRetry={onRetryStats}
-            />
+        {/* Mobile Urgent Reminder + Collapsed Intro/Stats (< 768px) so Event Feed stays near top */}
+        {isMobile ? (
+          <div className="w-full space-y-2.5">
+            {reminder && (
+              <button
+                type="button"
+                onClick={() => onOpenEventRegistrations?.(reminder.id)}
+                disabled={!onOpenEventRegistrations}
+                className="w-full p-3 rounded-xl bg-[#EFF5FC] dark:bg-primary/10 border border-[#DBEAFE] dark:border-primary/20 flex items-center gap-3 text-left transition-colors active:scale-[0.99] disabled:opacity-100"
+              >
+                <div className="h-11 w-11 rounded-lg bg-white dark:bg-card border border-primary/20 shadow-2xs flex flex-col items-center justify-center shrink-0 leading-none">
+                  <span className="text-[10px] font-bold text-primary tracking-wider uppercase">
+                    {reminder.monthText}
+                  </span>
+                  <span className="font-k2d font-extrabold text-sm text-foreground mt-0.5">
+                    {reminder.dayText}
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-semibold text-foreground truncate">
+                      Sự kiện tiếp theo · Điểm danh nhanh
+                    </h4>
+                    <ArrowRight className="h-3.5 w-3.5 text-primary shrink-0" />
+                  </div>
+                  <p className="text-[11px] text-[#5B6675] dark:text-muted-foreground truncate mt-0.5">
+                    {reminder.title} · <strong className="text-primary">{reminder.registrationsCount}</strong> lượt đăng ký
+                  </p>
+                </div>
+              </button>
+            )}
+
+            <details className="group rounded-xl border border-border/60 bg-white dark:bg-card overflow-hidden">
+              <summary className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold text-foreground cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                <span>Giới thiệu & Thống kê fanpage</span>
+                <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
+              </summary>
+              <div className="px-2 pb-3 pt-1 space-y-3 border-t border-border/50">
+                <FanpageAboutCard
+                  fanpage={currentFanpage}
+                  onEditClick={
+                    isCurrentUserAdmin
+                      ? onEditProfileClick
+                        ? onEditProfileClick
+                        : () => navigate(`${basePath}?tab=profile`)
+                      : undefined
+                  }
+                />
+                <FanpageActivityStatsCard
+                  stats={stats}
+                  isLoading={statsLoading}
+                  onRetry={onRetryStats}
+                />
+              </div>
+            </details>
           </div>
-        </div>
+        ) : (
+          /* Desktop / Tablet Left Column: Card thông tin (Giới thiệu) + Tạo nhanh sự kiện */
+          <div className="w-full lg:w-[320px] shrink-0 lg:sticky lg:top-20 self-start space-y-3.5">
+            <FanpageAboutCard
+              fanpage={currentFanpage}
+              onEditClick={
+                isCurrentUserAdmin
+                  ? onEditProfileClick
+                    ? onEditProfileClick
+                    : () => navigate(`${basePath}?tab=profile`)
+                  : undefined
+              }
+            />
+            <FanpageQuickCreateCard
+              reminder={reminder || undefined}
+              onCreateEvent={handleCreateEvent}
+              onOpenReminder={onOpenEventRegistrations}
+            />
+            {/* On smaller screens (below xl where right sidebar is hidden), show activity stats card here */}
+            <div className="block xl:hidden">
+              <FanpageActivityStatsCard
+                stats={stats}
+                isLoading={statsLoading}
+                onRetry={onRetryStats}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Right Column: Sự kiện Feed */}
         <div className="flex-1 min-w-0 w-full flex flex-col gap-3.5">
@@ -158,7 +219,6 @@ export const FanpageHomeView: React.FC<FanpageHomeViewProps> = ({
                 values={filterValues}
                 onChange={setFilterValues}
                 options={filterOptions}
-                events={posts}
                 hideFanpageFilter
               />
             </div>

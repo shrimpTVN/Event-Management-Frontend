@@ -11,7 +11,6 @@ const values: EventFormValues = {
   femaleQuantity: '',
   dateHappen: '2030-01-03',
   timeStart: '08:00',
-  timeEnd: '11:30',
   dateOpen: '2030-01-01',
   timeOpen: '08:00',
   dateClose: '2030-01-02',
@@ -34,14 +33,14 @@ describe('event form dates and inline API errors', () => {
       )
     ).toEqual({})
   })
-  it('rejects equal registration times while permitting closing at event start', () => {
+  it('accepts equal registration times and closing at event start', () => {
     expect(
       validateEventForm(
         { ...values, dateClose: values.dateOpen, timeClose: values.timeOpen },
         [1],
         [1]
-      ).dateClose
-    ).toMatch(/phải sau/)
+      )
+    ).toEqual({})
     expect(
       validateEventForm(
         { ...values, dateClose: values.dateHappen, timeClose: values.timeStart },
@@ -50,22 +49,35 @@ describe('event form dates and inline API errors', () => {
       )
     ).toEqual({})
   })
-  it('rejects invalid dates and ending before starting at the matching fields', () => {
+  it('rejects invalid dates and missing start time at the matching fields', () => {
     expect(
       validateEventForm({ ...values, dateHappen: '2030-02-30' }, [1], [1]).dateHappen
     ).toBeTruthy()
-    expect(validateEventForm({ ...values, timeEnd: '07:00' }, [1], [1]).timeEnd).toMatch(
-      /sau giờ bắt đầu/
-    )
+    expect(validateEventForm({ ...values, timeStart: '' }, [1], [1]).timeStart).toBeTruthy()
   })
-  it('maps API end-time and nested reward errors to their corresponding controls', () => {
+  it('maps API criterion and nested reward errors to their corresponding controls', () => {
     expect(
       eventApiErrors({
         response: {
-          data: { data: { dateEnd: 'Không hợp lệ', 'eventPoints[0].point': 'Vượt điểm tối đa' } },
+          data: {
+            data: { criteriaId: 'Không hợp lệ', 'eventPoints[0].point': 'Vượt điểm tối đa' },
+          },
         },
       }).fields
-    ).toEqual({ timeEnd: 'Không hợp lệ', eventPoints: 'Vượt điểm tối đa' })
+    ).toEqual({ criteriaId: 'Không hợp lệ', eventPoints: 'Vượt điểm tối đa' })
+  })
+  it('rejects past openings on create or changed updates but preserves unchanged update minutes', () => {
+    const now = new Date('2030-01-02T00:00:00').getTime()
+    expect(validateEventForm(values, [1], [1], { now }).dateOpen).toMatch(/quá khứ/)
+    expect(
+      validateEventForm(values, [1], [1], { now, previousDateOpen: '2030-01-01T08:00:39' }).dateOpen
+    ).toBeUndefined()
+    expect(
+      validateEventForm({ ...values, timeOpen: '08:01' }, [1], [1], {
+        now,
+        previousDateOpen: '2030-01-01T08:00:00',
+      }).dateOpen
+    ).toMatch(/quá khứ/)
   })
   it('translates legacy backend validation messages instead of exposing raw English', () => {
     expect(
@@ -115,7 +127,9 @@ describe('event form dates and inline API errors', () => {
       code: 'ERR_NETWORK',
       message: 'Network Error',
     })
-    expect(networkErr.message).toBe('Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.')
+    expect(networkErr.message).toBe(
+      'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.'
+    )
 
     const unknownEnglish = eventApiErrors({
       message: 'Request failed with status code 500',

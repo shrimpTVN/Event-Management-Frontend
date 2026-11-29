@@ -5,6 +5,8 @@ import {
 import { createEventFilterMatcher } from '@/features/events/utils/eventFilters'
 import type { EventFilterFormValues } from '@/features/events/components/EventFilterModal'
 import { eventFilterOptionsService } from '@/features/events/services/eventFilterOptionsService'
+import { matchesPageSearch } from '@/shared/components/layout/MobileSubpageHeader'
+import { profileService } from '@/features/profile'
 import { Tooltip } from '@/components/ui/tooltip'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
@@ -70,12 +72,24 @@ export const HomePage: React.FC = () => {
 
   const { isAuthenticated, user, token } = useAuthStore()
   const viewUserKey = isAuthenticated ? String(user?.id ?? user?.email ?? 'auth') : null
+  const { data: myProfile } = useQuery({
+    queryKey: ['profile', 'me'],
+    queryFn: async () => {
+      try {
+        return await profileService.getMyProfile()
+      } catch {
+        return null
+      }
+    },
+    enabled: isAuthenticated,
+    staleTime: 5 * 60_000,
+  })
   const scrollContainerRef = useRef<HTMLElement | null>(null)
   const feedListRef = useRef<HTMLDivElement | null>(null)
 
   const {
     data: events = [],
-    isLoading,
+    isLoading: isFeedLoading,
     isError: isFeedError,
     refetch: refetchFeed,
   } = useQuery({
@@ -84,7 +98,7 @@ export const HomePage: React.FC = () => {
   })
 
   // Fetch personalized event recommendations for authenticated student
-  const { data: recommendedEvents = [], isLoading: isLoadingRecommendations } = useQuery<Event[]>({
+  const { data: recommendedEvents = [] } = useQuery<Event[]>({
     queryKey: ['events', 'recommendations', isAuthenticated],
     queryFn: async () => {
       if (!isAuthenticated) return []
@@ -181,17 +195,6 @@ export const HomePage: React.FC = () => {
     isAuthenticated,
   ])
 
-  const handleTabChange = (tab: FeedTabType) => {
-    setActiveTab(tab)
-    if (filterValues.feedScope) {
-      setFilterValues((prev) => {
-        const next = { ...prev }
-        delete next.feedScope
-        return next
-      })
-    }
-  }
-
   // HomePage only displays events currently open for registration
   const openRegistrationEvents = useMemo(
     () =>
@@ -201,27 +204,9 @@ export const HomePage: React.FC = () => {
     [eventsWithFollowState]
   )
 
-  const activeFeedScope = filterValues.feedScope || (activeTab !== 'DISCOVER' ? activeTab : undefined)
-
-  // Filter & rank events by selected feed tab (or feedScope in filter values)
   const tabEvents = useMemo(() => {
-    if (activeFeedScope === 'FOLLOWING') {
+    if (activeTab === 'FOLLOWING') {
       return openRegistrationEvents.filter((evt) => evt.isFollowed === true)
-    }
-    if (activeFeedScope === 'RECOMMENDED') {
-      if (isAuthenticated && recommendationMap.size > 0) {
-        return openRegistrationEvents
-          .filter((evt) => recommendationMap.has(String(evt.id)))
-          .sort(
-            (a, b) =>
-              (recommendationMap.get(String(a.id))?.rankIndex ?? Number.MAX_SAFE_INTEGER) -
-              (recommendationMap.get(String(b.id))?.rankIndex ?? Number.MAX_SAFE_INTEGER)
-          )
-      }
-      if (!isAuthenticated) {
-        return openRegistrationEvents.filter((evt) => Boolean(evt.pointsReward))
-      }
-      return []
     }
     // DISCOVER: prioritize personalized recommended events at top, then remaining open events
     if (isAuthenticated && recommendationMap.size > 0) {
@@ -235,32 +220,30 @@ export const HomePage: React.FC = () => {
       })
     }
     return openRegistrationEvents
-  }, [openRegistrationEvents, activeFeedScope, isAuthenticated, recommendationMap])
+  }, [openRegistrationEvents, activeTab, isAuthenticated, recommendationMap])
 
-  const isFeedLoading =
-    isLoading || (activeFeedScope === 'RECOMMENDED' && isAuthenticated && isLoadingRecommendations)
-
-  const filteredEvents = tabEvents.filter(createEventFilterMatcher(filterValues, filterOptions))
+  const filteredEvents = tabEvents.filter(
+    createEventFilterMatcher(filterValues, filterOptions, undefined, {
+      userSchoolId: myProfile?.schoolId,
+      userSchoolName: myProfile?.faculty,
+    })
+  )
 
   const searchedEvents = useMemo(() => {
     if (!searchQuery.trim()) return filteredEvents
-    const q = searchQuery.toLowerCase().trim()
     return filteredEvents.filter((event) => {
-      const title = (event.title || '').toLowerCase()
-      const org = (event.organizerName || '').toLowerCase()
-      const desc = (event.description || '').toLowerCase()
       const locStr =
         typeof event.location === 'string'
           ? event.location
           : `${event.location?.address || ''} ${event.location?.city || ''}`
-      const loc = locStr.toLowerCase()
-      const category = (event.category || event.eventTypeName || '').toLowerCase()
-      return (
-        title.includes(q) ||
-        org.includes(q) ||
-        desc.includes(q) ||
-        loc.includes(q) ||
-        category.includes(q)
+      return matchesPageSearch(
+        searchQuery,
+        event.title,
+        event.organizerName,
+        event.description,
+        locStr,
+        event.category,
+        event.eventTypeName
       )
     })
   }, [filteredEvents, searchQuery])
@@ -337,10 +320,10 @@ export const HomePage: React.FC = () => {
       old.map((evt) =>
         String(evt.id) === String(eventId)
           ? {
-              ...evt,
-              isRegistered: true,
-              registeredCount: (evt.registeredCount || 0) + 1,
-            }
+            ...evt,
+            isRegistered: true,
+            registeredCount: (evt.registeredCount || 0) + 1,
+          }
           : evt
       )
     )
@@ -363,10 +346,10 @@ export const HomePage: React.FC = () => {
       old.map((evt) =>
         String(evt.id) === String(eventId)
           ? {
-              ...evt,
-              isRegistered: false,
-              registeredCount: Math.max(0, (evt.registeredCount || 1) - 1),
-            }
+            ...evt,
+            isRegistered: false,
+            registeredCount: Math.max(0, (evt.registeredCount || 1) - 1),
+          }
           : evt
       )
     )
@@ -487,8 +470,11 @@ export const HomePage: React.FC = () => {
                   values={filterValues}
                   onChange={setFilterValues}
                   options={filterOptions}
-                  events={tabEvents}
                   hideStatusFilter
+                  hideTermFilter
+                  showStudentQuickFilters
+                  canFilterMySchool={Boolean(myProfile?.schoolId || myProfile?.faculty)}
+                  mySchoolLabel={myProfile?.faculty || undefined}
                   showLabelOnMobile
                   className="h-10 shrink-0 px-2.5 sm:px-3 rounded-xl shadow-2xs"
                 />
@@ -497,14 +483,17 @@ export const HomePage: React.FC = () => {
               /* Desktop Feed Filter Tabs & View switcher (>= 768px) */
               <div className="flex min-w-0 items-center justify-between gap-3">
                 <div className="w-auto flex-1 min-w-0">
-                  <FeedTabs activeTab={activeTab} onTabChange={handleTabChange} />
+                  <FeedTabs activeTab={activeTab} onTabChange={setActiveTab} />
                 </div>
                 <EventFilterButton
                   values={filterValues}
                   onChange={setFilterValues}
                   options={filterOptions}
-                  events={tabEvents}
                   hideStatusFilter
+                  hideTermFilter
+                  showStudentQuickFilters
+                  canFilterMySchool={Boolean(myProfile?.schoolId || myProfile?.faculty)}
+                  mySchoolLabel={myProfile?.faculty || undefined}
                   className="h-9"
                 />
                 <div
@@ -652,11 +641,8 @@ export const HomePage: React.FC = () => {
                   ) : (
                     <div className="flex flex-col items-center gap-3">
                       <p className="text-xs text-muted-foreground max-w-sm">
-                        {activeFeedScope === 'RECOMMENDED'
-                          ? isAuthenticated
-                            ? 'Hiện chưa có sự kiện gợi ý mới nào chưa đăng ký phù hợp với tiến độ ĐRL/SV5T của bạn. Hãy xem thêm ở tab Khám phá hoặc trang Tìm kiếm.'
-                            : 'Trang chủ chỉ hiển thị các sự kiện đang mở đăng ký. Đăng nhập để nhận gợi ý cá nhân hóa theo điểm rèn luyện và Sinh viên 5 tốt.'
-                          : 'Trang chủ chỉ hiển thị các sự kiện đang mở đăng ký. Bạn có thể xem các sự kiện đã đóng hoặc đã kết thúc tại trang Tìm kiếm.'}
+                        Trang chủ chỉ hiển thị các sự kiện đang mở đăng ký. Bạn có thể xem các sự
+                        kiện đã đóng hoặc đã kết thúc tại trang Tìm kiếm.
                       </p>
                       <Link
                         to="/events"

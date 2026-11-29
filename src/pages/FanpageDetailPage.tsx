@@ -381,7 +381,6 @@ export const FanpageDetailPage: React.FC = () => {
                         values={filterValues}
                         onChange={setFilterValues}
                         options={filterOptions}
-                        events={eventsWithRegisteredState}
                         hideFanpageFilter={true}
                       />
                     </div>

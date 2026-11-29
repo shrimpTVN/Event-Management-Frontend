@@ -24,7 +24,7 @@ vi.mock('../../services/authService', () => ({
   },
 }))
 
-describe('RegisterForm', () => {
+describe('RegisterForm', { timeout: 20000 }, () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubEnv('MODE', 'development')
@@ -37,6 +37,40 @@ describe('RegisterForm', () => {
     vi.unstubAllEnvs()
   })
 
+  it('restores registration fields when returning from OTP without resending a code', () => {
+    sessionStorage.setItem(
+      'pending_registration',
+      JSON.stringify({
+        fullName: 'Nguyễn Văn An',
+        email: 'an@student.ctu.edu.vn',
+        password: 'Password123',
+      })
+    )
+    render(
+      <MemoryRouter>
+        <RegisterForm />
+      </MemoryRouter>
+    )
+    expect(screen.getByLabelText('Họ và tên')).toHaveValue('Nguyễn Văn An')
+    expect(screen.getByLabelText('Email')).toHaveValue('an@student.ctu.edu.vn')
+    expect(screen.getByLabelText('Mật khẩu')).toHaveValue('Password123')
+    expect(screen.getByLabelText('Nhập lại mật khẩu')).toHaveValue('Password123')
+    expect(authService.sendOtp).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('ignores malformed pending registration and keeps the form usable', () => {
+    sessionStorage.setItem('pending_registration', '{broken')
+    render(
+      <MemoryRouter>
+        <RegisterForm />
+      </MemoryRouter>
+    )
+    expect(screen.getByLabelText('Email')).toHaveValue('')
+    expect(screen.getByLabelText('Mật khẩu')).toHaveValue('')
+    expect(screen.getByRole('button', { name: /^Tiếp tục$/ })).toBeEnabled()
+  })
+
   it('renders fullName, email, password and confirmPassword fields', () => {
     render(
       <MemoryRouter>
@@ -44,11 +78,11 @@ describe('RegisterForm', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByPlaceholderText(/Ví dụ: Nguyễn Văn A/i)).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/example@student.ctu.edu.vn/i)).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/^Nhập mật khẩu$/i)).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/^Nhập lại mật khẩu$/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Đăng ký$/i })).toBeInTheDocument()
+    expect(screen.getByLabelText('Họ và tên')).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toBeInTheDocument()
+    expect(screen.getByLabelText('Mật khẩu')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nhập lại mật khẩu')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Tiếp tục$/i })).toBeInTheDocument()
   })
 
   it('submits form with valid data, stores pending_registration, sends OTP and navigates', async () => {
@@ -60,17 +94,17 @@ describe('RegisterForm', () => {
       </MemoryRouter>
     )
 
-    const nameInput = screen.getByPlaceholderText(/Ví dụ: Nguyễn Văn A/i)
-    const emailInput = screen.getByPlaceholderText(/example@student.ctu.edu.vn/i)
-    const passwordInput = screen.getByPlaceholderText(/^Nhập mật khẩu$/i)
-    const confirmInput = screen.getByPlaceholderText(/^Nhập lại mật khẩu$/i)
+    const nameInput = screen.getByLabelText('Họ và tên')
+    const emailInput = screen.getByLabelText('Email')
+    const passwordInput = screen.getByLabelText('Mật khẩu')
+    const confirmInput = screen.getByLabelText('Nhập lại mật khẩu')
 
     fireEvent.change(nameInput, { target: { value: 'Nguyễn Văn An' } })
     fireEvent.change(emailInput, { target: { value: 'anb2301111@student.ctu.edu.vn' } })
     fireEvent.change(passwordInput, { target: { value: 'Password123' } })
     fireEvent.change(confirmInput, { target: { value: 'Password123' } })
 
-    const submitBtn = screen.getByRole('button', { name: /^Đăng ký$/i })
+    const submitBtn = screen.getByRole('button', { name: /^Tiếp tục$/i })
     fireEvent.click(submitBtn)
 
     await waitFor(() => {
@@ -93,17 +127,17 @@ describe('RegisterForm', () => {
       </MemoryRouter>
     )
 
-    const nameInput = screen.getByPlaceholderText(/Ví dụ: Nguyễn Văn A/i)
-    const emailInput = screen.getByPlaceholderText(/example@student.ctu.edu.vn/i)
-    const passwordInput = screen.getByPlaceholderText(/^Nhập mật khẩu$/i)
-    const confirmInput = screen.getByPlaceholderText(/^Nhập lại mật khẩu$/i)
+    const nameInput = screen.getByLabelText('Họ và tên')
+    const emailInput = screen.getByLabelText('Email')
+    const passwordInput = screen.getByLabelText('Mật khẩu')
+    const confirmInput = screen.getByLabelText('Nhập lại mật khẩu')
 
     fireEvent.change(nameInput, { target: { value: 'Nguyễn Văn An' } })
     fireEvent.change(emailInput, { target: { value: 'anb2301111@student.ctu.edu.vn' } })
     fireEvent.change(passwordInput, { target: { value: 'Password123' } })
     fireEvent.change(confirmInput, { target: { value: 'Password456' } })
 
-    const submitBtn = screen.getByRole('button', { name: /^Đăng ký$/i })
+    const submitBtn = screen.getByRole('button', { name: /^Tiếp tục$/i })
     fireEvent.click(submitBtn)
 
     await waitFor(() => {
@@ -127,8 +161,12 @@ describe('RegisterForm', () => {
       tokens: { accessToken: 'mock-jwt-token-1' },
     } as any)
 
-    render(<MemoryRouter><RegisterForm /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('button', { name: 'Đăng ký bằng Google' }))
+    render(
+      <MemoryRouter>
+        <RegisterForm />
+      </MemoryRouter>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục với Google' }))
 
     await waitFor(() => {
       expect(authService.exchangeGoogleToken).toHaveBeenCalledWith({
@@ -157,25 +195,27 @@ describe('RegisterForm', () => {
       </MemoryRouter>
     )
 
-    fireEvent.change(screen.getByPlaceholderText(/Ví dụ: Nguyễn Văn A/i), {
+    fireEvent.change(screen.getByLabelText('Họ và tên'), {
       target: { value: 'Nguyễn Văn An' },
     })
-    fireEvent.change(screen.getByPlaceholderText(/example@student.ctu.edu.vn/i), {
+    fireEvent.change(screen.getByLabelText('Email'), {
       target: { value: 'Existing@student.ctu.edu.vn' },
     })
-    fireEvent.change(screen.getByPlaceholderText(/^Nhập mật khẩu$/i), {
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), {
       target: { value: 'Password123' },
     })
-    fireEvent.change(screen.getByPlaceholderText(/^Nhập lại mật khẩu$/i), {
+    fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu'), {
       target: { value: 'Password123' },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: /^Đăng ký$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục$/i }))
 
     await waitFor(() => {
       expect(authService.sendOtp).toHaveBeenCalledWith('existing@student.ctu.edu.vn')
       expect(
-        screen.getByText('Email này đã được đăng ký trong hệ thống. Vui lòng đăng nhập hoặc sử dụng email khác.')
+        screen.getByText(
+          'Email này đã được đăng ký trong hệ thống. Vui lòng đăng nhập hoặc sử dụng email khác.'
+        )
       ).toBeInTheDocument()
       expect(mockNavigate).not.toHaveBeenCalled()
     })

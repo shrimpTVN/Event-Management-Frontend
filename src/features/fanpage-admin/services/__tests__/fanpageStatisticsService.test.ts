@@ -19,6 +19,27 @@ describe('fanpage statistics API', () => {
     expect(await fanpageStatisticsService.getEventOverview('7', '81')).toEqual(data)
     expect(get).toHaveBeenCalledWith('/fanpages/7/events/81/statistics/overview')
   })
+  it('reads the event status counts returned by the backend', async () => {
+    const data = {
+      registeredCount: 3,
+      selfCheckedInCount: 1,
+      checkedInCount: 2,
+      spendingConfirmCount: 4,
+      confirmedCount: 0,
+      completedCount: 8,
+      absentCount: 2,
+      cancelledCount: 1,
+    }
+    get.mockResolvedValue(data)
+    expect(await fanpageStatisticsService.getEventStatusFunnel('7', '81')).toEqual(data)
+    expect(get).toHaveBeenCalledWith('/fanpages/7/events/81/statistics/status-funnel')
+  })
+  it('reads the 15-minute check-in timeline for one event', async () => {
+    const data = [{ timeSlot: '2026-11-13 07:15', checkInCount: 2 }]
+    get.mockResolvedValue(data)
+    expect(await fanpageStatisticsService.getEventCheckInTimeline('7', '81')).toEqual(data)
+    expect(get).toHaveBeenCalledWith('/fanpages/7/events/81/statistics/timeline')
+  })
   it('rejects missing or malformed numbers rather than silently returning zeros', async () => {
     get.mockResolvedValue({ capacity: 30 })
     await expect(fanpageStatisticsService.getEventOverview('7', '81')).rejects.toThrow(

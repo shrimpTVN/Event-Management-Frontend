@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AppProviders } from '@/app/providers'
 import { fanpageAdminService } from '@/features/fanpage-admin'
 import { fanpageAdminService as memberService } from '@/features/fanpage-admin/services/fanpageAdminService'
+import { fanpageService } from '@/features/fanpage/services/fanpageService'
 import { FanpageAdminPage } from '../FanpageAdminPage'
 
 const mockAvailableFanpages = [
@@ -184,5 +185,79 @@ describe('FanpageAdminPage', () => {
     )
 
     expect(await screen.findByText('142')).toBeInTheDocument()
+  })
+
+  it('blocks a user who is not a member of the requested fanpageId without fetching details or events', async () => {
+    const getDetailSpy = vi.spyOn(fanpageService, 'getFanpageById').mockResolvedValue(null as any)
+    vi.mocked(fanpageAdminService.getAvailableFanpages).mockResolvedValueOnce([
+      { ...mockAvailableFanpages[0], id: '99', name: 'Fanpage Khác', fullName: 'Fanpage Khác' },
+    ])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/fanpage/workspace?fanpageId=1']}>
+          <FanpageAdminPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    expect(await screen.findByText('Truy cập bị giới hạn')).toBeInTheDocument()
+    expect(
+      screen.getByText(/Bạn không phải là thành viên của fanpage này/)
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mở fanpage của bạn' })).toBeInTheDocument()
+    expect(getDetailSpy).not.toHaveBeenCalled()
+    expect(fanpageAdminService.getFanpageEventsRaw).not.toHaveBeenCalled()
+    expect(fanpageAdminService.getActivityStats).not.toHaveBeenCalled()
+    getDetailSpy.mockRestore()
+  })
+
+  it('blocks a user with no fanpages from accessing workspace or loading events', async () => {
+    vi.mocked(fanpageAdminService.getAvailableFanpages).mockResolvedValueOnce([])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/fanpage/workspace']}>
+          <FanpageAdminPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    expect(await screen.findByText('Chưa có Fanpage được chỉ định')).toBeInTheDocument()
+    expect(
+      screen.getByText(/Bạn chưa là thành viên hoặc quản trị viên của fanpage nào/)
+    ).toBeInTheDocument()
+    expect(fanpageAdminService.getFanpageEventsRaw).not.toHaveBeenCalled()
+  })
+
+  it('redirects a verified collaborator from /fanpage/admin to /fanpage/workspace', async () => {
+    vi.mocked(fanpageAdminService.getAvailableFanpages).mockResolvedValueOnce([
+      { ...mockAvailableFanpages[0], id: '10', role: 'Cộng tác viên' },
+    ])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const LocationPath = () => {
+      const location = useLocation()
+      return (
+        <output data-testid="location-path">
+          {location.pathname}
+          {location.search}
+        </output>
+      )
+    }
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/fanpage/admin?fanpageId=10']}>
+          <LocationPath />
+          <FanpageAdminPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location-path')).toHaveTextContent('/fanpage/workspace?fanpageId=10')
+    )
   })
 })

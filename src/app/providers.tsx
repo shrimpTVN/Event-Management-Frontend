@@ -39,6 +39,10 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
   const content = <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 
   return googleAuth.mode === 'ready' ? (
-    <GoogleOAuthProvider clientId={googleAuth.clientId}>{content}</GoogleOAuthProvider>
-  ) : content
+    <GoogleOAuthProvider clientId={googleAuth.clientId} locale="vi">
+      {content}
+    </GoogleOAuthProvider>
+  ) : (
+    content
+  )
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { resolveApiErrorMessage } from '@/shared/utils/apiError'
 import { fanpageAdminService } from '../services/fanpageAdminService'
+import { eventStatisticsKey } from '../services/fanpageStatisticsService'
 import type { AdminEvent, EventRegistrationItem } from '../types/fanpageAdmin.types'
 import {
   isAttendanceComplete,
@@ -33,6 +34,11 @@ export function useAttendanceDraft(event: AdminEvent) {
   const queryClient = useQueryClient()
   const eventKey = `${event.fanpageId}:${event.id}`
   const queryKey = ['event-attendees', event.fanpageId, event.id]
+  const refreshAttendance = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey }),
+      queryClient.invalidateQueries({ queryKey: eventStatisticsKey(event.fanpageId, event.id) }),
+    ])
   const query = useQuery({
     queryKey,
     queryFn: () => fanpageAdminService.getEventAttendees(event.fanpageId || '1', event.id),
@@ -267,7 +273,7 @@ export function useAttendanceDraft(event: AdminEvent) {
       }
       setNotice({ type: 'success', message: `Đã lưu điểm danh cho ${targets.size} sinh viên.` })
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey }),
+        refreshAttendance(),
         queryClient.invalidateQueries({ queryKey: ['registrations'] }),
         queryClient.invalidateQueries({ queryKey: ['student-semester-points'] }),
         queryClient.invalidateQueries({ queryKey: ['point-transactions'] }),
@@ -283,7 +289,7 @@ export function useAttendanceDraft(event: AdminEvent) {
       })
       // A timeout can happen after the server committed a batch. Refresh before
       // allowing a retry so confirmed check-ins/check-outs are not submitted twice.
-      await queryClient.invalidateQueries({ queryKey })
+      await refreshAttendance()
     } finally {
       savingLock.current = false
       setIsSaving(false)
@@ -348,7 +354,7 @@ export function useAttendanceDraft(event: AdminEvent) {
         type: 'success',
         message: `Đã ${session === 'START' ? 'check-in' : 'check-out'} thay cho ${rows.length} sinh viên.`,
       })
-      await queryClient.invalidateQueries({ queryKey })
+      await refreshAttendance()
       await queryClient.invalidateQueries({ queryKey: ['registrations'] })
       return true
     } catch (error) {
@@ -356,7 +362,7 @@ export function useAttendanceDraft(event: AdminEvent) {
         type: 'error',
         message: resolveApiErrorMessage(error, 'Không lưu được điểm danh thay. Vui lòng thử lại.'),
       })
-      await queryClient.invalidateQueries({ queryKey })
+      await refreshAttendance()
       return false
     } finally {
       savingLock.current = false
@@ -374,7 +380,7 @@ export function useAttendanceDraft(event: AdminEvent) {
       setDraftState({ key: eventKey, stages: {} })
       setNotice({ type: 'success', message: 'Đã kết thúc sự kiện và ghi nhận kết quả điểm danh.' })
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey }),
+        refreshAttendance(),
         queryClient.invalidateQueries({ queryKey: ['admin-events'] }),
         queryClient.invalidateQueries({ queryKey: ['events'] }),
         queryClient.invalidateQueries({ queryKey: ['registrations'] }),

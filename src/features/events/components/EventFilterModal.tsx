@@ -1,16 +1,15 @@
-import { createEventFilterMatcher, eventFilterChips } from '../utils/eventFilters'
+import { eventFilterChipItems } from '../utils/eventFilters'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Input } from '@/components/ui/input'
 import { Tooltip } from '@/components/ui/tooltip'
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import React, { useState, useEffect, useRef, useMemo, useId } from 'react'
 import {
   X,
   RotateCcw,
   Check,
   ChevronDown,
   ChevronUp,
-  Search as SearchIcon,
   SlidersHorizontal,
-  Sparkles,
 } from 'lucide-react'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -21,7 +20,7 @@ import {
   eventFilterOptionsService,
   type EventFilterOptions,
 } from '../services/eventFilterOptionsService'
-import { eventService, resolveAllowedPointCategoryIds } from '../services/eventService'
+import { resolveAllowedPointCategoryIds } from '../services/eventService'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -31,8 +30,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { DatePicker } from '@/components/ui/date-picker'
-import { apiClient } from '@/shared'
-import { useAuthStore } from '@/features/auth'
+import { EventFanpageFilter } from './EventFanpageFilter'
+import { SV5T_SCOPE_LABELS } from '@/shared/utils/sv5tLabels'
 
 export interface EventFilterFormValues {
   academicYear?: string
@@ -47,7 +46,7 @@ export interface EventFilterFormValues {
   dateHappenTo?: string
   childCategoryIds?: string[]
   childCriteriaIds?: string[]
-  feedScope?: 'ALL' | 'RECOMMENDED' | 'FOLLOWING'
+  onlyMySchool?: boolean
 }
 
 interface EventFilterModalProps {
@@ -55,25 +54,39 @@ interface EventFilterModalProps {
   onClose: () => void
   initialValues?: EventFilterFormValues
   onApply: (values: EventFilterFormValues) => void
-  events?: any[]
   hideFanpageFilter?: boolean
   hideStatusFilter?: boolean
+  hideTermFilter?: boolean
+  showStudentQuickFilters?: boolean
+  canFilterMySchool?: boolean
+  mySchoolLabel?: string
   options?: EventFilterOptions
 }
 
 // Preset trạng thái sự kiện (không có chip "Tất cả" - mặc định để trống là tất cả)
 const STATUS_CHIPS = [
   { key: 'OPEN_REGISTRATION', label: 'Đang mở đăng ký' },
-  { key: 'PUBLISHED', label: 'Sắp diễn ra' },
   { key: 'CLOSED_REGISTRATION', label: 'Đã đóng đăng ký' },
   { key: 'ONGOING', label: 'Đang diễn ra' },
   { key: 'COMPLETED', label: 'Đã kết thúc' },
 ]
 
 const EMPTY_FILTER_VALUES: EventFilterFormValues = {}
-const EMPTY_EVENTS: any[] = []
+const UNSCOPED = 'UNSCOPED'
+const QUICK_EVENT_TYPE_COUNT = 6
+const SEARCHABLE_SCOPE_COUNT = 8
 
-// Keep the expensive form and preview unmounted while the filter is closed.
+const normalizeSearch = (value: string) =>
+  value
+    .trim()
+    .toLocaleLowerCase('vi')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+
+const criteriaScopeLabel = (scope: string) =>
+  scope === UNSCOPED ? 'Chưa phân cấp' : SV5T_SCOPE_LABELS[scope] || scope
+
 export const EventFilterModal: React.FC<EventFilterModalProps> = (props) =>
   props.isOpen ? <EventFilterPanel {...props} /> : null
 
@@ -82,20 +95,28 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
   onClose,
   initialValues: incomingValues = EMPTY_FILTER_VALUES,
   onApply,
-  events,
   hideFanpageFilter = false,
   hideStatusFilter = false,
+  hideTermFilter = false,
+  showStudentQuickFilters = false,
+  canFilterMySchool = false,
+  mySchoolLabel,
   options: suppliedOptions,
 }) => {
   // A parent query refresh must not reset choices in an already-open filter.
   const initialValues = useRef(incomingValues).current
   const isMobile = useMediaQuery('(max-width: 767px)')
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
   const [formValues, setFormValues] = useState<EventFilterFormValues>(initialValues)
   const [selectedAcademicYear, setSelectedAcademicYear] = useState<string>(
     initialValues.academicYear || 'ALL'
   )
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false)
+  const advancedId = useId()
+  const [criteriaScope, setCriteriaScope] = useState('')
+  const [scopeSearch, setScopeSearch] = useState('')
+  const scopeId = useId()
+  const dateRangeId = useId()
+  const dateRangeErrorId = useId()
   const [timePreset, setTimePreset] = useState<
     'TODAY' | 'THIS_WEEK' | 'THIS_MONTH' | 'CUSTOM' | null
   >(null)
@@ -108,54 +129,27 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
     return initialValues.fanpageId ? [String(initialValues.fanpageId)] : []
   })
 
-  // Combobox open states for Searchable inputs
-  const [openCombobox, setOpenCombobox] = useState<'fanpage' | 'eventType' | null>(null)
-  const [fanpageSearch, setFanpageSearch] = useState('')
+  const [fanpagePickerOpen, setFanpagePickerOpen] = useState(false)
+  const [showAllEventTypes, setShowAllEventTypes] = useState(false)
   const [eventTypeSearch, setEventTypeSearch] = useState('')
+  const eventTypeListId = useId()
 
-  const modalRef = useRef<HTMLDivElement>(null)
   const advancedRef = useRef<HTMLDivElement>(null)
 
-  const { data: queriedOptions } = useQuery<EventFilterOptions>({
+  const { data: queriedOptions, isLoading: isQueryLoading } = useQuery<EventFilterOptions>({
     queryKey: ['event-filter-options'],
     queryFn: () => eventFilterOptionsService.getFilterOptions(),
     staleTime: 5 * 60 * 1000,
     enabled: isOpen && !suppliedOptions,
   })
   const options = suppliedOptions ?? queriedOptions
-
-  // Lấy danh sách fanpage đang theo dõi (để ưu tiên hiển thị ở nhóm Đang theo dõi)
-  const { data: followedFanpages = EMPTY_EVENTS } = useQuery<any[]>({
-    queryKey: ['fanpages', 'following', isAuthenticated],
-    queryFn: async () => {
-      if (!isAuthenticated) return []
-      try {
-        const res: any = await apiClient.get('/fanpages/following', { params: { size: 50 } })
-        return res?.content || res?.data || (Array.isArray(res) ? res : [])
-      } catch {
-        return []
-      }
-    },
-    staleTime: 5 * 60 * 1000,
-    enabled: isOpen && isAuthenticated && !hideFanpageFilter,
-  })
-
-  // Dữ liệu sự kiện dùng để tính toán đếm số lượng kết quả xem trước
-  const { data: fallbackEvents = EMPTY_EVENTS } = useQuery<any[]>({
-    queryKey: ['events', 'filter-modal-preview'],
-    queryFn: () => eventService.getEvents(),
-    staleTime: 60 * 1000,
-    enabled: isOpen && events === undefined,
-  })
-
-  const previewSourceEvents = events ?? fallbackEvents
+  const isLoadingOptions = !suppliedOptions && !options && isQueryLoading
 
   // Đồng bộ khi mở modal
   useEffect(() => {
     if (isOpen) {
       setFormValues(initialValues)
-      setOpenCombobox(null)
-      setFanpageSearch('')
+      setFanpagePickerOpen(false)
       setEventTypeSearch('')
 
       if (initialValues.fanpageIds && initialValues.fanpageIds.length > 0) {
@@ -177,12 +171,12 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
         setSelectedAcademicYear('ALL')
       }
 
-      // Tự động mở mục nâng cao nếu người dùng đã có lọc năm học, học kỳ hoặc fanpage
+      // Tự động mở mục nâng cao nếu người dùng đã có lọc đang bật bên trong mục này
       if (
-        initialValues.academicYear ||
-        initialValues.semesterId ||
-        initialValues.fanpageId ||
-        (initialValues.fanpageIds && initialValues.fanpageIds.length > 0)
+        (!hideTermFilter && (initialValues.academicYear || initialValues.semesterId)) ||
+        (!hideFanpageFilter &&
+          (initialValues.fanpageId ||
+            (initialValues.fanpageIds && initialValues.fanpageIds.length > 0)))
       ) {
         setIsAdvancedOpen(true)
       }
@@ -230,34 +224,6 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
       if (semester?.academicYear) setSelectedAcademicYear(semester.academicYear)
     }
   }, [isOpen, initialValues, options?.semesters])
-
-  // Đóng combobox khi click ra ngoài
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (modalRef.current && !modalRef.current.contains(e.target as Node)) {
-        setOpenCombobox(null)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
-  // Phím Esc
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (openCombobox) {
-          setOpenCombobox(null)
-        } else {
-          onClose()
-        }
-      }
-    }
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown)
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, openCombobox, onClose])
 
   // Học kỳ lọc theo năm học
   const availableSemesters = useMemo(() => {
@@ -339,12 +305,19 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
     setFormValues((prev) => ({ ...prev, eventTypeId: undefined }))
   }
 
-  const eventTypeSearchLower = eventTypeSearch.trim().toLowerCase()
-  const filteredEventTypes = useMemo(() => {
-    if (!options?.eventTypes) return []
-    if (!eventTypeSearchLower) return options.eventTypes
-    return options.eventTypes.filter((et) => et.label.toLowerCase().includes(eventTypeSearchLower))
-  }, [options?.eventTypes, eventTypeSearchLower])
+  const eventTypes = options?.eventTypes ?? []
+  const hasMoreEventTypes = eventTypes.length > QUICK_EVENT_TYPE_COUNT
+  const eventTypeQuery = normalizeSearch(eventTypeSearch)
+  const visibleEventTypes = eventTypes.filter(
+    (item, index) =>
+      selectedTypeIds.includes(String(item.id)) ||
+      (showAllEventTypes
+        ? normalizeSearch(item.label).includes(eventTypeQuery)
+        : index < QUICK_EVENT_TYPE_COUNT)
+  )
+  const missingSelectedTypes = selectedTypeIds.filter(
+    (id) => !eventTypes.some((item) => String(item.id) === id)
+  )
 
   // Tách Point Categories thành 5 Mục lớn (Level 0) và Mục con (Level 1)
   const rootPointCategories = useMemo(() => {
@@ -418,7 +391,34 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
     return formValues.criteriaId ? formValues.criteriaId.split(',').filter(Boolean) : []
   }, [formValues.criteriaId])
 
+  const criteriaOptions = options?.criterias ?? []
+  const criteriaScopes = [...new Set(criteriaOptions.map((item) => item.scope || UNSCOPED))]
+  const hasScopedCriteria = criteriaScopes.some((scope) => scope !== UNSCOPED)
+  const selectedCriteria = criteriaOptions.filter((item) =>
+    selectedCriteriaIds.includes(String(item.id))
+  )
+  const activeCriteriaScope =
+    criteriaScope ||
+    (selectedCriteria[0] ? selectedCriteria[0].scope || UNSCOPED : criteriaScopes[0] || '')
+  const scopeQuery = normalizeSearch(scopeSearch)
+  const matchingScopes = criteriaScopes.filter((scope) =>
+    normalizeSearch(criteriaScopeLabel(scope)).includes(scopeQuery)
+  )
+  const scopeOptions = scopeQuery ? matchingScopes : criteriaScopes
+  const criteriaCountsByScope = new Map<string, number>()
+  for (const item of selectedCriteria) {
+    const scope = item.scope || UNSCOPED
+    criteriaCountsByScope.set(scope, (criteriaCountsByScope.get(scope) ?? 0) + 1)
+  }
+  const otherSelectedScopes = [...criteriaCountsByScope].filter(
+    ([scope]) => scope !== activeCriteriaScope
+  )
+  const visibleCriteria = hasScopedCriteria
+    ? criteriaOptions.filter((item) => (item.scope || UNSCOPED) === activeCriteriaScope)
+    : criteriaOptions
+
   const handleToggleCriteria = (critId: string) => {
+    if (activeCriteriaScope) setCriteriaScope(activeCriteriaScope)
     let next: string[]
     if (selectedCriteriaIds.includes(critId)) {
       next = selectedCriteriaIds.filter((id) => id !== critId)
@@ -431,19 +431,9 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
     }))
   }
 
-  // Toggle Fanpage (Hỗ trợ multi-select)
-  const handleToggleFanpage = (fpId: string) => {
-    setSelectedFanpageIds((prev) =>
-      prev.includes(fpId) ? prev.filter((id) => id !== fpId) : [...prev, fpId]
-    )
-  }
-
-  const handleClearFanpages = () => {
-    setSelectedFanpageIds([])
-  }
-
   // Toggle Accordion Nâng cao & Cuộn mượt xuống khi mở
   const handleToggleAdvanced = () => {
+    if (isAdvancedOpen) setFanpagePickerOpen(false)
     setIsAdvancedOpen((prev) => {
       const next = !prev
       if (next) {
@@ -460,10 +450,12 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
     setFormValues({})
     setSelectedAcademicYear('ALL')
     setSelectedFanpageIds([])
+    setCriteriaScope('')
+    setScopeSearch('')
     setTimePreset(null)
-    setFanpageSearch('')
     setEventTypeSearch('')
-    setOpenCombobox(null)
+    setShowAllEventTypes(false)
+    setFanpagePickerOpen(false)
   }
 
   // Áp dụng bộ lọc
@@ -491,11 +483,16 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
 
     const finalValues: EventFilterFormValues = {
       ...formValues,
+      status: hideStatusFilter ? undefined : formValues.status,
+      onlyMySchool:
+        showStudentQuickFilters && canFilterMySchool && formValues.onlyMySchool ? true : undefined,
       criteriaId: selectedCriteriaIds.join(',') || undefined,
       fanpageId: hideFanpageFilter ? undefined : selectedFanpageIds[0] || undefined,
       fanpageIds:
         !hideFanpageFilter && selectedFanpageIds.length > 0 ? selectedFanpageIds : undefined,
-      academicYear: selectedAcademicYear !== 'ALL' ? selectedAcademicYear : undefined,
+      academicYear:
+        hideTermFilter || selectedAcademicYear === 'ALL' ? undefined : selectedAcademicYear,
+      semesterId: hideTermFilter ? undefined : formValues.semesterId,
       childCriteriaIds: allChildCriteriaIds.size > 0 ? Array.from(allChildCriteriaIds) : undefined,
       childCategoryIds: allowedPointIds.size ? [...allowedPointIds].map(String) : undefined,
     }
@@ -507,74 +504,55 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
   const draftValues = useMemo(
     () => ({
       ...formValues,
-      academicYear: selectedAcademicYear === 'ALL' ? undefined : selectedAcademicYear,
+      status: hideStatusFilter ? undefined : formValues.status,
+      onlyMySchool:
+        showStudentQuickFilters && canFilterMySchool && formValues.onlyMySchool ? true : undefined,
+      academicYear:
+        hideTermFilter || selectedAcademicYear === 'ALL' ? undefined : selectedAcademicYear,
+      semesterId: hideTermFilter ? undefined : formValues.semesterId,
       fanpageId: hideFanpageFilter ? undefined : selectedFanpageIds[0],
       fanpageIds: hideFanpageFilter ? undefined : selectedFanpageIds,
     }),
-    [formValues, selectedAcademicYear, hideFanpageFilter, selectedFanpageIds]
+    [
+      formValues,
+      hideStatusFilter,
+      showStudentQuickFilters,
+      canFilterMySchool,
+      hideTermFilter,
+      selectedAcademicYear,
+      hideFanpageFilter,
+      selectedFanpageIds,
+    ]
   )
-  const previewMatchingCount = useMemo(() => {
-    const matches = createEventFilterMatcher(draftValues, options)
-    let count = 0
-    for (const event of previewSourceEvents) if (matches(event)) count++
-    return count
-  }, [previewSourceEvents, draftValues, options])
   const activeCount = useMemo(
-    () => eventFilterChips(draftValues, options).length,
+    () => eventFilterChipItems(draftValues, options).length,
     [draftValues, options]
   )
 
   // Đếm số lượng bộ lọc đang bật bên trong phần Nâng cao
   const advancedActiveCount = [
-    selectedAcademicYear !== 'ALL' ? selectedAcademicYear : null,
-    formValues.semesterId && formValues.semesterId !== 'ALL' ? formValues.semesterId : null,
+    !hideTermFilter && selectedAcademicYear !== 'ALL' ? selectedAcademicYear : null,
+    !hideTermFilter && formValues.semesterId && formValues.semesterId !== 'ALL'
+      ? formValues.semesterId
+      : null,
     !hideFanpageFilter && selectedFanpageIds.length > 0 ? true : null,
   ].filter(Boolean).length
 
   const hasActiveFilters =
     activeCount > 0 ||
-    selectedFanpageIds.length > 0 ||
+    (!hideFanpageFilter && selectedFanpageIds.length > 0) ||
     timePreset !== null ||
     Boolean(formValues.dateHappenFrom) ||
     Boolean(formValues.dateHappenTo) ||
-    (selectedAcademicYear && selectedAcademicYear !== 'ALL')
+    (!hideTermFilter && Boolean(selectedAcademicYear && selectedAcademicYear !== 'ALL'))
 
-  // Phân nhóm đơn vị tổ chức: "Đang theo dõi" đưa lên đầu, sau đó đến "Tất cả đơn vị"
-  const followedIds = useMemo(() => {
-    return new Set(followedFanpages.map((fp: any) => String(fp.id)))
-  }, [followedFanpages])
-
-  const followedFanpagesList = useMemo(() => {
-    return (options?.fanpages || []).filter((fp) => followedIds.has(String(fp.id)))
-  }, [options?.fanpages, followedIds])
-
-  const otherFanpagesList = useMemo(() => {
-    return (options?.fanpages || []).filter((fp) => !followedIds.has(String(fp.id)))
-  }, [options?.fanpages, followedIds])
-
-  const searchLower = fanpageSearch.trim().toLowerCase()
-  const filterList = (list: any[]) =>
-    searchLower ? list.filter((fp) => fp.label.toLowerCase().includes(searchLower)) : list
-
-  const filteredFollowed = useMemo(
-    () => filterList(followedFanpagesList),
-    [followedFanpagesList, searchLower]
-  )
-  const filteredOthers = useMemo(
-    () =>
-      followedFanpagesList.length > 0
-        ? filterList(otherFanpagesList)
-        : filterList(options?.fanpages || []),
-    [followedFanpagesList.length, otherFanpagesList, options?.fanpages, searchLower]
-  )
-  const totalFilteredCount =
-    (followedFanpagesList.length > 0 ? filteredFollowed.length : 0) + filteredOthers.length
-
-  // Style chips chuẩn: Nổi bật rõ nét khi chọn (Nền xanh đặc chữ trắng), êm dịu khi chưa chọn
   const getChipClass = (isSelected: boolean) =>
-    isSelected
-      ? 'px-3 py-1.5 h-8 rounded-lg text-xs font-medium bg-primary/10 text-primary border border-primary/25 transition-colors cursor-pointer'
-      : 'px-3 py-1.5 h-8 rounded-lg text-xs font-medium bg-background hover:bg-muted text-muted-foreground hover:text-foreground border border-border/70 transition-all cursor-pointer'
+    cn(
+      'h-8 rounded-lg border px-3 py-1.5 text-xs font-medium',
+      isSelected
+        ? 'border-brand-subtle-foreground/30 bg-brand-subtle text-brand-subtle-foreground'
+        : 'border-border/70 bg-background text-muted-foreground'
+    )
 
   if (!isOpen) return null
 
@@ -583,13 +561,18 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
       open={isOpen}
       onOpenChange={(open) => {
         if (!open) {
-          setOpenCombobox(null)
+          setFanpagePickerOpen(false)
           onClose()
         }
       }}
     >
       <SheetContent
         side={isMobile ? 'bottom' : 'right'}
+        onEscapeKeyDown={(event) => {
+          if (!fanpagePickerOpen) return
+          event.preventDefault()
+          setFanpagePickerOpen(false)
+        }}
         overlayClassName="backdrop-blur-none data-[state=open]:duration-150 data-[state=closed]:duration-150 motion-reduce:animate-none"
         className={cn(
           'p-0 flex flex-col select-none overflow-hidden bg-white dark:bg-card z-50 text-left gap-0 will-change-transform data-[state=open]:duration-150 data-[state=closed]:duration-150 motion-reduce:animate-none [&>button:last-child]:hidden',
@@ -611,7 +594,7 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
                 Bộ lọc sự kiện
               </SheetTitle>
               {activeCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-bold text-[11px]">
+                <span className="px-2 py-0.5 rounded-full bg-brand-subtle text-brand-subtle-foreground font-bold text-[11px]">
                   {activeCount} đang chọn
                 </span>
               )}
@@ -630,48 +613,40 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
         </div>
 
         {/* Filter Content - Cuộn mượt mà */}
-        <div className="flex flex-col px-4 sm:px-5 py-4 gap-3 overflow-y-auto custom-scrollbar flex-1 min-h-0 divide-y divide-border/40">
-          {/* ============================================================ */}
-          {/* 0. Nguồn sự kiện & Phân loại (Từ các tab: Khám phá, Gợi ý ĐRL, Đang theo dõi) */}
-          {/* ============================================================ */}
-          <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold text-foreground/80 block">
-              Nguồn sự kiện & Phân loại
-            </span>
-            <div className="flex items-center gap-2 flex-wrap">
-              {[
-                { key: 'ALL', label: 'Tất cả' },
-                { key: 'RECOMMENDED', label: 'Gợi ý (Có ĐRL)', icon: Sparkles },
-                { key: 'FOLLOWING', label: 'Đang theo dõi' },
-              ].map((item) => {
-                const isSelected =
-                  (!formValues.feedScope && item.key === 'ALL') || formValues.feedScope === item.key
-                return (
+          <div className="flex flex-col px-4 sm:px-5 py-4 gap-3 overflow-y-auto overflow-x-hidden custom-scrollbar flex-1 min-h-0 divide-y divide-border/40 [&>*:first-child]:pt-0">
+          {showStudentQuickFilters && canFilterMySchool && (
+            <div className="flex flex-col pt-3.5 gap-2">
+              <span className="text-xs font-semibold text-foreground/80 block">
+                Tùy chọn nhanh
+              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Tooltip
+                  content={
+                    mySchoolLabel
+                      ? `Chỉ sự kiện thuộc ${mySchoolLabel}`
+                      : 'Chỉ sự kiện thuộc Trường/Khoa của bạn'
+                  }
+                >
                   <Button
-                    variant="ghost"
+                    variant="chip"
                     size="sm"
-                    key={item.key}
                     type="button"
-                    onClick={() => {
+                    onClick={() =>
                       setFormValues((prev) => ({
                         ...prev,
-                        feedScope: item.key === 'ALL' ? undefined : (item.key as any),
+                        onlyMySchool: prev.onlyMySchool ? undefined : true,
                       }))
-                    }}
-                    aria-pressed={isSelected}
-                    className={getChipClass(isSelected)}
+                    }
+                    aria-pressed={Boolean(formValues.onlyMySchool)}
+                    className={getChipClass(Boolean(formValues.onlyMySchool))}
                   >
-                    {item.icon && (
-                      <item.icon
-                        className={`h-3.5 w-3.5 mr-1 ${isSelected ? 'text-amber-500' : 'text-muted-foreground'}`}
-                      />
-                    )}
-                    {item.label}
+                    Đúng Trường của tôi
                   </Button>
-                )
-              })}
+                </Tooltip>
+              </div>
             </div>
-          </div>
+          )}
+
           {/* ============================================================ */}
           {/* 1. Trạng thái (hay dùng nhất - Không cần chip Tất cả)        */}
           {/* ============================================================ */}
@@ -685,7 +660,7 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
                   const isSelected = selectedStatuses.includes(chip.key)
                   return (
                     <Button
-                      variant="ghost"
+                      variant="chip"
                       size="sm"
                       key={chip.key}
                       type="button"
@@ -718,37 +693,41 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
 
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               <Button
-                variant="ghost"
+                variant="chip"
                 size="sm"
                 type="button"
                 onClick={() => handleSelectTimePreset('TODAY')}
+                aria-pressed={timePreset === 'TODAY'}
                 className={getChipClass(timePreset === 'TODAY')}
               >
                 Hôm nay
               </Button>
               <Button
-                variant="ghost"
+                variant="chip"
                 size="sm"
                 type="button"
                 onClick={() => handleSelectTimePreset('THIS_WEEK')}
+                aria-pressed={timePreset === 'THIS_WEEK'}
                 className={getChipClass(timePreset === 'THIS_WEEK')}
               >
                 Tuần này
               </Button>
               <Button
-                variant="ghost"
+                variant="chip"
                 size="sm"
                 type="button"
                 onClick={() => handleSelectTimePreset('THIS_MONTH')}
+                aria-pressed={timePreset === 'THIS_MONTH'}
                 className={getChipClass(timePreset === 'THIS_MONTH')}
               >
                 Tháng này
               </Button>
               <Button
-                variant="ghost"
+                variant="chip"
                 size="sm"
                 type="button"
                 onClick={() => handleSelectTimePreset('CUSTOM')}
+                aria-pressed={timePreset === 'CUSTOM'}
                 className={getChipClass(timePreset === 'CUSTOM')}
               >
                 Tùy chọn...
@@ -757,157 +736,134 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
 
             {/* Xổ Date Range Picker thanh mảnh ngay bên dưới khi chọn Tùy chọn */}
             {timePreset === 'CUSTOM' && (
-              <div className="pt-2 flex items-center gap-2 animate-in fade-in slide-in-from-top-1 duration-150">
-                <div className="flex-1">
+              <div className="grid gap-2 pt-2 min-[360px]:grid-cols-2">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <label htmlFor={`${dateRangeId}-start`} className="text-xs text-muted-foreground">
+                    Ngày bắt đầu
+                  </label>
                   <DatePicker
+                    id={`${dateRangeId}-start`}
                     value={formValues.dateHappenFrom || ''}
-                    onChange={(val) => setFormValues((prev) => ({ ...prev, dateHappenFrom: val }))}
-                    placeholder="Từ ngày: dd/mm/yyyy"
+                    onChange={(val) => setFormValues((prev) => ({
+                      ...prev,
+                      dateHappenFrom: val,
+                      dateHappenTo: val && prev.dateHappenTo && val > prev.dateHappenTo
+                        ? undefined
+                        : prev.dateHappenTo,
+                    }))}
+                    aria-label="Ngày bắt đầu"
+                    placeholder="dd/mm/yyyy"
                     className="w-full h-9 text-xs rounded-lg"
                   />
                 </div>
-                <span className="text-muted-foreground text-xs font-medium shrink-0">→</span>
-                <div className="flex-1">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <label htmlFor={`${dateRangeId}-end`} className="text-xs text-muted-foreground">
+                    Ngày kết thúc
+                  </label>
                   <DatePicker
+                    id={`${dateRangeId}-end`}
                     value={formValues.dateHappenTo || ''}
                     onChange={(val) => setFormValues((prev) => ({ ...prev, dateHappenTo: val }))}
-                    placeholder="Đến ngày: dd/mm/yyyy"
+                    minDate={formValues.dateHappenFrom}
+                    align="end"
+                    aria-label="Ngày kết thúc"
+                    aria-invalid={invalidDateRange || undefined}
+                    aria-describedby={invalidDateRange ? dateRangeErrorId : undefined}
+                    placeholder="dd/mm/yyyy"
                     className="w-full h-9 text-xs rounded-lg"
                   />
                 </div>
+                {invalidDateRange && (
+                  <p id={dateRangeErrorId} role="alert" className="text-xs text-destructive min-[360px]:col-span-2">
+                    Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.
+                  </p>
+                )}
               </div>
             )}
           </div>
 
           {/* ============================================================ */}
-          {/* 3. Loại hình sự kiện (Combobox multi-select)                 */}
-          {/* ============================================================ */}
-          <div className="flex flex-col pt-3.5 gap-1 relative">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-foreground/80 block">
-                Loại hình sự kiện
-              </span>
+          <div className="flex flex-col gap-2 pt-3.5">
+            <div className="flex min-h-8 items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-foreground/80">Loại hình sự kiện</h3>
               {selectedTypeIds.length > 0 && (
                 <Button
                   variant="ghost"
                   size="sm"
                   type="button"
                   onClick={handleClearTypes}
-                  className="text-[11px] text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+                  className="h-8 px-2 text-[11px] text-muted-foreground"
                 >
                   Xóa chọn ({selectedTypeIds.length})
                 </Button>
               )}
             </div>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              onClick={() => setOpenCombobox(openCombobox === 'eventType' ? null : 'eventType')}
-              className={`w-full h-9 px-3 rounded-lg border bg-background text-xs text-foreground flex items-center justify-between gap-2 hover:bg-accent/40 focus:outline-none transition-all cursor-pointer text-left ${
-                selectedTypeIds.length > 0
-                  ? 'border-primary/60 text-primary font-semibold ring-1 ring-primary/20'
-                  : 'border-input text-muted-foreground'
-              }`}
+            {showAllEventTypes && hasMoreEventTypes && (
+              <Input
+                type="search"
+                aria-label="Tìm loại hình sự kiện"
+                placeholder="Tìm loại hình sự kiện..."
+                value={eventTypeSearch}
+                onChange={(e) => setEventTypeSearch(e.target.value)}
+                className="h-9 text-xs"
+              />
+            )}
+            <div
+              id={eventTypeListId}
+              role="group"
+              aria-label="Loại hình sự kiện"
+              className={cn(
+                'flex flex-wrap gap-1.5 p-0.5 sm:gap-2',
+                showAllEventTypes && 'max-h-44 overflow-y-auto'
+              )}
             >
-              <div className="flex items-center gap-2 min-w-0">
-                {selectedTypeIds.length === 0 ? (
-                  <span className="truncate">Tất cả loại hình</span>
-                ) : selectedTypeIds.length === 1 ? (
-                  (() => {
-                    const et = options?.eventTypes?.find((t) => String(t.id) === selectedTypeIds[0])
-                    return (
-                      <span className="truncate">
-                        {et?.label || `Loại hình #${selectedTypeIds[0]}`}
-                      </span>
-                    )
-                  })()
-                ) : (
-                  (() => {
-                    const et = options?.eventTypes?.find((t) => String(t.id) === selectedTypeIds[0])
-                    return (
-                      <>
-                        <span className="truncate font-semibold">{et?.label || 'Loại hình'}</span>
-                        <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-bold text-[10px]">
-                          +{selectedTypeIds.length - 1}
-                        </span>
-                      </>
-                    )
-                  })()
-                )}
-              </div>
-              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-            </Button>
-
-            {openCombobox === 'eventType' && (
-              <div className="absolute top-full mt-1.5 left-0 right-0 bg-popover border border-border rounded-xl shadow-xl z-50 max-h-56 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-                <div className="p-2 border-b border-border bg-muted/30 flex items-center gap-2 shrink-0">
-                  <SearchIcon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                  <Input
-                    type="text"
-                    value={eventTypeSearch}
-                    onChange={(e) => setEventTypeSearch(e.target.value)}
-                    placeholder="Tìm loại hình sự kiện..."
-                    className="h-8 w-full border-0 px-0 text-xs shadow-none focus-visible:ring-0 bg-transparent outline-none text-foreground placeholder:text-muted-foreground"
-                    autoFocus
-                  />
-                </div>
-                <div className="flex flex-col overflow-y-auto custom-scrollbar p-1 flex-1 gap-0.5">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    onClick={handleClearTypes}
-                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors text-left cursor-pointer ${
-                      selectedTypeIds.length === 0
-                        ? 'bg-primary/10 text-primary font-semibold'
-                        : 'text-foreground/80 hover:text-foreground hover:bg-muted/40'
-                    }`}
-                  >
-                    <span>Tất cả loại hình</span>
-                    {selectedTypeIds.length === 0 && (
-                      <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                    )}
-                  </Button>
-
-                  {filteredEventTypes.length === 0 ? (
-                    <div className="py-6 px-3 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-1.5">
-                      <SearchIcon className="h-4 w-4 text-muted-foreground/50" />
-                      <span>Không tìm thấy loại hình nào</span>
-                    </div>
-                  ) : (
-                    filteredEventTypes.map((et) => {
-                      const isSelected = selectedTypeIds.includes(String(et.id))
-                      return (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          key={et.id}
-                          type="button"
-                          onClick={() => handleToggleType(String(et.id))}
-                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors text-left cursor-pointer ${
-                            isSelected
-                              ? 'bg-primary/10 text-primary font-semibold'
-                              : 'text-foreground/80 hover:text-foreground hover:bg-muted/40'
-                          }`}
-                        >
-                          <span className="truncate">{et.label}</span>
-                          <div
-                            className={`h-3.5 w-3.5 rounded border flex items-center justify-center shrink-0 transition-colors ${
-                              isSelected
-                                ? 'bg-primary border-primary text-primary-foreground'
-                                : 'border-muted-foreground/30 bg-background'
-                            }`}
-                          >
-                            {isSelected && <Check className="h-2.5 w-2.5 stroke-[2.5]" />}
-                          </div>
-                        </Button>
-                      )
-                    })
-                  )}
-                </div>
-              </div>
+              {isLoadingOptions ? (
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <Skeleton key={idx} className="h-8 w-20 rounded-lg" />
+                ))
+              ) : (
+                [
+                  ...visibleEventTypes,
+                  ...missingSelectedTypes.map((id) => ({ id, label: 'Loại hình #' + id })),
+                ].map(({ id, label }) => {
+                  const selected = selectedTypeIds.includes(String(id))
+                  return (
+                    <Button
+                      key={id}
+                      type="button"
+                      variant="chip"
+                      size="sm"
+                      aria-pressed={selected}
+                      onClick={() => handleToggleType(String(id))}
+                      className={cn(getChipClass(selected), 'relative max-w-full pr-7')}
+                    >
+                      <span className="truncate">{label}</span>
+                      {selected && <Check aria-hidden="true" className="absolute right-2 h-3 w-3" />}
+                    </Button>
+                  )
+                })
+              )}
+            </div>
+            {showAllEventTypes && eventTypeQuery &&
+              !eventTypes.some((item) => normalizeSearch(item.label).includes(eventTypeQuery)) && (
+                <p className="text-xs text-muted-foreground">Không tìm thấy loại hình phù hợp.</p>
+              )}
+            {hasMoreEventTypes && (
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                aria-expanded={showAllEventTypes}
+                aria-controls={eventTypeListId}
+                onClick={() => {
+                  if (showAllEventTypes) setEventTypeSearch('')
+                  setShowAllEventTypes(!showAllEventTypes)
+                }}
+                className="h-8 w-fit gap-1 px-2 text-xs text-primary"
+              >
+                {showAllEventTypes ? 'Thu gọn' : 'Xem tất cả loại hình'}
+                {showAllEventTypes ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              </Button>
             )}
           </div>
 
@@ -921,30 +877,34 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
                 Mục Điểm rèn luyện (ĐRL)
               </span>
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                {rootPointCategories.map((pc) => {
-                  const isDirectlySelected = selectedPointCategoryIds.includes(String(pc.id))
-                  const hasSelectedChildren = childPointCategories.some(
-                    (cpc) =>
-                      String(cpc.parentCategoryId) === String(pc.id) &&
-                      selectedPointCategoryIds.includes(String(cpc.id))
-                  )
-                  const isSelected = isDirectlySelected || hasSelectedChildren
+                {isLoadingOptions
+                  ? Array.from({ length: 4 }).map((_, idx) => (
+                      <Skeleton key={idx} className="h-8 w-20 rounded-lg" />
+                    ))
+                  : rootPointCategories.map((pc) => {
+                      const isDirectlySelected = selectedPointCategoryIds.includes(String(pc.id))
+                      const hasSelectedChildren = childPointCategories.some(
+                        (cpc) =>
+                          String(cpc.parentCategoryId) === String(pc.id) &&
+                          selectedPointCategoryIds.includes(String(cpc.id))
+                      )
+                      const isSelected = isDirectlySelected || hasSelectedChildren
 
-                  return (
-                    <Tooltip content={pc.note || pc.label} key={pc.id}>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        type="button"
-                        onClick={() => handleTogglePointCategory(String(pc.id))}
-                        aria-pressed={isSelected}
-                        className={getChipClass(isSelected)}
-                      >
-                        {pc.label}
-                      </Button>
-                    </Tooltip>
-                  )
-                })}
+                      return (
+                        <Tooltip content={pc.note || pc.label} key={pc.id}>
+                          <Button
+                            variant="chip"
+                            size="sm"
+                            type="button"
+                            onClick={() => handleTogglePointCategory(String(pc.id))}
+                            aria-pressed={isSelected}
+                            className={getChipClass(isSelected)}
+                          >
+                            {pc.label}
+                          </Button>
+                        </Tooltip>
+                      )
+                    })}
               </div>
 
               {/* Nếu có mục con chi tiết (I.a, I.b...) và người dùng đang chọn mục lớn */}
@@ -983,14 +943,15 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
                           return (
                             <Tooltip content={cpc.note || cpc.label} key={cpc.id}>
                               <Button
-                                variant="ghost"
+                                variant="chip"
                                 size="sm"
                                 type="button"
                                 onClick={() => handleTogglePointCategory(String(cpc.id))}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all cursor-pointer ${
+                                aria-pressed={isSubSelected}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border ${
                                   isSubSelected
-                                    ? 'bg-primary text-primary-foreground font-semibold border-primary ring-1 ring-primary/20'
-                                    : 'bg-muted/30 hover:bg-muted text-muted-foreground hover:text-foreground border-border/60'
+                                    ? 'border-brand-subtle-foreground/30 bg-brand-subtle text-brand-subtle-foreground'
+                                    : 'bg-muted/30 text-muted-foreground border-border/60'
                                 }`}
                               >
                                 {cpc.label}
@@ -1004,353 +965,224 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
                 })()}
             </div>
 
-            {/* 4.2 Tiêu chuẩn SV5T - Dạng chip multi-select */}
             <div className="flex flex-col pt-3 pb-3 border-t border-border/40 gap-2">
               <span className="text-xs font-semibold text-foreground/80 block">
-                Tiêu chuẩn Sinh viên 5 tốt (SV5T)
+                Sinh viên 5 tốt (SV5T)
               </span>
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                {(options?.criterias || []).map((c) => {
-                  const isSelected = selectedCriteriaIds.includes(String(c.id))
-                  return (
-                    <Tooltip content={c.note || c.label} key={c.id}>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        type="button"
-                        onClick={() => handleToggleCriteria(String(c.id))}
-                        aria-pressed={isSelected}
-                        className={getChipClass(isSelected)}
-                      >
-                        {c.label}
-                      </Button>
-                    </Tooltip>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* ============================================================ */}
-          {/* 5. Nâng cao (Thu gọn / Accordion với Badge đếm số bộ lọc ẩn)   */}
-          {/* ============================================================ */}
-          <div ref={advancedRef} className="flex flex-col pt-4 border-t border-border/60 gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              onClick={handleToggleAdvanced}
-              className="w-full flex items-center justify-between text-xs font-semibold text-muted-foreground hover:text-foreground py-1.5 transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
-                <span>
-                  {hideFanpageFilter
-                    ? 'Nâng cao (Năm học, Học kỳ)'
-                    : 'Nâng cao (Năm học, Học kỳ, Đơn vị tổ chức)'}
-                </span>
-                {advancedActiveCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-bold text-[10px]">
-                    · {advancedActiveCount}
-                  </span>
-                )}
-              </div>
-              {isAdvancedOpen ? (
-                <ChevronUp className="h-4 w-4 text-muted-foreground" />
-              ) : (
-                <ChevronDown className="h-4 w-4 text-muted-foreground" />
-              )}
-            </Button>
-
-            <div
-              className={`pt-2 gap-3 transition-all ${
-                isAdvancedOpen
-                  ? 'flex flex-col animate-in fade-in slide-in-from-top-1 duration-150'
-                  : 'hidden'
-              }`}
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Năm học */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-medium text-muted-foreground block">
-                    Năm học
+              {hasScopedCriteria && (
+                <div className="flex flex-col gap-2">
+                  <label htmlFor={scopeId} className="text-xs font-medium text-muted-foreground">
+                    Cấp xét
                   </label>
+                  {criteriaScopes.length > SEARCHABLE_SCOPE_COUNT && (
+                    <Input
+                      type="search"
+                      aria-label="Tìm cấp xét"
+                      placeholder="Tìm cấp xét..."
+                      value={scopeSearch}
+                      onChange={(e) => setScopeSearch(e.target.value)}
+                      className="h-9 text-xs"
+                    />
+                  )}
                   <Select
-                    value={selectedAcademicYear}
-                    onValueChange={(val) => {
-                      setSelectedAcademicYear(val)
-                      setFormValues((prev) => ({
-                        ...prev,
-                        academicYear: val === 'ALL' ? undefined : val,
-                        semesterId: undefined,
-                      }))
+                    value={activeCriteriaScope}
+                    onValueChange={(scope) => {
+                      setCriteriaScope(scope)
+                      setScopeSearch('')
                     }}
                   >
-                    <SelectTrigger className="w-full h-9 text-xs rounded-lg">
-                      <SelectValue placeholder="Tất cả năm học" />
+                    <SelectTrigger id={scopeId} className="h-9 text-xs">
+                      <SelectValue placeholder="Chọn cấp xét">
+                        {activeCriteriaScope ? criteriaScopeLabel(activeCriteriaScope) : undefined}
+                      </SelectValue>
                     </SelectTrigger>
-                    <SelectContent className="z-[70] bg-white dark:bg-card border border-border shadow-xl max-h-56">
-                      <SelectItem value="ALL">Tất cả năm học</SelectItem>
-                      {(options?.academicYears || []).map((ay) => (
-                        <SelectItem key={ay.id} value={String(ay.label || ay.note)}>
-                          {ay.label}
-                        </SelectItem>
-                      ))}
+                    <SelectContent>
+                      {scopeOptions.map((scope) => {
+                        const count = criteriaCountsByScope.get(scope)
+                        return (
+                          <SelectItem key={scope} value={scope}>
+                            {criteriaScopeLabel(scope)}{count ? ` (${count})` : ''}
+                          </SelectItem>
+                        )
+                      })}
                     </SelectContent>
                   </Select>
-                </div>
-
-                {/* Học kỳ */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-medium text-muted-foreground block">
-                    Học kỳ
-                  </label>
-                  <Select
-                    value={formValues.semesterId || 'ALL'}
-                    onValueChange={(val) =>
-                      setFormValues((prev) => ({
-                        ...prev,
-                        semesterId: val === 'ALL' ? undefined : val,
-                      }))
-                    }
-                  >
-                    <SelectTrigger className="w-full h-9 text-xs rounded-lg">
-                      <SelectValue placeholder="Tất cả học kỳ" />
-                    </SelectTrigger>
-                    <SelectContent className="z-[70] bg-white dark:bg-card border border-border shadow-xl max-h-56">
-                      <SelectItem value="ALL">Tất cả học kỳ</SelectItem>
-                      {availableSemesters.map((s) => (
-                        <SelectItem key={s.id} value={String(s.id)}>
-                          {s.shortLabel || `HK${s.number === 3 ? 'Hè' : s.number || 1}`}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* Đơn vị tổ chức (Fanpage Combobox - Hỗ trợ multi-select, Nhóm Đang theo dõi, Mở lên trên tránh bị cắt) */}
-              {!hideFanpageFilter && (
-                <div className="flex flex-col gap-1 relative">
-                  <label className="text-[11px] font-medium text-muted-foreground block">
-                    Đơn vị tổ chức (Fanpage)
-                  </label>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    onClick={() => setOpenCombobox(openCombobox === 'fanpage' ? null : 'fanpage')}
-                    className={`w-full h-9 px-3 rounded-xl border bg-background text-xs text-foreground flex items-center justify-between gap-2 hover:bg-accent/40 focus:outline-none transition-all cursor-pointer text-left ${
-                      selectedFanpageIds.length > 0
-                        ? 'border-primary/60 text-primary font-semibold ring-1 ring-primary/20'
-                        : 'border-input text-muted-foreground'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      {selectedFanpageIds.length === 0 ? (
-                        <span className="truncate">Tất cả đơn vị</span>
-                      ) : selectedFanpageIds.length === 1 ? (
-                        (() => {
-                          const fp = options?.fanpages?.find(
-                            (f) => String(f.id) === selectedFanpageIds[0]
-                          )
-                          return (
-                            <>
-                              {fp?.avatarUrl && (
-                                <img
-                                  src={fp.avatarUrl}
-                                  alt={fp.label}
-                                  className="h-4 w-4 rounded-full object-cover shrink-0 border border-border"
-                                />
-                              )}
-                              <span className="truncate">
-                                {fp?.label || `Đơn vị #${selectedFanpageIds[0]}`}
-                              </span>
-                            </>
-                          )
-                        })()
-                      ) : (
-                        (() => {
-                          const fp = options?.fanpages?.find(
-                            (f) => String(f.id) === selectedFanpageIds[0]
-                          )
-                          return (
-                            <>
-                              {fp?.avatarUrl && (
-                                <img
-                                  src={fp.avatarUrl}
-                                  alt={fp.label}
-                                  className="h-4 w-4 rounded-full object-cover shrink-0 border border-border"
-                                />
-                              )}
-                              <span className="truncate font-semibold">
-                                {fp?.label || 'Đơn vị'}
-                              </span>
-                              <span className="shrink-0 px-1.5 py-0.2 rounded-full bg-primary/10 text-primary font-bold text-[10px]">
-                                +{selectedFanpageIds.length - 1}
-                              </span>
-                            </>
-                          )
-                        })()
-                      )}
-                    </div>
-                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                  </Button>
-
-                  {openCombobox === 'fanpage' && (
-                    <div className="absolute bottom-full mb-1.5 left-0 right-0 bg-popover border border-border rounded-xl shadow-xl z-50 max-h-52 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-                      {/* Header ô tìm kiếm cố định */}
-                      <div className="p-2 border-b border-border bg-muted/30 flex items-center gap-2 shrink-0">
-                        <SearchIcon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        <Input
-                          type="text"
-                          value={fanpageSearch}
-                          onChange={(e) => setFanpageSearch(e.target.value)}
-                          placeholder="Tìm đơn vị tổ chức..."
-                          className="h-8 w-full border-0 px-0 text-xs shadow-none focus-visible:ring-0 bg-transparent outline-none text-foreground placeholder:text-muted-foreground"
-                          autoFocus
-                        />
-                      </div>
-
-                      {/* Danh sách cuộn mượt mà có giới hạn chiều cao */}
-                      <div className="flex flex-col overflow-y-auto custom-scrollbar p-1 flex-1 gap-0.5">
-                        {/* Tùy chọn: Tất cả đơn vị */}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          onClick={handleClearFanpages}
-                          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors text-left cursor-pointer ${
-                            selectedFanpageIds.length === 0
-                              ? 'bg-primary/10 text-primary font-semibold'
-                              : 'text-foreground/80 hover:text-foreground hover:bg-muted/40'
-                          }`}
-                        >
-                          <span>Tất cả đơn vị</span>
-                          {selectedFanpageIds.length === 0 && (
-                            <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                          )}
-                        </Button>
-
-                        {totalFilteredCount === 0 ? (
-                          <div className="py-6 px-3 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-1.5">
-                            <SearchIcon className="h-4 w-4 text-muted-foreground/50" />
-                            <span>Không tìm thấy đơn vị nào</span>
-                          </div>
-                        ) : (
-                          <>
-                            {/* Nhóm: Đang theo dõi */}
-                            {filteredFollowed.length > 0 && (
-                              <>
-                                <div className="px-2.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-primary/80 flex items-center justify-between">
-                                  <span>Đang theo dõi</span>
-                                  <span className="text-[10px] font-normal text-muted-foreground">
-                                    ({filteredFollowed.length})
-                                  </span>
-                                </div>
-                                {filteredFollowed.map((fp) => {
-                                  const isSelected = selectedFanpageIds.includes(String(fp.id))
-                                  return (
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      key={fp.id}
-                                      type="button"
-                                      onClick={() => handleToggleFanpage(String(fp.id))}
-                                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors text-left cursor-pointer ${
-                                        isSelected
-                                          ? 'bg-primary/10 text-primary font-semibold'
-                                          : 'text-foreground/80 hover:text-foreground hover:bg-muted/40'
-                                      }`}
-                                    >
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        <img
-                                          src={fp.avatarUrl}
-                                          alt={fp.label}
-                                          className="h-4 w-4 rounded-full object-cover shrink-0 border border-border"
-                                        />
-                                        <span className="truncate">{fp.label}</span>
-                                      </div>
-                                      <div
-                                        className={`h-3.5 w-3.5 rounded border flex items-center justify-center shrink-0 transition-colors ${
-                                          isSelected
-                                            ? 'bg-primary border-primary text-primary-foreground'
-                                            : 'border-muted-foreground/30 bg-background'
-                                        }`}
-                                      >
-                                        {isSelected && (
-                                          <Check className="h-2.5 w-2.5 stroke-[2.5]" />
-                                        )}
-                                      </div>
-                                    </Button>
-                                  )
-                                })}
-                              </>
-                            )}
-
-                            {/* Nhóm: Đơn vị khác / Tất cả đơn vị */}
-                            {filteredOthers.length > 0 && (
-                              <>
-                                {followedFanpagesList.length > 0 && (
-                                  <div className="px-2.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between border-t border-border/40 mt-1">
-                                    <span>Đơn vị khác</span>
-                                  </div>
-                                )}
-                                {filteredOthers.map((fp) => {
-                                  const isSelected = selectedFanpageIds.includes(String(fp.id))
-                                  return (
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      key={fp.id}
-                                      type="button"
-                                      onClick={() => handleToggleFanpage(String(fp.id))}
-                                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors text-left cursor-pointer ${
-                                        isSelected
-                                          ? 'bg-primary/10 text-primary font-semibold'
-                                          : 'text-foreground/80 hover:text-foreground hover:bg-muted/40'
-                                      }`}
-                                    >
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        <img
-                                          src={fp.avatarUrl}
-                                          alt={fp.label}
-                                          className="h-4 w-4 rounded-full object-cover shrink-0 border border-border"
-                                        />
-                                        <span className="truncate">{fp.label}</span>
-                                      </div>
-                                      <div
-                                        className={`h-3.5 w-3.5 rounded border flex items-center justify-center shrink-0 transition-colors ${
-                                          isSelected
-                                            ? 'bg-primary border-primary text-primary-foreground'
-                                            : 'border-muted-foreground/30 bg-background'
-                                        }`}
-                                      >
-                                        {isSelected && (
-                                          <Check className="h-2.5 w-2.5 stroke-[2.5]" />
-                                        )}
-                                      </div>
-                                    </Button>
-                                  )
-                                })}
-                              </>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </div>
+                  {scopeQuery && matchingScopes.length === 0 && (
+                    <p className="text-xs text-muted-foreground">Không tìm thấy cấp xét phù hợp.</p>
+                  )}
+                  {otherSelectedScopes.length > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      Đã chọn ở cấp khác{' '}
+                      {otherSelectedScopes
+                        .map(([scope, count]) => `${criteriaScopeLabel(scope)} (${count})`)
+                        .join(' · ')}
+                    </p>
                   )}
                 </div>
               )}
+              {isLoadingOptions ? (
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  {Array.from({ length: 4 }).map((_, idx) => (
+                    <Skeleton key={idx} className="h-8 w-20 rounded-lg" />
+                  ))}
+                </div>
+              ) : (
+                visibleCriteria.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label="Tiêu chuẩn SV5T"
+                    className="flex flex-wrap items-center gap-1.5 sm:gap-2"
+                  >
+                    {visibleCriteria.map((c) => {
+                      const isSelected = selectedCriteriaIds.includes(String(c.id))
+                      return (
+                        <Tooltip content={c.note || c.label} key={c.id}>
+                          <Button
+                            variant="chip"
+                            size="sm"
+                            type="button"
+                            onClick={() => handleToggleCriteria(String(c.id))}
+                            aria-pressed={isSelected}
+                            className={getChipClass(isSelected)}
+                          >
+                            {c.label}
+                          </Button>
+                        </Tooltip>
+                      )
+                    })}
+                  </div>
+                )
+              )}
             </div>
           </div>
+
+          {/* ============================================================ */}
+          {/* 5. Đơn vị tổ chức / Nâng cao                                  */}
+          {/* ============================================================ */}
+          {hideTermFilter && !hideFanpageFilter ? (
+            <div className="flex flex-col pt-3.5 gap-2">
+              <EventFanpageFilter
+                options={options?.fanpages}
+                selectedIds={selectedFanpageIds}
+                open={fanpagePickerOpen}
+                onOpenChange={setFanpagePickerOpen}
+                onChange={setSelectedFanpageIds}
+              />
+            </div>
+          ) : !hideTermFilter ? (
+            <div ref={advancedRef} className="flex flex-col pt-4 border-t border-border/60 gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                onClick={handleToggleAdvanced}
+                aria-expanded={isAdvancedOpen}
+                aria-controls={advancedId}
+                className="w-full flex items-center justify-between text-xs font-semibold text-muted-foreground hover:text-foreground py-1.5 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-1.5">
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
+                  <span>
+                    {hideFanpageFilter
+                      ? 'Nâng cao (Năm học, Học kỳ)'
+                      : 'Nâng cao (Năm học, Học kỳ, Đơn vị tổ chức)'}
+                  </span>
+                  {advancedActiveCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-brand-subtle text-brand-subtle-foreground font-bold text-[10px]">
+                      · {advancedActiveCount}
+                    </span>
+                  )}
+                </div>
+                {isAdvancedOpen ? (
+                  <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                )}
+              </Button>
+
+              <div
+                id={advancedId}
+                hidden={!isAdvancedOpen}
+                className={`pt-2 gap-3 transition-all ${
+                  isAdvancedOpen
+                    ? 'flex flex-col animate-in fade-in slide-in-from-top-1 duration-150'
+                    : 'hidden'
+                }`}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Năm học */}
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-medium text-muted-foreground block">
+                      Năm học
+                    </label>
+                    <Select
+                      value={selectedAcademicYear}
+                      onValueChange={(val) => {
+                        setSelectedAcademicYear(val)
+                        setFormValues((prev) => ({
+                          ...prev,
+                          academicYear: val === 'ALL' ? undefined : val,
+                          semesterId: undefined,
+                        }))
+                      }}
+                    >
+                      <SelectTrigger className="w-full h-9 text-xs rounded-lg">
+                        <SelectValue placeholder="Tất cả năm học" />
+                      </SelectTrigger>
+                      <SelectContent className="z-[70] bg-white dark:bg-card border border-border shadow-xl max-h-56">
+                        <SelectItem value="ALL">Tất cả năm học</SelectItem>
+                        {(options?.academicYears || []).map((ay) => (
+                          <SelectItem key={ay.id} value={String(ay.label || ay.note)}>
+                            {ay.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Học kỳ */}
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-medium text-muted-foreground block">
+                      Học kỳ
+                    </label>
+                    <Select
+                      value={formValues.semesterId || 'ALL'}
+                      onValueChange={(val) =>
+                        setFormValues((prev) => ({
+                          ...prev,
+                          semesterId: val === 'ALL' ? undefined : val,
+                        }))
+                      }
+                    >
+                      <SelectTrigger className="w-full h-9 text-xs rounded-lg">
+                        <SelectValue placeholder="Tất cả học kỳ" />
+                      </SelectTrigger>
+                      <SelectContent className="z-[70] bg-white dark:bg-card border border-border shadow-xl max-h-56">
+                        <SelectItem value="ALL">Tất cả học kỳ</SelectItem>
+                        {availableSemesters.map((s) => (
+                          <SelectItem key={s.id} value={String(s.id)}>
+                            {s.shortLabel || `HK${s.number === 3 ? 'Hè' : s.number || 1}`}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                {!hideFanpageFilter && (
+                  <EventFanpageFilter
+                    options={options?.fanpages}
+                    selectedIds={selectedFanpageIds}
+                    open={fanpagePickerOpen}
+                    onOpenChange={setFanpagePickerOpen}
+                    onChange={setSelectedFanpageIds}
+                  />
+                )}
+              </div>
+            </div>
+          ) : null}
         </div>
 
-        {invalidDateRange && (
-          <p role="alert" className="px-4 pb-2 text-xs text-destructive">
-            Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.
-          </p>
-        )}
         {/* Sticky Footer */}
         <div className="sticky bottom-0 bg-white/95 dark:bg-card/95 backdrop-blur border-t border-border/60 px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 shrink-0">
           <Button
@@ -1376,11 +1208,7 @@ const EventFilterPanel: React.FC<EventFilterModalProps> = ({
             className="h-9 px-4 rounded-lg text-xs font-semibold shadow-md flex items-center justify-center gap-2 transition-all bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer active:scale-[0.98]"
           >
             <Check className="h-4 w-4" />
-            <span>
-              {isMobile
-                ? `Áp dụng (${previewMatchingCount})`
-                : `Xem ${previewMatchingCount} sự kiện`}
-            </span>
+            <span>Áp dụng</span>
           </Button>
         </div>
       </SheetContent>

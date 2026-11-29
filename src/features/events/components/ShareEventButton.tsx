@@ -3,8 +3,19 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Share2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { cn } from '@/shared/utils/cn'
 
-export function ShareEventButton({ eventId, title }: { eventId: string; title: string }) {
+export function ShareEventButton({
+  eventId,
+  title,
+  className,
+  iconClassName,
+}: {
+  eventId: string
+  title: string
+  className?: string
+  iconClassName?: string
+}) {
   const [open, setOpen] = useState(false)
   const [message, setMessage] = useState('')
   const url = new URL(`/events/${encodeURIComponent(eventId)}`, window.location.origin).href
@@ -35,9 +46,12 @@ export function ShareEventButton({ eventId, title }: { eventId: string; title: s
         variant="ghost"
         onClick={() => void share()}
         aria-label="Chia sẻ"
-        className="flex h-11 items-center justify-center gap-2 px-2 text-muted-foreground md:w-11 md:px-0"
+        className={cn(
+          'flex h-11 items-center justify-center gap-2 px-2 text-muted-foreground md:w-11 md:px-0',
+          className
+        )}
       >
-        <Share2 className="h-5 w-5 md:h-6 md:w-6" />
+        <Share2 className={cn('h-5 w-5 md:h-6 md:w-6', iconClassName)} />
         <span className="text-xs font-medium md:hidden">Chia sẻ</span>
       </Button>
       <Dialog.Root open={open} onOpenChange={setOpen}>

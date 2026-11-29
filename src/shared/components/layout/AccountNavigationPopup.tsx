@@ -96,9 +96,9 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
   const navigate = useNavigate()
   const location = useLocation()
 
-  const isStudent = isStudentUser(user) && !isSuperAdminUser(user)
-
-  const isStaff = !isStudent && isStaffUser(user)
+  const isSuperAdmin = isSuperAdminUser(user)
+  const isStudent = isStudentUser(user) && !isSuperAdmin
+  const isStaff = !isStudent && !isSuperAdmin && isStaffUser(user)
 
   // Kiểm tra xem hiện tại có đang trong không gian làm việc Fanpage hay không
   // Lưu ý: /fanpage/:id hay /fanpages/:id là trang xem công khai của sinh viên, KHÔNG PHẢI không gian quản trị!
@@ -166,7 +166,7 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
 
       return result
     },
-    enabled: isOpen && Boolean(user),
+    enabled: isOpen && Boolean(user) && !isSuperAdmin,
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
@@ -198,7 +198,7 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
   const { data: profile } = useQuery({
     queryKey: ['my-profile', user.email],
     queryFn: () => profileService.getMyProfile(),
-    enabled: isOpen && !isStaff && Boolean(user.email),
+    enabled: isOpen && !isStaff && !isSuperAdmin && Boolean(user.email),
     staleTime: 5 * 60 * 1000,
   })
 
@@ -258,11 +258,13 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
 
   const displayName = getDisplayName()
 
-  const displaySubtitle = isStaff
-    ? 'Ban quản trị Fanpage'
-    : studentMssv
-      ? `MSSV: ${studentMssv}`
-      : ''
+  const displaySubtitle = isSuperAdmin
+    ? 'Quản trị hệ thống'
+    : isStaff
+      ? 'Ban quản trị Fanpage'
+      : studentMssv
+        ? `MSSV: ${studentMssv}`
+        : ''
 
   // Avatar cá nhân thật (ảnh đại diện nếu có, hoặc chữ cái viết tắt trên nền xanh thương hiệu #1B4B8A)
   const userAvatarUrl = profile?.avatarUrl || user.avatarUrl
@@ -312,7 +314,7 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
       onSelectFanpage(fp)
     }
     const isTargetAdmin =
-      fp.isAdmin || fp.role === 'ADMIN' || fp.role === 'Quản trị viên' || isStaff
+      fp.isAdmin || fp.role === 'ADMIN' || fp.role === 'Quản trị viên'
     const path = isTargetAdmin ? '/fanpage/admin' : '/fanpage/workspace'
     navigate(path, { state: { fanpageId: String(fp.id) } })
   }
@@ -322,7 +324,7 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
     if (onProfileClick) {
       onProfileClick()
     } else {
-      navigate(isStaff ? '/staff/fanpages' : isSuperAdminUser(user) ? '/admin' : '/profile')
+      navigate(isSuperAdmin ? '/admin' : isStaff ? '/staff/fanpages' : '/profile')
     }
   }
 
@@ -331,9 +333,9 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
     navigate('/staff/fanpages')
   }
 
-  if (accountPicker)
+  if (accountPicker && isSuperAdmin) {
     return (
-      <div className="flex flex-col gap-3" role="menu" aria-label="Chọn tài khoản và fanpage">
+      <div className="flex flex-col gap-3" role="menu" aria-label="Tài khoản quản trị hệ thống">
         <div className="flex flex-col gap-1 rounded-xl border border-border p-2">
           <Button
             variant="ghost"
@@ -349,41 +351,179 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
                 userInitial
               )}
             </div>
-            <span className="min-w-0 flex-1 break-words text-sm font-semibold">{displayName}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block break-words text-sm font-semibold">{displayName}</span>
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                Quản trị hệ thống
+              </span>
+            </span>
             <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
           </Button>
-          {allFanpages.map((fp) => (
-            <Button
-              key={fp.id}
-              variant="ghost"
-              role="menuitem"
-              aria-label={`Chuyển sang ${fp.name}`}
-              onClick={() => handleSwitchToFanpage(fp)}
-              className="h-auto min-h-16 w-full justify-start gap-3 whitespace-normal p-3 text-left"
-            >
-              <SwitchAvatar avatarUrl={fp.avatarUrl} name={fp.name} />
-              <span className="min-w-0 flex-1">
-                <span className="block break-words text-sm font-medium">{fp.name}</span>
-                <span className="mt-1 inline-block rounded-md bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
-                  Fanpage
+        </div>
+      </div>
+    )
+  }
+
+  if (accountPicker)
+    return (
+      <div className="flex flex-col gap-3" role="menu" aria-label="Chọn tài khoản và fanpage">
+        <div className="flex flex-col gap-1 rounded-xl border border-border p-2">
+          {isFanpageWorkspace && currentFanpage ? (
+            <>
+              <Button
+                variant="ghost"
+                role="menuitem"
+                onClick={onClose}
+                className="h-auto min-h-16 w-full justify-start gap-3 whitespace-normal p-3 text-left"
+                aria-label={`Đang quản lý ${currentFanpage.name}`}
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#4B5563] text-white">
+                  {currentFanpage.avatarUrl ? (
+                    <img
+                      src={currentFanpage.avatarUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <FanpageIcon className="h-5 w-5" aria-hidden="true" />
+                  )}
+                </div>
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-sm font-semibold">
+                    {currentFanpage.name}
+                  </span>
+                  <span className="mt-1 inline-block rounded-md bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
+                    {currentFanpage.role || currentFanpageRole || 'Fanpage'}
+                  </span>
                 </span>
-              </span>
-            </Button>
-          ))}
-          <Button
-            variant="ghost"
-            role="menuitem"
-            className="h-auto min-h-16 justify-start gap-3 p-3"
-            onClick={() => {
-              onClose()
-              navigate('/register/fanpage')
-            }}
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted">
-              <Plus className="h-5 w-5" />
-            </span>
-            Đăng ký fanpage
-          </Button>
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
+              </Button>
+              {isFanpagesError && allFanpages.length === 0 ? (
+                <div className="px-3 py-2 space-y-1.5" role="alert">
+                  <p className="text-xs text-destructive">Không tải được danh sách fanpage.</p>
+                  <button
+                    type="button"
+                    onClick={() => void refetchDbFanpages()}
+                    className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    Thử lại
+                  </button>
+                </div>
+              ) : (
+                availableSwitchFanpages.map((fp) => (
+                  <Button
+                    key={fp.id}
+                    variant="ghost"
+                    role="menuitem"
+                    aria-label={`Chuyển sang ${fp.name}`}
+                    onClick={() => handleSwitchToFanpage(fp)}
+                    className="h-auto min-h-16 w-full justify-start gap-3 whitespace-normal p-3 text-left"
+                  >
+                    <SwitchAvatar avatarUrl={fp.avatarUrl} name={fp.name} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-sm font-medium">{fp.name}</span>
+                      <span className="mt-1 inline-block rounded-md bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
+                        Fanpage
+                      </span>
+                    </span>
+                  </Button>
+                ))
+              )}
+              {isStudent && (
+                <Button
+                  variant="ghost"
+                  role="menuitem"
+                  aria-label={`Quay lại tài khoản ${displayName}`}
+                  onClick={() => {
+                    onClose()
+                    navigate('/')
+                  }}
+                  className="h-auto min-h-16 w-full justify-start gap-3 whitespace-normal p-3 text-left"
+                >
+                  <SwitchAvatar
+                    personal
+                    avatarUrl={userAvatarUrl}
+                    name={displayName}
+                    bgClassName="bg-[#1B4B8A] text-white"
+                    textClassName="text-[11px] font-bold text-white"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-sm font-medium">{displayName}</span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                      Tài khoản sinh viên
+                    </span>
+                  </span>
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              <Button
+                variant="ghost"
+                role="menuitem"
+                onClick={onClose}
+                className="h-auto min-h-16 w-full justify-start gap-3 whitespace-normal p-3 text-left"
+                aria-label={`Đang dùng tài khoản ${displayName}`}
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-primary-foreground">
+                  {userAvatarUrl ? (
+                    <img src={userAvatarUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    userInitial
+                  )}
+                </div>
+                <span className="min-w-0 flex-1 break-words text-sm font-semibold">
+                  {displayName}
+                </span>
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
+              </Button>
+              {isFanpagesError && allFanpages.length === 0 ? (
+                <div className="px-3 py-2 space-y-1.5" role="alert">
+                  <p className="text-xs text-destructive">Không tải được danh sách fanpage.</p>
+                  <button
+                    type="button"
+                    onClick={() => void refetchDbFanpages()}
+                    className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    Thử lại
+                  </button>
+                </div>
+              ) : (
+                allFanpages.map((fp) => (
+                  <Button
+                    key={fp.id}
+                    variant="ghost"
+                    role="menuitem"
+                    aria-label={`Chuyển sang ${fp.name}`}
+                    onClick={() => handleSwitchToFanpage(fp)}
+                    className="h-auto min-h-16 w-full justify-start gap-3 whitespace-normal p-3 text-left"
+                  >
+                    <SwitchAvatar avatarUrl={fp.avatarUrl} name={fp.name} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-sm font-medium">{fp.name}</span>
+                      <span className="mt-1 inline-block rounded-md bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
+                        Fanpage
+                      </span>
+                    </span>
+                  </Button>
+                ))
+              )}
+              <Button
+                variant="ghost"
+                role="menuitem"
+                className="h-auto min-h-16 justify-start gap-3 p-3"
+                onClick={() => {
+                  onClose()
+                  navigate('/register/fanpage')
+                }}
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted">
+                  <Plus className="h-5 w-5" />
+                </span>
+                Đăng ký fanpage
+              </Button>
+            </>
+          )}
         </div>
         <Button variant="ghost" role="menuitem" className="h-11 gap-2" onClick={handleViewAllPages}>
           <Users className="h-4 w-4" />
@@ -391,6 +531,95 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
         </Button>
       </div>
     )
+
+  if (isSuperAdmin) {
+    return (
+      <div
+        ref={popupRef}
+        className={`${embedded ? 'relative w-full rounded-xl border border-border bg-card p-2' : 'student-account-popover absolute right-3 sm:right-0 top-full mt-2 w-[320px] max-w-[calc(100vw-32px)] max-h-[calc(100dvh-96px)] overflow-y-auto overscroll-contain rounded-xl border border-[#E1E7EF] dark:border-border bg-white dark:bg-card p-3 shadow-xl z-50 animate-in fade-in-0 zoom-in-95 duration-150'} text-left select-none ${className}`}
+        role="menu"
+        aria-orientation="vertical"
+        aria-label="Tài khoản quản trị hệ thống"
+      >
+        {onProfileClick ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            onClick={handleGoToProfile}
+            className="w-full h-auto min-h-10 shrink-0 whitespace-normal justify-start flex items-center gap-3 p-2 rounded-lg hover:bg-[#F2F4F7] dark:hover:bg-muted/60 transition-colors cursor-pointer text-left focus-visible:ring-primary focus-visible:ring-offset-2"
+            role="menuitem"
+          >
+            <div className="relative shrink-0">
+              <div className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden border border-border/60 bg-[#1B4B8A] text-white shadow-xs">
+                {userAvatarUrl ? (
+                  <img
+                    src={userAvatarUrl}
+                    alt={displayName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="font-bold text-sm text-white">{userInitial}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <span className="font-medium text-sm text-foreground line-clamp-2 break-words">
+                {displayName}
+              </span>
+              <span className="font-normal text-xs text-muted-foreground block truncate">
+                Quản trị hệ thống
+              </span>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Button>
+        ) : (
+          <div className="w-full flex items-center gap-3 p-2 rounded-lg text-left">
+            <div className="relative shrink-0">
+              <div className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden border border-border/60 bg-[#1B4B8A] text-white shadow-xs">
+                {userAvatarUrl ? (
+                  <img
+                    src={userAvatarUrl}
+                    alt={displayName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="font-bold text-sm text-white">{userInitial}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <span className="font-medium text-sm text-foreground line-clamp-2 break-words">
+                {displayName}
+              </span>
+              <span className="font-normal text-xs text-muted-foreground block truncate">
+                Quản trị hệ thống
+              </span>
+            </div>
+          </div>
+        )}
+
+        <div className="pt-2 border-t border-[#EDF0F4] dark:border-border/60 mt-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            onClick={() => {
+              onClose()
+              onLogout()
+            }}
+            className="w-full h-10 px-3 rounded-lg text-rose-600 focus-visible:ring-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors font-medium text-xs cursor-pointer flex items-center justify-center gap-2 group"
+            role="menuitem"
+          >
+            <LogOut className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+            <span>Đăng xuất</span>
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div

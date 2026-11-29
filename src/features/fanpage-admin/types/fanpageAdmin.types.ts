@@ -52,7 +52,12 @@ export interface FanpageFeedPost {
   pointsReward?: string
   capacity?: number
   registeredCount?: number
+  registeredMaleCount?: number
+  registeredFemaleCount?: number
   quotaText?: string
+  genderConstraint?: boolean
+  maleQuantity?: number
+  femaleQuantity?: number
   likesCount: number
   commentsCount: number
   sharesCount: number
@@ -92,9 +97,14 @@ export interface AdminEvent {
   format: 'OFFLINE' | 'ONLINE' | 'HYBRID'
   location: string
   capacity: number
+  genderConstraint?: boolean
+  schoolId?: number | null
+  schoolName?: string
   maleQuantity?: number
   femaleQuantity?: number
   registeredCount: number
+  registeredMaleCount?: number
+  registeredFemaleCount?: number
   checkedInCount: number
   status: EventStatus
   bannerUrl: string
@@ -107,6 +117,7 @@ export interface AdminEvent {
   // Học kỳ & Thời gian đăng ký (Schema)
   semesterId?: number
   semesterName?: string
+  academicYear?: string
   dateOpen?: string
   dateClose?: string
   // Quyền lợi sinh viên
@@ -284,4 +295,25 @@ export interface Sv5tCriteriaItem {
   parentId: number | null
   isActive?: boolean
   children?: Sv5tCriteriaItem[]
+}
+
+/** Fields accepted by the agreed event update API. Creation additionally requires fanpageId. */
+export interface EventWriteRequest {
+  name: string
+  description: string
+  location: string
+  dateOpen: string
+  dateClose: string
+  dateHappen: string
+  capacity: number
+  maleQuantity: number
+  femaleQuantity: number
+  genderConstraint: boolean
+  bannerUrl: string
+  eventTypeId: number
+  criteriaId: number | null
+  semesterId: number
+  schoolId: number | null
+  allowSelfCheck: boolean
+  eventPoints: { pointCategoryId: number; point: number }[]
 }

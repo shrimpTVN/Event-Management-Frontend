@@ -1,17 +1,41 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import * as Dialog from '@radix-ui/react-dialog'
-import { ChevronDown, X } from 'lucide-react'
+import { Building2 as FanpageIcon, ChevronDown, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { User } from '@/features/auth/types/auth.types'
 import { AccountNavigationPopup } from './AccountNavigationPopup'
 import { useScrollActivity } from '@/shared/hooks/useScrollActivity'
 import './studentMobileMenu.css'
 
-export function MobileAccountMenu({ user, onCloseMenu }: { user: User; onCloseMenu: () => void }) {
+export interface MobileAccountMenuProps {
+  user: User
+  onCloseMenu: () => void
+  currentFanpageId?: string
+  currentFanpageRole?: string
+  currentFanpageName?: string
+  currentFanpageAvatarUrl?: string
+  availableFanpages?: any[]
+  onSelectFanpage?: (fanpage: any) => void
+  onProfileClick?: () => void
+}
+
+export function MobileAccountMenu({
+  user,
+  onCloseMenu,
+  currentFanpageId,
+  currentFanpageRole,
+  currentFanpageName,
+  currentFanpageAvatarUrl,
+  availableFanpages,
+  onSelectFanpage,
+  onProfileClick,
+}: MobileAccountMenuProps) {
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
   const onScroll = useScrollActivity()
+  const inFanpageContext = Boolean(currentFanpageId || currentFanpageName)
+
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <div className="flex shrink-0 items-center gap-2 rounded-xl border border-border bg-card p-2">
@@ -21,17 +45,42 @@ export function MobileAccountMenu({ user, onCloseMenu }: { user: User; onCloseMe
           className="h-auto min-h-14 min-w-0 flex-1 justify-start gap-3 whitespace-normal p-2 text-left"
           onClick={() => {
             onCloseMenu()
-            navigate('/profile')
+            if (onProfileClick) {
+              onProfileClick()
+            } else {
+              navigate('/profile')
+            }
           }}
         >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-primary-foreground">
-            {user.avatarUrl ? (
-              <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
-            ) : (
-              user.name?.charAt(0).toUpperCase()
+          <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full">
+              {user.avatarUrl ? (
+                <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
+              ) : (
+                user.name?.charAt(0).toUpperCase()
+              )}
+            </span>
+            {inFanpageContext &&
+              (currentFanpageAvatarUrl ? (
+                <img
+                  src={currentFanpageAvatarUrl}
+                  alt=""
+                  className="absolute -bottom-0.5 -right-0.5 h-[18px] w-[18px] rounded-full object-cover border-2 border-card shadow-xs"
+                />
+              ) : (
+                <span className="absolute -bottom-0.5 -right-0.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-slate-700 text-white border-2 border-card shadow-xs">
+                  <FanpageIcon className="h-2.5 w-2.5" aria-hidden="true" />
+                </span>
+              ))}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block break-words text-sm font-semibold">{user.name}</span>
+            {currentFanpageName && (
+              <span className="mt-0.5 block truncate text-xs font-normal text-muted-foreground">
+                {currentFanpageName}
+              </span>
             )}
           </span>
-          <span className="min-w-0 break-words text-sm font-semibold">{user.name}</span>
         </Button>
         <Dialog.Trigger asChild>
           <Button
@@ -78,6 +127,16 @@ export function MobileAccountMenu({ user, onCloseMenu }: { user: User; onCloseMe
               embedded
               accountPicker
               user={user}
+              currentFanpageId={currentFanpageId}
+              currentFanpageRole={currentFanpageRole}
+              currentFanpageName={currentFanpageName}
+              currentFanpageAvatarUrl={currentFanpageAvatarUrl}
+              availableFanpages={availableFanpages}
+              onSelectFanpage={(fp) => {
+                setOpen(false)
+                onCloseMenu()
+                onSelectFanpage?.(fp)
+              }}
               onClose={() => setOpen(false)}
               onLogout={() => {}}
             />
