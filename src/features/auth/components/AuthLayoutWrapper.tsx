@@ -63,7 +63,7 @@ export const AuthLayoutWrapper: React.FC<AuthLayoutWrapperProps> = ({
             <div
               className={`mb-4 [@media(max-height:700px)]:mb-3 ${centerText ? 'text-center' : 'text-left'}`}
             >
-              <h1 className="font-k2d font-bold text-2xl text-[#0B1626] dark:text-foreground tracking-tight">
+              <h1 className="font-k2d font-bold text-xl sm:text-2xl text-[#0B1626] dark:text-foreground tracking-tight">
                 {title}
               </h1>
               {subtitle && (

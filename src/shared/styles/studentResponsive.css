@@ -272,6 +272,7 @@
     min-height: 100dvh;
   }
   .auth-layout input:not([type='checkbox']):not([type='radio']),
+  .auth-layout textarea,
   .student-portal input:not([type='checkbox']):not([type='radio']),
   .student-portal textarea,
   .student-responsive-dialog input:not([type='checkbox']):not([type='radio']),
