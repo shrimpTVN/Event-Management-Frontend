@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft, ArrowRight, Loader2, AlertCircle } from 'lucide-react'
+import { Loader2, AlertCircle } from 'lucide-react'
 import { studentProfileSchema, type StudentProfileInput } from '../types/auth.schemas'
 import { RoleEnum } from '../types/auth.types'
 import { authService } from '../services/authService'
@@ -17,6 +17,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/shared/utils/cn'
+import { AuthLayoutWrapper } from './AuthLayoutWrapper'
 import {
   Select,
   SelectContent,
@@ -57,11 +59,9 @@ export const StudentProfileForm: React.FC = () => {
           ? user.name
           : pending?.fullName || '',
       studentId: initialStudentId,
-      gender: 'MALE',
       email: defaultEmail,
       faculty: '',
       major: '',
-      className: '',
       academicYear: '',
     },
   })
@@ -114,10 +114,15 @@ export const StudentProfileForm: React.FC = () => {
           'major',
           'schoolId',
           'majorId',
-          'className',
           'academicYear',
         ],
-        aliases: { schoolId: 'faculty', majorId: 'major' },
+        aliases: {
+          schoolId: 'faculty',
+          majorId: 'major',
+          firstName: 'fullName',
+          lastName: 'fullName',
+          kNumber: 'academicYear',
+        },
       })
 
       if (errCode === 'STUDENT.002' || errCode === '006') {
@@ -147,272 +152,208 @@ export const StudentProfileForm: React.FC = () => {
     }
   }
 
+  const controlClass = 'h-11 text-base sm:text-sm'
+  const invalidClass = 'border-destructive focus:border-destructive focus:ring-destructive/20'
+
   return (
-    <div className="auth-layout notranslate relative min-h-screen w-full overflow-x-hidden bg-[#F0F2F5] dark:bg-background flex flex-col items-center justify-center py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-[1200px] w-full space-y-4 my-auto">
-        {/* Top Back / Skip Navigation */}
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => {
-              const redirectUrl = sanitizeRedirectPath(searchParams.get('redirect'), '/')
-              navigate(redirectUrl, { replace: true })
-            }}
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#4B5563] dark:text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Về trang chủ</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSkip}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1B4B8A] hover:text-[#1E40AF] dark:text-blue-400 hover:underline transition-colors cursor-pointer"
-          >
-            <span>Bỏ qua, cập nhật sau</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
+    <AuthLayoutWrapper title="Hoàn thiện hồ sơ sinh viên" cardMaxWidth="max-w-4xl" reserveLogoSpace>
+      {apiError && (
+        <div
+          role="alert"
+          className="mb-6 flex items-start gap-2.5 rounded-lg border border-destructive/20 bg-destructive/10 p-3.5 text-sm text-destructive"
+        >
+          <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span>{apiError}</span>
         </div>
+      )}
 
-        {/* Main Card */}
-        <div className="w-full bg-white dark:bg-card rounded-2xl border border-[#E5E7EB] dark:border-border p-6 sm:p-10 shadow-sm">
-          {/* Header Title & Subtitle */}
-          <div className="text-left pb-6 mb-6 border-b border-[#F3F4F6] dark:border-border">
-            <h1 className="font-k2d font-bold text-2xl sm:text-3xl text-[#0B1626] dark:text-foreground tracking-tight">
-              Hoàn thiện hồ sơ sinh viên
-            </h1>
-            <p className="font-sans text-sm text-[#4B5563] dark:text-muted-foreground mt-2 leading-relaxed">
-              Vui lòng bổ sung các thông tin cần thiết để hoàn tất hồ sơ lần đầu đăng nhập. Sau khi
-              lưu, bạn sẽ được chuyển tới website sự kiện của trường.
-            </p>
-          </div>
+      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
+          <section
+            aria-labelledby="student-personal-heading"
+            className="flex min-w-0 flex-col gap-5"
+          >
+            <h2 id="student-personal-heading" className="text-sm font-semibold">
+              Thông tin cá nhân
+            </h2>
 
-          {apiError && (
-            <div className="mb-6 flex items-center gap-2.5 p-3.5 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{apiError}</span>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="student-full-name">
+                Họ và tên <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="student-full-name"
+                autoComplete="name"
+                required
+                {...register('fullName')}
+                placeholder="Ví dụ: Nguyễn Văn A"
+                aria-invalid={Boolean(errors.fullName)}
+                aria-describedby={errors.fullName ? 'student-full-name-error' : undefined}
+                className={cn(controlClass, errors.fullName && invalidClass)}
+              />
+              {errors.fullName && (
+                <p id="student-full-name-error" role="alert" className="text-xs text-destructive">
+                  {errors.fullName.message}
+                </p>
+              )}
             </div>
-          )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-8" noValidate>
-            {/* 2-COLUMN LAYOUT MATCHING FIGMA FRAME 382:2283 */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
-              {/* CỘT 1: I. THÔNG TIN CÁ NHÂN */}
-              <div className="space-y-5 text-left">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-[#0B1626] dark:text-foreground">
-                  I. THÔNG TIN CÁ NHÂN
-                </h2>
-
-                {/* Họ và tên sinh viên */}
-                <div className="space-y-1.5">
-                  <Label className="block text-sm font-medium text-foreground">
-                    Họ và tên sinh viên <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    type="text"
-                    {...register('fullName')}
-                    placeholder="Ví dụ: Nguyễn Văn A"
-                    className={`h-11 ${
-                      errors.fullName
-                        ? 'border-destructive focus-visible:ring-destructive'
-                        : 'border-[#D1D5DB] dark:border-border focus:border-primary'
-                    }`}
-                  />
-                  {errors.fullName && (
-                    <p className="text-xs text-destructive mt-1">{errors.fullName.message}</p>
-                  )}
-                </div>
-
-                {/* Mã sinh viên (Tự động lấy từ email) */}
-                <div className="space-y-1.5">
-                  <Label className="block text-sm font-medium text-foreground">
-                    Mã sinh viên <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    type="text"
-                    {...register('studentId')}
-                    placeholder="Ví dụ: B2303827"
-                    className={`h-11 ${
-                      errors.studentId
-                        ? 'border-destructive focus-visible:ring-destructive'
-                        : 'border-[#D1D5DB] dark:border-border focus:border-primary'
-                    }`}
-                  />
-                  {errors.studentId ? (
-                    <p className="text-xs text-destructive mt-1">{errors.studentId.message}</p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      Tự động trích xuất từ email sinh viên
-                    </p>
-                  )}
-                </div>
-
-                {/* Giới tính */}
-                <div className="space-y-1.5">
-                  <Label className="block text-sm font-medium text-foreground">
-                    Giới tính <span className="text-destructive">*</span>
-                  </Label>
-                  <div className="flex items-center gap-8 h-11 px-3.5 rounded-lg border border-[#D1D5DB] dark:border-border bg-white dark:bg-background">
-                    <label className="flex items-center gap-2 cursor-pointer text-sm font-medium">
-                      <input
-                        type="radio"
-                        value="MALE"
-                        checked={currentGender === 'MALE'}
-                        onChange={() => setValue('gender', 'MALE')}
-                        className="text-primary focus:ring-primary h-4 w-4"
-                      />
-                      <span>Nam</span>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer text-sm font-medium">
-                      <input
-                        type="radio"
-                        value="FEMALE"
-                        checked={currentGender === 'FEMALE'}
-                        onChange={() => setValue('gender', 'FEMALE')}
-                        className="text-primary focus:ring-primary h-4 w-4"
-                      />
-                      <span>Nữ</span>
-                    </label>
-                  </div>
-                  {errors.gender && (
-                    <p className="text-xs text-destructive mt-1">{errors.gender.message}</p>
-                  )}
-                </div>
-
-                {/* Email trường (Chỉ đọc) */}
-                <div className="space-y-1.5">
-                  <Label className="block text-sm font-medium text-foreground">
-                    Email sinh viên
-                  </Label>
-                  <Input
-                    type="email"
-                    {...register('email')}
-                    readOnly
-                    disabled
-                    className="h-11 border-border bg-muted/60 text-sm text-muted-foreground cursor-not-allowed opacity-90"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Trạng thái chỉ đọc. Thông tin này được đồng bộ từ tài khoản đăng nhập.
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="student-id">
+                Mã số sinh viên <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="student-id"
+                autoCapitalize="characters"
+                spellCheck={false}
+                required
+                {...register('studentId')}
+                placeholder="Ví dụ: B2303827"
+                aria-invalid={Boolean(errors.studentId)}
+                aria-describedby={
+                  errors.studentId || initialStudentId ? 'student-id-description' : undefined
+                }
+                className={cn(controlClass, errors.studentId && invalidClass)}
+              />
+              {errors.studentId ? (
+                <p id="student-id-description" role="alert" className="text-xs text-destructive">
+                  {errors.studentId.message}
+                </p>
+              ) : (
+                initialStudentId && (
+                  <p id="student-id-description" className="text-xs text-muted-foreground">
+                    Điền sẵn từ email sinh viên.
                   </p>
-                </div>
-              </div>
+                )
+              )}
+            </div>
 
-              {/* CỘT 2: II. THÔNG TIN HỌC TẬP */}
-              <div className="space-y-5 text-left">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-[#0B1626] dark:text-foreground">
-                  II. THÔNG TIN HỌC TẬP
-                </h2>
-
-                <EducationFields
-                  className="flex flex-col gap-5"
-                  schoolId={Number(facultyValue) || undefined}
-                  majorId={Number(watch('major')) || undefined}
-                  onSchoolChange={(school) => {
-                    setValue('faculty', String(school.id), { shouldValidate: true })
-                    setValue('major', '', { shouldValidate: false })
-                  }}
-                  onMajorChange={(major) =>
-                    setValue('major', String(major.id), { shouldValidate: true })
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="student-gender">
+                Giới tính <span className="text-destructive">*</span>
+              </Label>
+              <Select
+                value={currentGender ?? ''}
+                onValueChange={(value) => {
+                  if (value === 'MALE' || value === 'FEMALE') {
+                    setValue('gender', value, { shouldValidate: true })
                   }
-                />
-                {(errors.faculty || errors.major) && (
-                  <p className="text-xs text-destructive">
-                    Vui lòng chọn khoa/trường và ngành học.
-                  </p>
-                )}
-
-                {/* Lớp học & Khóa học */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Lớp học */}
-                  <div className="space-y-1.5">
-                    <Label className="block text-sm font-medium text-foreground">
-                      Lớp học <span className="text-destructive">*</span>
-                    </Label>
-                    <Input
-                      type="text"
-                      {...register('className')}
-                      placeholder="Ví dụ: DI2396A1"
-                      className={`h-11 ${
-                        errors.className
-                          ? 'border-destructive focus-visible:ring-destructive'
-                          : 'border-[#D1D5DB] dark:border-border focus:border-primary'
-                      }`}
-                    />
-                    {errors.className && (
-                      <p className="text-xs text-destructive mt-1">{errors.className.message}</p>
-                    )}
-                  </div>
-
-                  {/* Khóa học (Radix Select) */}
-                  <div className="space-y-1.5">
-                    <Label className="block text-sm font-medium text-foreground">
-                      Khóa học <span className="text-destructive">*</span>
-                    </Label>
-                    <Select
-                      value={academicYearValue || undefined}
-                      onValueChange={(val) =>
-                        setValue('academicYear', val, { shouldValidate: true })
-                      }
-                    >
-                      <SelectTrigger
-                        className={`h-11 w-full bg-white dark:bg-background ${errors.academicYear ? 'border-destructive' : 'border-[#D1D5DB] dark:border-border'}`}
-                      >
-                        <SelectValue placeholder="-- Chọn Khóa học --" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CTU_ACADEMIC_YEARS.map((y) => (
-                          <SelectItem key={y} value={y}>
-                            {y}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {errors.academicYear && (
-                      <p className="text-xs text-destructive mt-1">{errors.academicYear.message}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
+                }}
+                required
+              >
+                <SelectTrigger
+                  id="student-gender"
+                  aria-invalid={Boolean(errors.gender)}
+                  aria-describedby={errors.gender ? 'student-gender-error' : undefined}
+                  className={cn(controlClass, errors.gender && invalidClass)}
+                >
+                  <SelectValue placeholder="Chọn giới tính" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="MALE">Nam</SelectItem>
+                  <SelectItem value="FEMALE">Nữ</SelectItem>
+                </SelectContent>
+              </Select>
+              {errors.gender && (
+                <p id="student-gender-error" role="alert" className="text-xs text-destructive">
+                  {errors.gender.message}
+                </p>
+              )}
             </div>
 
-            {/* Bottom Actions Row */}
-            <div className="pt-6 border-t border-[#E5E7EB] dark:border-border flex flex-col md:flex-row items-center justify-between gap-6">
-              <p className="text-xs text-[#6B7280] dark:text-muted-foreground max-w-lg leading-relaxed text-left">
-                Bạn có thể hoàn thiện ngay bây giờ hoặc cập nhật sau trong phần Hồ sơ sinh viên. Sau
-                khi lưu, bạn sẽ được chuyển tới website sự kiện thông thường.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3 w-full md:w-auto shrink-0 justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleSkip}
-                  className="w-full sm:w-auto px-5 h-11 border-border text-foreground hover:bg-muted font-medium cursor-pointer"
-                >
-                  Bỏ qua, cập nhật sau
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full sm:w-auto px-6 h-11 bg-[#1B4B8A] hover:bg-[#1E40AF] text-white flex items-center justify-center gap-2 shrink-0 shadow-sm font-medium cursor-pointer"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Đang lưu...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Lưu & Chuyển tới website sự kiện</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  )}
-                </Button>
-              </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="student-email">Email sinh viên</Label>
+              <Input
+                id="student-email"
+                type="email"
+                {...register('email')}
+                readOnly
+                className={cn(controlClass, 'bg-muted/60 text-muted-foreground dark:bg-muted/60')}
+              />
             </div>
-          </form>
+          </section>
+
+          <section
+            aria-labelledby="student-education-heading"
+            className="flex min-w-0 flex-col gap-5"
+          >
+            <h2 id="student-education-heading" className="text-sm font-semibold">
+              Thông tin học tập
+            </h2>
+
+            <EducationFields
+              className="flex flex-col gap-5"
+              schoolId={Number(facultyValue) || undefined}
+              majorId={Number(watch('major')) || undefined}
+              schoolError={errors.faculty?.message}
+              majorError={errors.major?.message}
+              onSchoolChange={(school) => {
+                setValue('faculty', String(school.id), { shouldValidate: true })
+                setValue('major', '', { shouldValidate: false })
+              }}
+              onMajorChange={(major) =>
+                setValue('major', String(major.id), { shouldValidate: true })
+              }
+            />
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="student-academic-year">
+                Khóa học <span className="text-destructive">*</span>
+              </Label>
+              <Select
+                value={academicYearValue || ''}
+                onValueChange={(value) => setValue('academicYear', value, { shouldValidate: true })}
+                required
+              >
+                <SelectTrigger
+                  id="student-academic-year"
+                  aria-invalid={Boolean(errors.academicYear)}
+                  aria-describedby={errors.academicYear ? 'student-academic-year-error' : undefined}
+                  className={cn(controlClass, errors.academicYear && invalidClass)}
+                >
+                  <SelectValue placeholder="Chọn khóa học" />
+                </SelectTrigger>
+                <SelectContent>
+                  {CTU_ACADEMIC_YEARS.map((year) => (
+                    <SelectItem key={year} value={year}>
+                      {year}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {errors.academicYear && (
+                <p
+                  id="student-academic-year-error"
+                  role="alert"
+                  className="text-xs text-destructive"
+                >
+                  {errors.academicYear.message}
+                </p>
+              )}
+            </div>
+          </section>
         </div>
-      </div>
-    </div>
+
+        <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row-reverse">
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto"
+          >
+            {isSubmitting && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}
+            {isSubmitting ? 'Đang lưu…' : 'Lưu hồ sơ'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting}
+            onClick={handleSkip}
+            className="w-full sm:w-auto"
+          >
+            Cập nhật sau
+          </Button>
+        </div>
+      </form>
+    </AuthLayoutWrapper>
   )
 }

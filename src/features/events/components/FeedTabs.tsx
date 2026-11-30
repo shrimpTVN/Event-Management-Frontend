@@ -17,7 +17,7 @@ export const FeedTabs: React.FC<FeedTabsProps> = ({ activeTab, onTabChange }) =>
   <div
     role="group"
     aria-label="Nguồn bài viết"
-    className="grid w-full grid-cols-2 items-center gap-1 rounded-lg bg-muted/60 p-1 md:flex md:h-10 md:max-w-[680px] md:gap-2"
+    className="grid h-10 w-full grid-cols-2 items-center gap-1 rounded-xl bg-muted/60 p-1 md:flex md:h-10 md:max-w-[680px] md:gap-2 md:rounded-lg"
   >
     {tabs.map((tab) => (
       <Button
@@ -26,7 +26,7 @@ export const FeedTabs: React.FC<FeedTabsProps> = ({ activeTab, onTabChange }) =>
         type="button"
         aria-pressed={activeTab === tab.id}
         onClick={() => onTabChange(tab.id)}
-        className={`h-11 min-w-0 gap-1.5 px-1 text-xs md:h-8 md:px-3 md:text-sm ${activeTab === tab.id ? 'bg-background text-primary font-semibold shadow-xs hover:bg-background' : 'text-muted-foreground font-medium hover:bg-muted'}`}
+        className={`h-8 min-w-0 gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs md:h-8 md:px-3 md:text-sm ${activeTab === tab.id ? 'bg-background text-primary font-semibold shadow-xs hover:bg-background' : 'text-muted-foreground font-medium hover:bg-muted'}`}
       >
         {tab.label}
       </Button>

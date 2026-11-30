@@ -10,6 +10,8 @@ interface AuthLayoutWrapperProps {
   cardMaxWidth?: string
   contentMaxWidth?: string
   centerText?: boolean
+  reserveLogoSpace?: boolean
+  beforeCard?: React.ReactNode
 }
 
 export const AuthLayoutWrapper: React.FC<AuthLayoutWrapperProps> = ({
@@ -19,10 +21,12 @@ export const AuthLayoutWrapper: React.FC<AuthLayoutWrapperProps> = ({
   cardMaxWidth = 'max-w-[480px]',
   contentMaxWidth = '',
   centerText = false,
+  reserveLogoSpace = false,
+  beforeCard,
 }) => {
   return (
     <div
-      className="auth-layout notranslate relative flex min-h-dvh w-full items-center justify-center overflow-x-clip bg-[#F8FAFC] px-4 pb-4 pt-20 dark:bg-background sm:px-6 sm:py-3 sm:[@media(max-height:620px)]:py-2"
+      className={`auth-layout notranslate relative flex min-h-dvh w-full items-center justify-center overflow-x-clip bg-[#F8FAFC] px-4 pb-4 pt-20 dark:bg-background sm:px-6 ${reserveLogoSpace ? 'sm:pb-8 sm:pt-24' : 'sm:py-3 sm:[@media(max-height:620px)]:py-2'}`}
       translate="no"
     >
       <div
@@ -51,10 +55,9 @@ export const AuthLayoutWrapper: React.FC<AuthLayoutWrapperProps> = ({
       </div>
 
       {/* Compact card, scrollable with the document when the keyboard opens. */}
-      <div className="relative z-10 flex w-full items-center justify-center">
-        <div
-          className={`w-full ${cardMaxWidth} rounded-xl border border-border bg-white/95 p-5 shadow-sm backdrop-blur-md dark:bg-card/95 sm:p-6 sm:shadow-md [@media(max-height:700px)]:p-4`}
-        >
+      <div className={`relative z-10 flex w-full flex-col gap-2 ${cardMaxWidth}`}>
+        {beforeCard}
+        <div className="w-full rounded-xl border border-border bg-white/95 p-5 shadow-sm backdrop-blur-md dark:bg-card/95 sm:p-6 sm:shadow-md [@media(max-height:700px)]:p-4">
           <div className={`mx-auto w-full ${contentMaxWidth}`}>
             {/* Card Header (Left-aligned as in Figma wireframe) */}
             <div

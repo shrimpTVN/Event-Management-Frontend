@@ -392,7 +392,7 @@ describe('event management layout', () => {
     ).toBeInTheDocument()
     await waitFor(() => {
       expect(
-        within(screen.getByRole('article', { name: 'Đã điểm danh' })).getByText('1')
+        within(screen.getByRole('article', { name: 'Đã ghi nhận tham gia' })).getByText('1')
       ).toBeInTheDocument()
       expect(
         within(screen.getByRole('article', { name: 'Đã hoàn thành' })).getByText('1')
@@ -415,6 +415,12 @@ describe('event management layout', () => {
       within(screen.getByRole('article', { name: 'Vắng mặt' })).getByText('1')
     ).toBeInTheDocument()
     expect(screen.getByText('Đã kết thúc')).toBeInTheDocument()
+    const breakdown = await screen.findByRole('region', { name: 'Phân bổ kết quả' })
+    expect(within(breakdown).getByText('2 đăng ký hợp lệ')).toBeInTheDocument()
+    const outcomes = within(breakdown).getAllByRole('listitem')
+    expect(outcomes).toHaveLength(2)
+    expect(outcomes[0]).toHaveTextContent(/Hoàn thành:\s*1/)
+    expect(outcomes[1]).toHaveTextContent(/Vắng mặt:\s*1/)
     expect(screen.queryByRole('button', { name: 'Kết thúc sự kiện' })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
@@ -674,12 +680,19 @@ describe('event management layout', () => {
     expect(within(summary).getByText(event.sv5tCriteriaName!)).toBeInTheDocument()
     expect(within(summary).queryByText('Không cấp chứng nhận')).not.toBeInTheDocument()
     const stats = screen.getByRole('region', { name: 'Thống kê tham gia' })
+    expect(within(stats).queryByRole('region', { name: 'Phân bổ kết quả' })).not.toBeInTheDocument()
     expect(within(stats).getByRole('article', { name: 'Đăng ký hợp lệ' })).toHaveTextContent(
-      '/100 chỗ'
+      '/ 100 chỗ'
     )
     expect(within(stats).getByRole('article', { name: 'Đã hoàn thành' })).toHaveTextContent(
       '50% đăng ký hợp lệ'
     )
+    expect(within(stats).getAllByRole('progressbar')).toHaveLength(1)
+    expect(within(stats).getByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      '2 trên 100 chỗ'
+    )
+    expect(within(stats).getByText('2% chỉ tiêu')).toBeInTheDocument()
     fireEvent.change(screen.getByPlaceholderText('Tìm kiếm sinh viên, MSSV, ngành...'), {
       target: { value: 'B456' },
     })
@@ -744,9 +757,10 @@ describe('event management layout', () => {
     expect(await screen.findByRole('article', { name: 'Đăng ký hợp lệ' })).toHaveTextContent(
       'Chưa có chỉ tiêu'
     )
-    expect(screen.getByRole('article', { name: 'Đã điểm danh' })).toHaveTextContent(
-      'Chưa có đăng ký'
-    )
+    expect(screen.getByRole('article', { name: 'Đã điểm danh' })).toHaveTextContent('0 người')
+    const stats = screen.getByRole('region', { name: 'Thống kê tham gia' })
+    expect(within(stats).queryByText(/% (đăng ký hợp lệ|chỉ tiêu)/)).not.toBeInTheDocument()
+    expect(within(stats).queryByRole('progressbar')).not.toBeInTheDocument()
   })
 
   it('excludes cancellations and keeps statistics separate from the list filters', async () => {
@@ -799,6 +813,11 @@ describe('event management layout', () => {
     expect(
       within(screen.getByRole('article', { name: 'Vắng mặt' })).getByText('0')
     ).toBeInTheDocument()
+    const breakdown = screen.getByRole('region', { name: 'Phân bổ kết quả' })
+    expect(within(breakdown).getByText('3 đăng ký hợp lệ')).toBeInTheDocument()
+    expect(within(breakdown).getByText('Chưa có kết quả:').closest('li')).toHaveTextContent(
+      /Chưa có kết quả:\s*2/
+    )
   })
 
   it('retries unavailable statistics without blocking the registrations list', async () => {

@@ -16,13 +16,13 @@ describe('shared Tooltip', () => {
     )
     const trigger = screen.getByText('Thông tin')
     fireEvent.mouseEnter(trigger)
-    act(() => vi.advanceTimersByTime(349))
+    act(() => vi.advanceTimersByTime(499))
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     fireEvent.mouseLeave(trigger)
-    act(() => vi.advanceTimersByTime(500))
+    act(() => vi.advanceTimersByTime(600))
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     fireEvent.mouseEnter(trigger)
-    act(() => vi.advanceTimersByTime(350))
+    act(() => vi.advanceTimersByTime(500))
     expect(screen.getByRole('tooltip').querySelector('[data-tooltip-arrow]')).toBeInTheDocument()
   })
   it('preserves the original button, ref, accessible label and action', () => {
@@ -38,7 +38,7 @@ describe('shared Tooltip', () => {
     const button = screen.getByRole('button', { name: 'Xem chi tiết' })
     expect(ref.current).toBe(button)
     fireEvent.mouseEnter(button)
-    act(() => vi.advanceTimersByTime(350))
+    act(() => vi.advanceTimersByTime(500))
     expect(screen.getByRole('tooltip')).toHaveTextContent('Thông tin đầy đủ')
     fireEvent.click(button)
     expect(click).toHaveBeenCalledOnce()
@@ -94,8 +94,39 @@ describe('shared Tooltip', () => {
       </Tooltip>
     )
     fireEvent.mouseEnter(screen.getByText('Chi tiết'))
-    act(() => vi.advanceTimersByTime(350))
+    act(() => vi.advanceTimersByTime(500))
     expect(screen.getAllByRole('tooltip')).toHaveLength(1)
     expect(screen.getByRole('tooltip')).toHaveTextContent('Thông tin chi tiết')
+  })
+
+  it('respects custom delayMs and hideDelayMs props', () => {
+    render(
+      <Tooltip content="Chậm hơn" delayMs={600} hideDelayMs={80}>
+        <span>Mục lịch</span>
+      </Tooltip>
+    )
+    const trigger = screen.getByText('Mục lịch')
+    fireEvent.mouseEnter(trigger)
+    act(() => vi.advanceTimersByTime(599))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    act(() => vi.advanceTimersByTime(1))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Chậm hơn')
+
+    fireEvent.mouseLeave(trigger)
+    act(() => vi.advanceTimersByTime(80))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('does not immediately open on pointer-initiated focus', () => {
+    render(
+      <Tooltip content="Mở khi dùng phím">
+        <Button>Nút</Button>
+      </Tooltip>
+    )
+    const button = screen.getByRole('button', { name: 'Nút' })
+    fireEvent.pointerDown(button)
+    fireEvent.focus(button)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 })

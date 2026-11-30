@@ -149,6 +149,7 @@ interface EventFeedCardProps {
   compactPreview?: boolean
   dimPoster?: boolean
   posterOverlay?: React.ReactNode
+  highlightKeyword?: string
   event: Event
   onRegister?: (eventId: string) => void
   onCancelRegister?: (eventId: string) => void
@@ -161,6 +162,7 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
   compactPreview = false,
   dimPoster = false,
   posterOverlay,
+  highlightKeyword,
   event,
   onRegister,
   onCancelRegister,
@@ -489,6 +491,7 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
         deadline={closeInfo}
         onSave={handleSaveClick}
         registrationAction={registrationAction}
+        highlightKeyword={highlightKeyword}
       />
     )
   }

@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/shared/utils/cn'
 import { eventStatisticsKey, fanpageStatisticsService } from '../services/fanpageStatisticsService'
+import type { EventStatus } from '../types/fanpageAdmin.types'
 
 export const participationFilterLabels = {
   VALID_REGISTRATIONS: 'Đăng ký hợp lệ',
@@ -20,8 +22,58 @@ interface EventParticipationStatsProps {
   isAttendeesError: boolean
   retryAttendees: () => void
   isStudentProof: boolean
-  isClosed: boolean
-  isPublished: boolean
+  eventStatus: EventStatus
+}
+
+function EventOutcomeBreakdown({
+  total,
+  completed,
+  absent,
+}: {
+  total: number
+  completed: number
+  absent: number
+}) {
+  const unresolved = total - completed - absent
+  if (total <= 0 || unresolved < 0) return null
+
+  const outcomes = [
+    { label: 'Hoàn thành', count: completed, color: 'bg-primary' },
+    { label: 'Vắng mặt', count: absent, color: 'bg-amber-500 dark:bg-amber-400' },
+    ...(unresolved > 0
+      ? [{ label: 'Chưa có kết quả', count: unresolved, color: 'bg-slate-400 dark:bg-slate-500' }]
+      : []),
+  ]
+
+  return (
+    <section
+      aria-label="Phân bổ kết quả"
+      className="col-span-full flex flex-col gap-2.5 rounded-xl border border-border bg-background p-3 md:px-4"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 className="text-sm font-semibold">Phân bổ kết quả</h3>
+        <p className="text-xs text-muted-foreground">
+          {total.toLocaleString('vi-VN')} đăng ký hợp lệ
+        </p>
+      </div>
+      <div aria-hidden="true" className="flex h-2.5 overflow-hidden rounded-full bg-muted">
+        {outcomes.map(({ label, count, color }) =>
+          count > 0 ? (
+            <span key={label} className={color} style={{ width: `${(count / total) * 100}%` }} />
+          ) : null
+        )}
+      </div>
+      <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs">
+        {outcomes.map(({ label, count, color }) => (
+          <li key={label} className="flex items-baseline gap-1.5">
+            <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-sm', color)} />
+            <span className="text-muted-foreground">{label}:</span>
+            <span className="font-semibold tabular-nums">{count.toLocaleString('vi-VN')}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 export function EventParticipationStats({
@@ -32,11 +84,12 @@ export function EventParticipationStats({
   isAttendeesError,
   retryAttendees,
   isStudentProof,
-  isClosed,
-  isPublished,
+  eventStatus,
 }: EventParticipationStatsProps) {
   const queryKey = eventStatisticsKey(fanpageId, eventId)
-  const refetchInterval = isPublished ? 30_000 : false
+  const refetchInterval = eventStatus === 'PUBLISHED' ? 30_000 : false
+  const isClosed = eventStatus !== 'PUBLISHED' && eventStatus !== 'DRAFT'
+  const hasFinalOutcome = eventStatus === 'COMPLETED' || eventStatus === 'CLOSED'
   const overview = useQuery({
     queryKey,
     queryFn: () => fanpageStatisticsService.getEventOverview(fanpageId, eventId),
@@ -87,7 +140,7 @@ export function EventParticipationStats({
           Đang tải thống kê tham gia
         </span>
         {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="h-28 rounded-xl" />
+          <Skeleton key={index} className="h-24 rounded-xl" />
         ))}
       </section>
     )
@@ -103,48 +156,86 @@ export function EventParticipationStats({
       ? statuses.spendingConfirmCount
       : statuses.registeredCount
   const metrics = [
-    { metric: 'VALID_REGISTRATIONS', count: validRegistrations, total: totals.capacity },
-    { metric: 'ATTENDED', count: attended, total: validRegistrations },
-    { metric: 'COMPLETED', count: completed, total: validRegistrations },
-    { metric: lastMetric, count: lastCount, total: validRegistrations },
+    { metric: 'VALID_REGISTRATIONS', count: validRegistrations },
+    { metric: 'ATTENDED', count: attended },
+    { metric: 'COMPLETED', count: completed },
+    { metric: lastMetric, count: lastCount },
   ] as const
+  const hasCapacity = totals.capacity > 0
+  const occupancy = hasCapacity ? Math.round((validRegistrations / totals.capacity) * 100) : 0
+  const progress = Math.min(100, occupancy)
 
   return (
     <section aria-label="Thống kê tham gia" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      {metrics.map(({ metric, count, total }) => {
-        const label = participationFilterLabels[metric]
-        const percentage = total > 0 ? Math.round((count / total) * 100) : null
-        const detail =
-          metric === 'VALID_REGISTRATIONS'
-            ? total > 0
-              ? `/${total} chỗ`
-              : 'Chưa có chỉ tiêu'
-            : percentage === null
-              ? 'Chưa có đăng ký'
-              : `${percentage}% đăng ký hợp lệ`
+      {metrics.map(({ metric, count }) => {
+        const label =
+          metric === 'ATTENDED' && isStudentProof
+            ? 'Đã ghi nhận tham gia'
+            : participationFilterLabels[metric]
+        const isRegistration = metric === 'VALID_REGISTRATIONS'
+        const needsAttention = metric === lastMetric && count > 0
+        const percentage =
+          !isRegistration && validRegistrations > 0
+            ? Math.round((count / validRegistrations) * 100)
+            : null
 
         return (
           <article
             key={metric}
             aria-label={label}
-            className="flex min-h-28 min-w-0 flex-col justify-between gap-2 rounded-xl border border-border bg-background p-3 md:p-4"
+            className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-background p-3 md:px-4"
           >
-            <h3 className="text-xs font-semibold text-muted-foreground">{label}</h3>
-            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-k2d text-2xl font-semibold leading-none tabular-nums text-foreground">
-                {count}
-              </span>
-              <span className="text-xs font-normal text-muted-foreground">{detail}</span>
-            </span>
-            <span aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+            <h3 className="text-xs font-semibold leading-4 text-muted-foreground">{label}</h3>
+            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
               <span
-                className="block h-full rounded-full bg-primary/70 transition-[width]"
-                style={{ width: `${Math.min(100, percentage ?? 0)}%` }}
-              />
-            </span>
+                className={cn(
+                  'font-k2d text-2xl font-semibold leading-none tabular-nums text-foreground',
+                  needsAttention && 'text-amber-900 dark:text-amber-200'
+                )}
+              >
+                {count.toLocaleString('vi-VN')}
+              </span>{' '}
+              <span className="text-xs text-muted-foreground">
+                {isRegistration && hasCapacity
+                  ? `/ ${totals.capacity.toLocaleString('vi-VN')} chỗ`
+                  : 'người'}
+              </span>
+            </div>
+            {isRegistration &&
+              (hasCapacity ? (
+                <div className="flex items-center gap-2">
+                  <div
+                    role="progressbar"
+                    aria-label="Mức lấp đầy chỉ tiêu"
+                    aria-valuenow={progress}
+                    aria-valuetext={`${count.toLocaleString('vi-VN')} trên ${totals.capacity.toLocaleString('vi-VN')} chỗ`}
+                    className="h-1 min-w-4 flex-1 overflow-hidden rounded-full bg-muted"
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary/70 transition-[width]"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                    {occupancy}% chỉ tiêu
+                  </span>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">Chưa có chỉ tiêu</p>
+              ))}
+            {percentage !== null && (
+              <p className="text-xs text-muted-foreground">{percentage}% đăng ký hợp lệ</p>
+            )}
           </article>
         )
       })}
+      {hasFinalOutcome && (
+        <EventOutcomeBreakdown
+          total={validRegistrations}
+          completed={completed}
+          absent={statuses.absentCount}
+        />
+      )}
     </section>
   )
 }

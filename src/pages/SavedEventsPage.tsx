@@ -282,7 +282,7 @@ export const SavedEventsPage: React.FC = () => {
         </main>
 
         {/* Right Column: Dynamic Right Sidebar */}
-        <aside className="saved-scrollbar sidebar-scrollbar hidden h-full w-64 shrink-0 overflow-y-auto py-4 2xl:block">
+        <aside className="saved-scrollbar sidebar-scrollbar hidden h-full w-[300px] min-w-[300px] max-w-[300px] shrink-0 overflow-y-auto py-4 px-1 2xl:block">
           <StudentRightSidebar />
         </aside>
       </div>

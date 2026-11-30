@@ -43,19 +43,18 @@ describe('StudentProfileForm UI & Skip feature', () => {
     vi.clearAllMocks()
   })
 
-  it('renders skip buttons allowing student to skip profile completion', () => {
+  it('keeps student ID, omits the class field and allows skipping profile completion', () => {
     render(
       <MemoryRouter>
         <QueryClientProvider client={new QueryClient()}><StudentProfileForm /></QueryClientProvider>
       </MemoryRouter>
     )
 
-    // Check presence of skip buttons (top navigation and bottom action button)
-    const skipButtons = screen.getAllByRole('button', { name: /Bỏ qua/i })
-    expect(skipButtons.length).toBeGreaterThanOrEqual(1)
-
-    // Click bottom "Bỏ qua, cập nhật sau" button
-    fireEvent.click(skipButtons[skipButtons.length - 1])
+    expect(screen.getByRole('img', { name: /CTU Event/i })).toBeInTheDocument()
+    expect(screen.getByLabelText(/Mã số sinh viên/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Lớp học/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /Giới tính/i })).toHaveTextContent('Chọn giới tính')
+    fireEvent.click(screen.getByRole('button', { name: 'Cập nhật sau' }))
     expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true })
   })
 })

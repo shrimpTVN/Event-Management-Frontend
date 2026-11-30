@@ -2,12 +2,12 @@ import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft, ArrowRight, Loader2, AlertCircle, ChevronDown, Check } from 'lucide-react'
+import { Loader2, AlertCircle, ChevronDown, Check } from 'lucide-react'
 import { staffProfileSchema, type StaffProfileInput } from '../types/auth.schemas'
 import { RoleEnum } from '../types/auth.types'
 import { authService } from '../services/authService'
 import { useAuthStore } from '../store/authStore'
-import { sanitizeRedirectPath } from '../utils/authUtils'
+import { isStudentUser, sanitizeRedirectPath } from '../utils/authUtils'
 import {
   extractApiFieldErrors,
   getApiErrorCode,
@@ -16,6 +16,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/shared/utils/cn'
+import { AuthLayoutWrapper } from './AuthLayoutWrapper'
 import {
   Select,
   SelectContent,
@@ -23,23 +25,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  CTU_DEPARTMENTS,
-  CTU_POSITIONS,
-  extractStaffIdFromEmail,
-} from '../utils/staffProfileUtils'
+import { CTU_DEPARTMENTS, CTU_POSITIONS, extractStaffIdFromEmail } from '../utils/staffProfileUtils'
+
+const controlClass = 'h-11 text-base sm:text-sm'
+const invalidClass = 'border-destructive focus:border-destructive focus:ring-destructive/20'
+const lockedControlClass = 'bg-muted/60 text-muted-foreground disabled:opacity-100 dark:bg-muted/60'
 
 interface PositionComboboxProps {
+  id?: string
   value: string
   onChange: (val: string) => void
   error?: boolean
+  describedBy?: string
   placeholder?: string
 }
 
 export const PositionCombobox: React.FC<PositionComboboxProps> = ({
+  id,
   value,
   onChange,
   error,
+  describedBy,
   placeholder = 'Chọn gợi ý hoặc tự nhập chức vụ...',
 }) => {
   const [isOpen, setIsOpen] = useState(false)
@@ -58,19 +64,16 @@ export const PositionCombobox: React.FC<PositionComboboxProps> = ({
   }, [])
 
   const trimmedVal = (value || '').trim().toLowerCase()
-  const filteredPositions = CTU_POSITIONS.filter((pos) =>
-    pos.toLowerCase().includes(trimmedVal)
-  )
+  const filteredPositions = CTU_POSITIONS.filter((pos) => pos.toLowerCase().includes(trimmedVal))
 
-  const isExactMatch = CTU_POSITIONS.some(
-    (pos) => pos.toLowerCase() === trimmedVal
-  )
+  const isExactMatch = CTU_POSITIONS.some((pos) => pos.toLowerCase() === trimmedVal)
   const isCustomValue = Boolean(trimmedVal) && !isExactMatch
 
   return (
     <div ref={containerRef} className="relative w-full">
       <div className="relative flex items-center">
         <Input
+          id={id}
           type="text"
           value={value}
           onChange={(e) => {
@@ -80,49 +83,47 @@ export const PositionCombobox: React.FC<PositionComboboxProps> = ({
           onFocus={() => setIsOpen(true)}
           placeholder={placeholder}
           aria-expanded={isOpen}
-          className={`h-11 pr-10 bg-white dark:bg-background ${
-            error
-              ? 'border-destructive focus-visible:ring-destructive'
-              : 'border-[#D1D5DB] dark:border-border focus:border-primary'
-          }`}
+          aria-invalid={error}
+          aria-describedby={describedBy}
+          className={cn(controlClass, 'pr-10', error && invalidClass)}
         />
-        <button
+        <Button
           type="button"
-          tabIndex={-1}
+          variant="ghost"
+          size="icon"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer p-1"
-          aria-label="Toggle danh sách chức vụ"
+          className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground"
+          aria-label="Gợi ý chức vụ"
+          aria-expanded={isOpen}
         >
           <ChevronDown
-            className={`h-4 w-4 transition-transform duration-200 ${
-              isOpen ? 'rotate-180' : ''
-            }`}
+            className={`h-4 w-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
           />
-        </button>
+        </Button>
       </div>
 
       {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto rounded-lg border border-[#E5E7EB] dark:border-border bg-white dark:bg-card shadow-lg z-50 py-1 text-sm animate-in fade-in-50 zoom-in-95">
+        <div className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-60 overflow-y-auto rounded-lg border border-border bg-popover py-1 text-sm text-popover-foreground shadow-lg">
           {filteredPositions.length > 0 ? (
             filteredPositions.map((pos) => {
               const isSelected = trimmedVal === pos.toLowerCase()
               return (
-                <button
+                <Button
                   key={pos}
                   type="button"
+                  variant="ghost"
                   onClick={() => {
                     onChange(pos)
                     setIsOpen(false)
                   }}
-                  className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between hover:bg-[#F3F4F6] dark:hover:bg-muted/80 transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'bg-primary/10 text-primary font-medium'
-                      : 'text-[#374151] dark:text-foreground'
-                  }`}
+                  className={cn(
+                    'h-auto min-h-8 w-full justify-between gap-2 whitespace-normal rounded-none px-3.5 py-2 text-left font-normal',
+                    isSelected && 'bg-primary/10 text-primary font-medium'
+                  )}
                 >
                   <span>{pos}</span>
                   {isSelected && <Check className="h-4 w-4 text-primary shrink-0" />}
-                </button>
+                </Button>
               )
             })
           ) : (
@@ -132,17 +133,17 @@ export const PositionCombobox: React.FC<PositionComboboxProps> = ({
           )}
 
           {isCustomValue && (
-            <div className="border-t border-[#F3F4F6] dark:border-border mt-1 pt-1">
-              <button
+            <div className="mt-1 border-t border-border pt-1">
+              <Button
                 type="button"
+                variant="ghost"
                 onClick={() => setIsOpen(false)}
-                className="w-full text-left px-3.5 py-2 text-xs text-primary font-medium hover:bg-primary/5 transition-colors cursor-pointer flex items-center justify-between"
+                className="h-auto min-h-8 w-full justify-start whitespace-normal rounded-none px-3.5 py-2 text-left text-xs text-primary"
               >
                 <span>
                   Sử dụng chức vụ tự nhập: <strong>"{value}"</strong>
                 </span>
-                <span className="text-[11px] text-muted-foreground border border-primary/20 rounded px-1.5 py-0.5">Tự nhập</span>
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -151,19 +152,32 @@ export const PositionCombobox: React.FC<PositionComboboxProps> = ({
   )
 }
 
-export const StaffProfileForm: React.FC = () => {
+export const StaffProfileForm: React.FC<{ forFanpageRegistration?: boolean }> = ({
+  forFanpageRegistration = false,
+}) => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { user, updateUser } = useAuthStore()
 
-  const pendingRaw = typeof window !== 'undefined' ? sessionStorage.getItem('pending_registration') : null
+  const pendingRaw =
+    typeof window !== 'undefined' ? sessionStorage.getItem('pending_registration') : null
   const pending = pendingRaw ? JSON.parse(pendingRaw) : null
 
-  const defaultEmail = searchParams.get('email') || user?.email || pending?.email || ''
+  const defaultEmail = forFanpageRegistration
+    ? user?.email || ''
+    : searchParams.get('email') || user?.email || pending?.email || ''
   const initialStaffId = extractStaffIdFromEmail(defaultEmail)
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
+  const [studentId, setStudentId] = useState<string | null>(null)
+  const [isCheckingProfile, setIsCheckingProfile] = useState(forFanpageRegistration)
+  const [identityError, setIdentityError] = useState<string | null>(null)
+  const studentAccount = forFanpageRegistration && isStudentUser(user)
+  const canSubmit = !isCheckingProfile && !identityError && (!studentAccount || Boolean(studentId))
+  const redirect = forFanpageRegistration
+    ? '/register/fanpage'
+    : sanitizeRedirectPath(searchParams.get('redirect'), '/staff/fanpages')
 
   const {
     register,
@@ -175,8 +189,8 @@ export const StaffProfileForm: React.FC = () => {
   } = useForm<StaffProfileInput>({
     resolver: zodResolver(staffProfileSchema),
     defaultValues: {
-      fullName: '',
-      staffId: initialStaffId,
+      fullName: forFanpageRegistration ? user?.name || '' : '',
+      staffId: studentAccount ? '' : initialStaffId,
       department: '',
       position: '',
       workEmail: defaultEmail,
@@ -190,28 +204,81 @@ export const StaffProfileForm: React.FC = () => {
     register('position')
     if (defaultEmail) {
       setValue('workEmail', defaultEmail)
-      const sid = extractStaffIdFromEmail(defaultEmail)
+      const sid = studentAccount ? '' : extractStaffIdFromEmail(defaultEmail)
       if (sid) {
         setValue('staffId', sid)
       }
     }
-  }, [defaultEmail, setValue, register])
+  }, [defaultEmail, studentAccount, setValue, register])
+
+  useEffect(() => {
+    if (!forFanpageRegistration) return
+    let active = true
+    setIsCheckingProfile(true)
+    setIdentityError(null)
+    setStudentId(null)
+
+    const loadProfile = async () => {
+      try {
+        const result = await authService.getFanpageRegistrationEligibility()
+        if (!active) return
+        if (result.status === 'ELIGIBLE') {
+          navigate('/register/fanpage', { replace: true })
+          return
+        }
+        if (!studentAccount) return
+        const profile = await authService.getCurrentUser()
+        if (!active) return
+        const storedId = profile?.studentProfile?.studentId
+        const profileId = typeof storedId === 'string' ? storedId.trim() : ''
+        const email = typeof profile?.email === 'string' ? profile.email.trim() : ''
+        const emailId = email.match(/([a-z][0-9]{7})@student\.ctu\.edu\.vn$/i)?.[1]
+        const resolvedId = (profileId || emailId || '').toUpperCase()
+        if (!resolvedId || resolvedId.length > 20) {
+          setIdentityError(
+            'Chưa xác định được mã số sinh viên từ tài khoản. Vui lòng liên hệ Ban quản trị để kiểm tra.'
+          )
+          return
+        }
+        setStudentId(resolvedId)
+        setValue('staffId', resolvedId)
+      } catch (error) {
+        if (active)
+          setIdentityError(
+            resolveApiErrorMessage(
+              error,
+              'Không tải được thông tin tài khoản. Vui lòng tải lại trang.'
+            )
+          )
+      } finally {
+        if (active) setIsCheckingProfile(false)
+      }
+    }
+    void loadProfile()
+    return () => {
+      active = false
+    }
+  }, [forFanpageRegistration, studentAccount, user?.id, navigate, setValue])
 
   const departmentValue = watch('department')
   const positionValue = watch('position')
 
   const onSubmit = async (data: StaffProfileInput) => {
-    if (isSubmitting) return
+    if (isSubmitting || !canSubmit) return
     try {
       setIsSubmitting(true)
       setApiError(null)
-      const updatedUser = await authService.completeStaffProfile(data)
-      updateUser({
-        name: data.fullName || updatedUser.name,
-        role: updatedUser.role || RoleEnum.FANPAGE_ADMIN,
-        isProfileComplete: true,
-      })
-      const redirect = sanitizeRedirectPath(searchParams.get('redirect'), '/staff/fanpages')
+      const updatedUser = await authService.completeStaffProfile(
+        { ...data, staffId: studentId ?? data.staffId },
+        { forFanpageRegistration, studentAccount }
+      )
+      if (!studentAccount) {
+        updateUser({
+          name: data.fullName || updatedUser.name,
+          role: updatedUser.role || RoleEnum.FANPAGE_ADMIN,
+          isProfileComplete: true,
+        })
+      }
       navigate(redirect, { replace: true })
     } catch (err: any) {
       const errCode = getApiErrorCode(err)
@@ -227,21 +294,33 @@ export const StaffProfileForm: React.FC = () => {
           'lastName',
           'phoneNumber',
         ],
-        aliases: { orgName: 'department', title: 'position' },
+        aliases: {
+          orgName: 'department',
+          title: 'position',
+          firstName: 'fullName',
+          lastName: 'fullName',
+        },
       })
 
       if (errCode === 'STAFF_ID_ALREADY_EXISTS' || errCode === '006') {
         setApiError(
-          'Mã số cán bộ (CB) này đã tồn tại trong hệ thống. Vui lòng chỉnh sửa lại mã cán bộ bên dưới và bấm Lưu lại.'
+          studentAccount
+            ? 'Mã số sinh viên này đã được dùng cho hồ sơ khác. Vui lòng liên hệ Ban quản trị.'
+            : 'Mã cán bộ này đã được dùng. Vui lòng kiểm tra lại.'
         )
         setError('staffId', {
           type: 'manual',
-          message: 'Mã số cán bộ này đã tồn tại trên hệ thống. Vui lòng kiểm tra lại.',
+          message: studentAccount ? 'Mã số sinh viên đã được dùng.' : 'Mã cán bộ đã được dùng.',
         })
       } else if (errCode === 'STAFF_PROFILE_ALREADY_EXISTS') {
-        updateUser({ isProfileComplete: true })
-        const redirect = sanitizeRedirectPath(searchParams.get('redirect'), '/staff/fanpages')
-        navigate(redirect, { replace: true })
+        if (forFanpageRegistration) {
+          setApiError(
+            'Tài khoản đã có hồ sơ quản trị fanpage. Vui lòng quay lại trang đăng ký để kiểm tra lại.'
+          )
+        } else {
+          updateUser({ isProfileComplete: true })
+          navigate(redirect, { replace: true })
+        }
       } else if (Object.keys(fieldErrors).length > 0) {
         Object.entries(fieldErrors).forEach(([field, message]) => {
           setError(field as keyof StaffProfileInput, { type: 'manual', message })
@@ -260,231 +339,251 @@ export const StaffProfileForm: React.FC = () => {
   }
 
   return (
-    <div className="auth-layout notranslate relative min-h-screen w-full overflow-x-hidden bg-[#F0F2F5] dark:bg-background flex flex-col items-center justify-center py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-[1200px] w-full space-y-4 my-auto">
-        {/* Top Back Navigation */}
-        <div>
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#4B5563] dark:text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Quay lại</span>
-          </button>
+    <AuthLayoutWrapper
+      title={forFanpageRegistration ? 'Bổ sung hồ sơ quản trị fanpage' : 'Hoàn thiện hồ sơ cán bộ'}
+      cardMaxWidth="max-w-4xl"
+      reserveLogoSpace
+    >
+      {(apiError || identityError) && (
+        <div
+          role="alert"
+          className="mb-6 flex items-start gap-2.5 rounded-lg border border-destructive/20 bg-destructive/10 p-3.5 text-sm text-destructive"
+        >
+          <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span>{apiError || identityError}</span>
         </div>
+      )}
 
-        {/* Main Card (Form ngang 1200px tương tự trang sinh viên) */}
-        <div className="w-full bg-white dark:bg-card rounded-2xl border border-[#E5E7EB] dark:border-border p-6 sm:p-10 shadow-sm">
-          {/* Header Title & Subtitle */}
-          <div className="text-left pb-6 mb-6 border-b border-[#F3F4F6] dark:border-border">
-            <h1 className="font-k2d font-bold text-2xl sm:text-3xl text-[#0B1626] dark:text-foreground tracking-tight">
-              Bổ sung thông tin cán bộ
-            </h1>
-            <p className="font-sans text-sm text-[#4B5563] dark:text-muted-foreground mt-2 leading-relaxed">
-              Vui lòng cung cấp đầy đủ thông tin để hệ thống xác minh vai trò và phạm vi quản lý.
-            </p>
-          </div>
+      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
+          <section aria-labelledby="staff-personal-heading" className="flex min-w-0 flex-col gap-5">
+            <h2 id="staff-personal-heading" className="text-sm font-semibold">
+              Thông tin cá nhân
+            </h2>
 
-          {apiError && (
-            <div className="mb-6 flex items-center gap-2.5 p-3.5 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm text-left">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{apiError}</span>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="staff-full-name">
+                Họ và tên <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="staff-full-name"
+                autoComplete="name"
+                placeholder="Ví dụ: Nguyễn Minh Anh"
+                required
+                {...register('fullName')}
+                aria-invalid={Boolean(errors.fullName)}
+                aria-describedby={errors.fullName ? 'staff-full-name-error' : undefined}
+                className={cn(controlClass, errors.fullName && invalidClass)}
+              />
+              {errors.fullName && (
+                <p id="staff-full-name-error" role="alert" className="text-xs text-destructive">
+                  {errors.fullName.message}
+                </p>
+              )}
             </div>
-          )}
-
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
-            {/* 2-COLUMN GRID LAYOUT (Cân đối 3 mục mỗi cột tương tự trang Sinh viên) */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
-              {/* CỘT 1: I. THÔNG TIN ĐỊNH DANH CÁN BỘ */}
-              <div className="space-y-5 text-left">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-[#0B1626] dark:text-foreground">
-                  I. THÔNG TIN ĐỊNH DANH CÁN BỘ
-                </h2>
-
-                {/* Họ tên */}
-                <div className="space-y-1.5">
-                  <Label className="block text-sm font-medium text-foreground">
-                    Họ và tên <span className="text-destructive">*</span>
-                  </Label>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="staff-id">
+                {studentAccount ? 'Mã số sinh viên' : 'Mã cán bộ'}{' '}
+                <span className="text-destructive">*</span>
+              </Label>
+              {studentAccount ? (
+                <>
+                  <Input type="hidden" {...register('staffId')} />
                   <Input
-                    type="text"
-                    {...register('fullName')}
-                    placeholder="Ví dụ: Nguyễn Minh Anh"
-                    className={`h-11 ${
-                      errors.fullName
-                        ? 'border-destructive focus-visible:ring-destructive'
-                        : 'border-[#D1D5DB] dark:border-border focus:border-primary'
-                    }`}
-                  />
-                  {errors.fullName && (
-                    <p className="text-xs text-destructive mt-1">{errors.fullName.message}</p>
-                  )}
-                </div>
-
-                {/* Mã cán bộ */}
-                <div className="space-y-1.5">
-                  <Label className="block text-sm font-medium text-foreground">
-                    Mã cán bộ <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    type="text"
-                    {...register('staffId')}
-                    placeholder="Ví dụ: CB02934"
-                    className={`h-11 ${
-                      errors.staffId
-                        ? 'border-destructive focus-visible:ring-destructive'
-                        : 'border-[#D1D5DB] dark:border-border focus:border-primary'
-                    }`}
-                  />
-                  {errors.staffId ? (
-                    <p className="text-xs text-destructive mt-1">{errors.staffId.message}</p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">Mã định danh cán bộ tại trường</p>
-                  )}
-                </div>
-
-                {/* Email trường (Chỉ đọc) */}
-                <div className="space-y-1.5">
-                  <Label className="block text-sm font-medium text-foreground">
-                    Email trường
-                  </Label>
-                  <Input
-                    type="email"
-                    {...register('workEmail')}
-                    readOnly
+                    id="staff-id"
+                    value={studentId ?? ''}
                     disabled
-                    className="h-11 border-border bg-muted/60 text-sm text-muted-foreground cursor-not-allowed opacity-90"
+                    aria-invalid={Boolean(errors.staffId)}
+                    aria-describedby={errors.staffId ? 'staff-id-error' : undefined}
+                    className={cn(controlClass, lockedControlClass, errors.staffId && invalidClass)}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    Chỉ đọc. Hệ thống sẽ dùng email này để gửi thông báo và xác minh vai trò.
-                  </p>
-                </div>
-              </div>
-
-              {/* CỘT 2: II. ĐƠN VỊ & CÔNG TÁC */}
-              <div className="space-y-5 text-left">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-[#0B1626] dark:text-foreground">
-                  II. ĐƠN VỊ & CÔNG TÁC
-                </h2>
-
-                {/* Đơn vị / Khoa / Phòng ban (Radix Select) */}
-                <div className="space-y-1.5">
-                  <Label className="block text-sm font-medium text-foreground">
-                    Đơn vị / Khoa / Phòng ban <span className="text-destructive">*</span>
-                  </Label>
-                  <Select
-                    value={departmentValue || ''}
-                    onValueChange={(val) => setValue('department', val, { shouldValidate: true })}
-                  >
-                    <SelectTrigger className={`h-11 w-full bg-white dark:bg-background ${errors.department ? 'border-destructive' : 'border-[#D1D5DB] dark:border-border'}`}>
-                      <SelectValue placeholder="-- Chọn Đơn vị / Khoa / Phòng ban --" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CTU_DEPARTMENTS.map((dept) => (
-                        <SelectItem key={dept} value={dept}>
-                          {dept}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {errors.department && (
-                    <p className="text-xs text-destructive mt-1">{errors.department.message}</p>
-                  )}
-                </div>
-
-                {/* Chức vụ (Combobox gợi ý có sẵn + cho phép tự gõ tự do) */}
-                <div className="space-y-1.5">
-                  <Label className="block text-sm font-medium text-foreground">
-                    Chức vụ <span className="text-destructive">*</span>
-                  </Label>
-                  <PositionCombobox
-                    value={positionValue || ''}
-                    onChange={(val) => setValue('position', val, { shouldValidate: true })}
-                    error={Boolean(errors.position)}
-                    placeholder="Chọn gợi ý hoặc tự nhập chức vụ..."
-                  />
-                  {errors.position && (
-                    <p className="text-xs text-destructive mt-1">{errors.position.message}</p>
-                  )}
-                </div>
-
-                {/* Số điện thoại công việc */}
-                <div className="space-y-1.5">
-                  <Label className="block text-sm font-medium text-foreground">
-                    Số điện thoại công việc <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    type="tel"
-                    {...register('phoneNumber')}
-                    placeholder="Ví dụ: 0912345678"
-                    className={`h-11 ${
-                      errors.phoneNumber
-                        ? 'border-destructive focus-visible:ring-destructive'
-                        : 'border-[#D1D5DB] dark:border-border focus:border-primary'
-                    }`}
-                  />
-                  {errors.phoneNumber && (
-                    <p className="text-xs text-destructive mt-1">{errors.phoneNumber.message}</p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Checkbox điều khoản (Đặt bên dưới 2 cột, trải dài toàn bộ chiều rộng form) */}
-            <div className="pt-2 text-left">
-              <label className="inline-flex items-center gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  {...register('termsAccepted')}
-                  className="h-4 w-4 rounded border-[#D1D5DB] dark:border-border text-primary focus:ring-primary shrink-0 cursor-pointer"
+                </>
+              ) : (
+                <Input
+                  id="staff-id"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={20}
+                  readOnly={isCheckingProfile}
+                  placeholder="Ví dụ: CB02934"
+                  required
+                  {...register('staffId')}
+                  aria-invalid={Boolean(errors.staffId)}
+                  aria-describedby={
+                    errors.staffId ? 'staff-id-error' : initialStaffId ? 'staff-id-hint' : undefined
+                  }
+                  className={cn(controlClass, errors.staffId && invalidClass)}
                 />
-                <span className="text-xs sm:text-[13px] text-[#374151] dark:text-foreground/90 select-none">
-                  Tôi xác nhận thông tin trên là chính xác và đồng ý với điều khoản sử dụng dành cho cán bộ.
-                </span>
-              </label>
-              {errors.termsAccepted && (
-                <p className="text-xs text-destructive mt-1">{errors.termsAccepted.message}</p>
+              )}
+              {errors.staffId && (
+                <p id="staff-id-error" role="alert" className="text-xs text-destructive">
+                  {errors.staffId.message}
+                </p>
+              )}
+              {!errors.staffId && !studentAccount && initialStaffId && (
+                <p id="staff-id-hint" className="text-xs text-muted-foreground">
+                  Điền sẵn từ email trường.
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="staff-email">Email trường</Label>
+              <Input type="hidden" {...register('workEmail')} />
+              <Input
+                id="staff-email"
+                type="email"
+                value={defaultEmail}
+                disabled
+                aria-invalid={Boolean(errors.workEmail)}
+                aria-describedby={errors.workEmail ? 'staff-email-error' : undefined}
+                className={cn(controlClass, lockedControlClass)}
+              />
+              {errors.workEmail && (
+                <p id="staff-email-error" role="alert" className="text-xs text-destructive">
+                  {errors.workEmail.message}
+                </p>
+              )}
+            </div>
+          </section>
+
+          <section aria-labelledby="staff-work-heading" className="flex min-w-0 flex-col gap-5">
+            <h2 id="staff-work-heading" className="text-sm font-semibold">
+              Thông tin công tác
+            </h2>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="staff-department">
+                {studentAccount ? 'CLB / Đội / Nhóm hoặc đơn vị' : 'Đơn vị / Khoa / Phòng ban'}{' '}
+                <span className="text-destructive">*</span>
+              </Label>
+              {studentAccount ? (
+                <Input
+                  id="staff-department"
+                  placeholder="Ví dụ: CLB Sáng tạo Trẻ CTU"
+                  maxLength={255}
+                  required
+                  {...register('department')}
+                  aria-invalid={Boolean(errors.department)}
+                  aria-describedby={errors.department ? 'staff-department-error' : undefined}
+                  className={cn(controlClass, errors.department && invalidClass)}
+                />
+              ) : (
+                <Select
+                  value={departmentValue || ''}
+                  onValueChange={(value) => setValue('department', value, { shouldValidate: true })}
+                  required
+                >
+                  <SelectTrigger
+                    id="staff-department"
+                    aria-invalid={Boolean(errors.department)}
+                    aria-describedby={errors.department ? 'staff-department-error' : undefined}
+                    className={cn(controlClass, errors.department && invalidClass)}
+                  >
+                    <SelectValue placeholder="Chọn đơn vị / khoa / phòng ban" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CTU_DEPARTMENTS.map((department) => (
+                      <SelectItem key={department} value={department}>
+                        {department}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {errors.department && (
+                <p id="staff-department-error" role="alert" className="text-xs text-destructive">
+                  {errors.department.message}
+                </p>
               )}
             </div>
 
-            {/* Bottom Actions Row */}
-            <div className="pt-6 border-t border-[#E5E7EB] dark:border-border flex flex-col md:flex-row items-center justify-between gap-6">
-              <p className="text-xs text-[#6B7280] dark:text-muted-foreground max-w-lg leading-relaxed text-left">
-                Bước này chỉ cần thực hiện một lần khi lần đầu đăng nhập. Thông tin sẽ được đồng bộ với hệ thống quản lý cán bộ.
-              </p>
-
-              <div className="flex items-center gap-3 w-full md:w-auto shrink-0">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => navigate(-1)}
-                  className="w-full md:w-auto px-6 h-11"
-                >
-                  Quay lại
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full md:w-auto px-8 h-11 bg-[#1B4B8A] hover:bg-[#1E40AF] text-white flex items-center justify-center gap-2 shrink-0 shadow-sm"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Đang lưu...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Tiếp tục</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  )}
-                </Button>
-              </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="staff-position">
+                Chức vụ <span className="text-destructive">*</span>
+              </Label>
+              <PositionCombobox
+                id="staff-position"
+                value={positionValue || ''}
+                onChange={(value) => setValue('position', value, { shouldValidate: true })}
+                error={Boolean(errors.position)}
+                describedBy={errors.position ? 'staff-position-error' : undefined}
+              />
+              {errors.position && (
+                <p id="staff-position-error" role="alert" className="text-xs text-destructive">
+                  {errors.position.message}
+                </p>
+              )}
             </div>
-          </form>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="staff-phone">
+                Số điện thoại công việc <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="staff-phone"
+                type="tel"
+                autoComplete="tel"
+                placeholder="Ví dụ: 0912345678"
+                required
+                {...register('phoneNumber')}
+                aria-invalid={Boolean(errors.phoneNumber)}
+                aria-describedby={errors.phoneNumber ? 'staff-phone-error' : undefined}
+                className={cn(controlClass, errors.phoneNumber && invalidClass)}
+              />
+              {errors.phoneNumber && (
+                <p id="staff-phone-error" role="alert" className="text-xs text-destructive">
+                  {errors.phoneNumber.message}
+                </p>
+              )}
+            </div>
+          </section>
         </div>
-      </div>
-    </div>
+
+        <div className="flex flex-col gap-2">
+          <div className="flex items-start gap-2.5">
+            <Input
+              id="staff-terms"
+              type="checkbox"
+              required
+              {...register('termsAccepted')}
+              aria-invalid={Boolean(errors.termsAccepted)}
+              aria-describedby={errors.termsAccepted ? 'staff-terms-error' : undefined}
+              className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer p-0 accent-primary"
+            />
+            <Label htmlFor="staff-terms" className="cursor-pointer text-sm font-normal leading-5">
+              {forFanpageRegistration
+                ? 'Tôi xác nhận thông tin trên là chính xác và đồng ý với điều khoản quản trị fanpage.'
+                : 'Tôi xác nhận thông tin trên là chính xác và đồng ý với điều khoản sử dụng dành cho cán bộ.'}
+            </Label>
+          </div>
+          {errors.termsAccepted && (
+            <p id="staff-terms-error" role="alert" className="text-xs text-destructive">
+              {errors.termsAccepted.message}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row-reverse">
+          <Button
+            type="submit"
+            disabled={isSubmitting || !canSubmit}
+            className="w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto"
+          >
+            {isSubmitting && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}
+            {isSubmitting ? 'Đang lưu…' : 'Lưu hồ sơ'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting}
+            onClick={() =>
+              forFanpageRegistration ? navigate(redirect, { replace: true }) : navigate(-1)
+            }
+            className="w-full sm:w-auto"
+          >
+            Quay lại
+          </Button>
+        </div>
+      </form>
+    </AuthLayoutWrapper>
   )
 }

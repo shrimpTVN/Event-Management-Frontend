@@ -103,7 +103,6 @@ export interface StudentProfilePayload {
   email: string
   faculty: string
   major: string
-  className: string
   academicYear: string
 }
 

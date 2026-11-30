@@ -44,6 +44,7 @@ describe('NavbarSearchAutocomplete', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
     vi.mocked(eventService.getEvents).mockResolvedValue([])
     vi.mocked(fanpageSearchService.search).mockResolvedValue([])
     queryClient = new QueryClient({
@@ -220,4 +221,35 @@ describe('NavbarSearchAutocomplete', () => {
       ).toBeInTheDocument()
     }
   )
+
+  it('shows only a single search icon when empty and reveals the Tìm submit button when typing', () => {
+    const { container } = renderComponent()
+    expect(container.querySelectorAll('svg.lucide-search')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Thực hiện tìm kiếm' })).not.toBeInTheDocument()
+
+    const input = screen.getByRole('combobox', { name: 'Tìm kiếm sự kiện và fanpage' })
+    fireEvent.change(input, { target: { value: 'Workshop' } })
+
+    expect(screen.getByRole('button', { name: 'Thực hiện tìm kiếm' })).toHaveTextContent('Tìm')
+    expect(screen.getByRole('button', { name: 'Xóa từ khóa' })).toBeInTheDocument()
+  })
+
+  it('saves submitted searches to localStorage and displays recent searches on empty focus', () => {
+    renderComponent()
+    const input = screen.getByRole('combobox', { name: 'Tìm kiếm sự kiện và fanpage' })
+
+    fireEvent.change(input, { target: { value: 'AI CTU' } })
+    fireEvent.submit(input.closest('form')!)
+
+    expect(JSON.parse(localStorage.getItem('ctu_recent_searches') || '[]')).toEqual(['AI CTU'])
+
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.focus(input)
+
+    expect(screen.getByText('Tìm kiếm gần đây')).toBeInTheDocument()
+    expect(screen.getByText('AI CTU')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa từ khóa gần đây AI CTU' }))
+    expect(screen.queryByText('Tìm kiếm gần đây')).not.toBeInTheDocument()
+  })
 })

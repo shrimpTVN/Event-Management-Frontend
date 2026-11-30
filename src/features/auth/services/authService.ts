@@ -229,7 +229,10 @@ export const authService = {
   /**
    * Complete staff profile on first login/registration
    */
-  async completeStaffProfile(payload: StaffProfilePayload): Promise<User> {
+  async completeStaffProfile(
+    payload: StaffProfilePayload,
+    options?: { forFanpageRegistration: boolean; studentAccount: boolean }
+  ): Promise<User> {
     const pendingRaw = sessionStorage.getItem('pending_registration')
     const pending = pendingRaw ? JSON.parse(pendingRaw) : null
 
@@ -237,7 +240,7 @@ export const authService = {
     const lastName = parts.length > 1 ? parts[0] : 'Cán bộ'
     const firstName = parts.length > 1 ? parts.slice(1).join(' ') : parts[0] || 'CTU'
 
-    if (pending?.password) {
+    if (pending?.password && !options?.forFanpageRegistration) {
       const registerDto = {
         email: pending.email,
         password: pending.password,
@@ -272,10 +275,10 @@ export const authService = {
     const createDto = {
       firstName,
       lastName,
-      gender: 'MALE',
+      gender: options?.studentAccount ? undefined : 'MALE',
       staffProfile: {
-        staffId: (payload.staffId || '').substring(0, 20).trim(),
-        orgName: normalizeOrgName(payload.department),
+        staffId: payload.staffId.trim(),
+        orgName: options?.studentAccount ? payload.department.trim() : normalizeOrgName(payload.department),
         title: (payload.position || 'Cán bộ').substring(0, 100).trim(),
         dateOfBirth: null,
         phoneNumber: (payload.phoneNumber || '').substring(0, 20).trim() || undefined,
@@ -290,13 +293,13 @@ export const authService = {
       name:
         `${response?.firstName || firstName} ${response?.lastName || lastName}`.trim() ||
         payload.fullName,
-      role: RoleEnum.FANPAGE_ADMIN,
+      role: currentUser?.role || RoleEnum.FANPAGE_ADMIN,
       roles: response?.roles
         ? Array.from(response.roles as Iterable<string>)
         : currentUser?.roles || [RoleEnum.FANPAGE_ADMIN],
       createdAt: currentUser?.createdAt || new Date().toISOString(),
       avatarUrl: response?.avatarUrl || currentUser?.avatarUrl,
-      isProfileComplete: true,
+      isProfileComplete: options?.studentAccount ? currentUser?.isProfileComplete : true,
       staffId: response?.staffProfile?.staffId || payload.staffId,
     }
     useAuthStore.getState().updateUser(updatedUser)

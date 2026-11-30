@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   educationCatalogService,
@@ -13,10 +14,13 @@ import {
 } from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/shared/utils/cn'
 
 export function EducationFields({
   schoolId,
   majorId,
+  schoolError,
+  majorError,
   onSchoolChange,
   onMajorChange,
   className = 'grid grid-cols-1 gap-5 md:grid-cols-2',
@@ -24,9 +28,14 @@ export function EducationFields({
   className?: string
   schoolId?: number
   majorId?: number
+  schoolError?: string
+  majorError?: string
   onSchoolChange: (school: SchoolOption) => void
   onMajorChange: (major: MajorOption) => void
 }) {
+  const schoolFieldId = useId()
+  const majorFieldId = useId()
+  const invalidClass = 'border-destructive focus:border-destructive focus:ring-destructive/20'
   const schools = useQuery({
     queryKey: ['education', 'schools'],
     queryFn: educationCatalogService.getSchools,
@@ -45,7 +54,7 @@ export function EducationFields({
   return (
     <div className={className}>
       <div className="flex min-w-0 flex-col gap-2">
-        <Label>
+        <Label htmlFor={schoolFieldId}>
           Khoa / Trường <span className="text-destructive">*</span>
         </Label>
         <Select
@@ -56,7 +65,13 @@ export function EducationFields({
             if (item) onSchoolChange(item)
           }}
         >
-          <SelectTrigger aria-label="Khoa / Trường" className="h-11 w-full">
+          <SelectTrigger
+            id={schoolFieldId}
+            aria-label="Khoa / Trường"
+            aria-invalid={Boolean(schoolError)}
+            aria-describedby={schoolError ? `${schoolFieldId}-error` : undefined}
+            className={cn('h-11 text-base sm:text-sm', schoolError && invalidClass)}
+          >
             <SelectValue
               placeholder={schools.isPending ? 'Đang tải khoa/trường…' : 'Chọn khoa/trường'}
             />
@@ -70,6 +85,11 @@ export function EducationFields({
             ))}
           </SelectContent>
         </Select>
+        {schoolError && (
+          <p id={`${schoolFieldId}-error`} role="alert" className="text-xs text-destructive">
+            {schoolError}
+          </p>
+        )}
         {schools.isError && (
           <div role="alert" className="text-xs text-destructive">
             Không tải được khoa/trường.
@@ -83,7 +103,7 @@ export function EducationFields({
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-2">
-        <Label>
+        <Label htmlFor={majorFieldId}>
           Ngành học <span className="text-destructive">*</span>
         </Label>
         <Select
@@ -94,7 +114,13 @@ export function EducationFields({
             if (item) onMajorChange(item)
           }}
         >
-          <SelectTrigger aria-label="Ngành học" className="h-11 w-full">
+          <SelectTrigger
+            id={majorFieldId}
+            aria-label="Ngành học"
+            aria-invalid={Boolean(majorError)}
+            aria-describedby={majorError ? `${majorFieldId}-error` : undefined}
+            className={cn('h-11 text-base sm:text-sm', majorError && invalidClass)}
+          >
             <SelectValue
               placeholder={
                 !schoolId
@@ -115,6 +141,11 @@ export function EducationFields({
             ))}
           </SelectContent>
         </Select>
+        {majorError && (
+          <p id={`${majorFieldId}-error`} role="alert" className="text-xs text-destructive">
+            {majorError}
+          </p>
+        )}
         {schoolId && majors.isError && (
           <div role="alert" className="text-xs text-destructive">
             Không tải được ngành học.
