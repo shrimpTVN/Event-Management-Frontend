@@ -251,7 +251,7 @@ describe('EventFeedCard', () => {
       />
     )
     fireEvent.mouseEnter(screen.getByText('Xét Tình nguyện tốt (4.3)'))
-    act(() => vi.advanceTimersByTime(350))
+    act(() => vi.advanceTimersByTime(500))
     expect(screen.getByRole('tooltip')).toHaveTextContent(/^4\.3\. Hiến máu$/)
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByText(/Tiêu chuẩn SV5T:/)).not.toBeInTheDocument()
@@ -259,7 +259,7 @@ describe('EventFeedCard', () => {
     const labels = screen.getAllByText('Xét Tình nguyện tốt (4.3)')
     expect(labels).toHaveLength(2)
     fireEvent.mouseEnter(labels[1])
-    act(() => vi.advanceTimersByTime(350))
+    act(() => vi.advanceTimersByTime(500))
     expect(screen.getByRole('tooltip')).toHaveTextContent(/^4\.3\. Hiến máu$/)
     queryClient.removeQueries({ queryKey: ['sv5tCriterias'] })
   })

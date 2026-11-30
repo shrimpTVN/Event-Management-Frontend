@@ -1,10 +1,59 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Calendar, Building2, Search, X } from 'lucide-react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Calendar, Building2, Clock, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { eventService } from '../services/eventService'
 import { fanpageSearchService } from '@/features/fanpage/services/fanpageSearchService'
+
+const RECENT_SEARCHES_KEY = 'ctu_recent_searches'
+const MAX_RECENT_SEARCHES = 5
+
+function readRecentSearches(): string[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(RECENT_SEARCHES_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .slice(0, MAX_RECENT_SEARCHES)
+  } catch {
+    return []
+  }
+}
+
+function writeRecentSearches(items: string[]): void {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(items))
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
+function saveRecentSearch(term: string): string[] {
+  const clean = term.trim()
+  if (!clean) return readRecentSearches()
+  const existing = readRecentSearches().filter(
+    (item) => item.toLowerCase() !== clean.toLowerCase()
+  )
+  const next = [clean, ...existing].slice(0, MAX_RECENT_SEARCHES)
+  writeRecentSearches(next)
+  return next
+}
+
+function removeRecentSearch(term: string): string[] {
+  const next = readRecentSearches().filter((item) => item !== term)
+  writeRecentSearches(next)
+  return next
+}
+
+function clearRecentSearches(): string[] {
+  writeRecentSearches([])
+  return []
+}
 
 interface Suggestion {
   id: string
@@ -22,9 +71,11 @@ export function NavbarSearchAutocomplete({
   autoFocus?: boolean
 }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const [params] = useSearchParams()
   const keyword = params.get('keyword') || params.get('search') || ''
   const [query, setQuery] = useState(keyword)
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => readRecentSearches())
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -115,22 +166,43 @@ export function NavbarSearchAutocomplete({
     }
   }, [query, open, composing])
 
-  const submit = () => {
+  const submit = (overrideQuery?: string) => {
+    const targetQuery = (overrideQuery ?? query).trim()
+    if (overrideQuery !== undefined) {
+      setQuery(targetQuery)
+    }
+    if (targetQuery) {
+      setRecentSearches(saveRecentSearch(targetQuery))
+    }
     setOpen(false)
     input.current?.blur()
     const next = new URLSearchParams(params)
     next.delete('search')
     next.delete('page')
     next.set('tab', 'all')
-    if (query.trim()) next.set('keyword', query.trim())
+    if (targetQuery) next.set('keyword', targetQuery)
     else next.delete('keyword')
-    navigate(`/search?${next}`)
+    const normalized = location.pathname.replace(/\/+$/, '') || '/'
+    const onSearchPage = ['/events', '/events/search', '/search'].includes(normalized)
+    const currentFromIdx =
+      typeof window.history.state?.idx === 'number' ? window.history.state.idx : undefined
+    const nextState = onSearchPage
+      ? location.state
+      : { from: `${location.pathname}${location.search}`, fromIdx: currentFromIdx }
+    const shouldReplace = mobile && onSearchPage
+    if (shouldReplace || nextState != null) {
+      navigate(`/search?${next}`, { replace: shouldReplace, state: nextState })
+    } else {
+      navigate(`/search?${next}`)
+    }
   }
   const select = (item: Suggestion) => {
     setOpen(false)
     navigate(`/${item.kind === 'event' ? 'events' : 'fanpage'}/${item.id}`)
   }
-  const expanded = open && Boolean(query.trim())
+  const hasQuery = Boolean(query.trim())
+  const expanded = open && hasQuery
+  const showRecentPanel = open && !hasQuery && recentSearches.length > 0
   return (
     <div
       ref={container}
@@ -143,7 +215,7 @@ export function NavbarSearchAutocomplete({
       <form
         role="search"
         aria-label="Tìm kiếm sự kiện và fanpage"
-        className="relative flex w-full items-center"
+        className="relative flex w-full items-center rounded-xl border border-border bg-muted/30 transition-all focus-within:border-primary focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/15"
         onSubmit={(event) => {
           event.preventDefault()
           if (!composing) submit()
@@ -158,7 +230,7 @@ export function NavbarSearchAutocomplete({
           aria-label="Tìm kiếm sự kiện và fanpage"
           placeholder="Tìm kiếm sự kiện, fanpage…"
           aria-autocomplete="list"
-          aria-expanded={expanded}
+          aria-expanded={expanded || showRecentPanel}
           aria-controls={expanded && !loading ? listId : undefined}
           aria-activedescendant={expanded && active >= 0 ? `${listId}-${active}` : undefined}
           value={query}
@@ -172,9 +244,12 @@ export function NavbarSearchAutocomplete({
           }}
           onFocus={() => {
             setActive(-1)
+            setRecentSearches(readRecentSearches())
             if (query.trim()) {
               setOpen(true)
               setLoading(true)
+            } else if (readRecentSearches().length > 0) {
+              setOpen(true)
             }
           }}
           onCompositionStart={() => setComposing(true)}
@@ -201,7 +276,7 @@ export function NavbarSearchAutocomplete({
               select(suggestions[active])
             }
           }}
-          className={`w-full min-w-0 rounded-lg border-border bg-muted/30 pl-10 pr-20 text-foreground placeholder:text-gray-400 [&::-webkit-search-cancel-button]:appearance-none ${mobile ? 'h-11 text-base' : 'h-10 text-sm'}`}
+          className={`w-full min-w-0 border-0 bg-transparent shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 pl-10 ${hasQuery ? 'pr-24' : query ? 'pr-10' : 'pr-3'} text-foreground placeholder:text-gray-400 [&::-webkit-search-cancel-button]:appearance-none ${mobile ? 'h-11 text-base' : 'h-10 text-sm'}`}
         />
         {query && (
           <Button
@@ -209,11 +284,11 @@ export function NavbarSearchAutocomplete({
             variant="ghost"
             size="icon"
             aria-label="Xóa từ khóa"
-            className="absolute right-10 h-9 w-9"
+            className={`absolute ${hasQuery ? 'right-14' : 'right-1'} h-8 w-8 text-muted-foreground hover:text-foreground`}
             onClick={() => {
               setQuery('')
               setSuggestions([])
-              setOpen(false)
+              setOpen(readRecentSearches().length > 0)
               setActive(-1)
               input.current?.focus()
             }}
@@ -221,16 +296,62 @@ export function NavbarSearchAutocomplete({
             <X className="h-4 w-4" />
           </Button>
         )}
-        <Button
-          type="submit"
-          variant="ghost"
-          size="icon"
-          aria-label="Thực hiện tìm kiếm"
-          className="absolute right-0 h-10 w-10"
-        >
-          <Search className="h-4 w-4" />
-        </Button>
+        {hasQuery && (
+          <Button
+            type="submit"
+            variant="ghost"
+            aria-label="Thực hiện tìm kiếm"
+            className="absolute right-1.5 h-7 px-2.5 text-xs font-semibold rounded-lg bg-primary/10 text-primary hover:bg-primary/20"
+          >
+            Tìm
+          </Button>
+        )}
       </form>
+      {showRecentPanel && (
+        <div className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-border bg-background text-left shadow-lg">
+          <div className="flex items-center justify-between px-3 pt-2.5 pb-1">
+            <span className="text-xs font-medium text-muted-foreground">Tìm kiếm gần đây</span>
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setRecentSearches(clearRecentSearches())
+                setOpen(false)
+              }}
+              className="text-xs font-medium text-primary hover:underline cursor-pointer"
+            >
+              Xóa lịch sử
+            </button>
+          </div>
+          <div className="p-1.5 flex flex-col gap-0.5">
+            {recentSearches.map((term) => (
+              <div
+                key={term}
+                className="group flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-muted/70 transition-colors"
+              >
+                <button
+                  type="button"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => submit(term)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-sm text-foreground cursor-pointer"
+                >
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{term}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Xóa từ khóa gần đây ${term}`}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setRecentSearches(removeRecentSearch(term))}
+                  className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {expanded && (
         <div className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-border bg-background text-left shadow-lg">
           {loading ? (

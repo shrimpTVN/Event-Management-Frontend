@@ -279,8 +279,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
         isAttendeesError={attendance.isError}
         retryAttendees={attendance.retry}
         isStudentProof={isStudentProof}
-        isClosed={readOnly && currentEventStatus !== 'DRAFT'}
-        isPublished={currentEventStatus === 'PUBLISHED'}
+        eventStatus={currentEventStatus}
       />
       <EventCheckInTimeline
         key={`${event.fanpageId}:${event.id}`}

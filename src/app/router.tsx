@@ -84,6 +84,18 @@ export const appRoutes = [
         ),
       },
       {
+        path: '/register/fanpage/profile',
+        element: (
+          <AuthGuard
+            allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]}
+            disallowedRoles={ADMIN_ROLES}
+            roleRedirectPath="/"
+          >
+            <StaffOnboardingPage forFanpageRegistration />
+          </AuthGuard>
+        ),
+      },
+      {
         path: '/register/fanpage',
         element: (
           <AuthGuard

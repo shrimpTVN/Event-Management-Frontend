@@ -239,7 +239,7 @@ export const EventDetailPage: React.FC = () => {
         </main>
 
         {/* Right Column: Training Points Progress & Calendar Widget (Matching HomePage & FanpageDetail to center the main content) */}
-        <aside className="hidden 2xl:block w-[256px] min-w-[256px] max-w-[256px] shrink-0 h-full overflow-y-auto pt-4 pb-28 sm:pb-36 pl-3 pr-1 ml-3 sidebar-scrollbar">
+        <aside className="hidden 2xl:block w-[300px] min-w-[300px] max-w-[300px] shrink-0 h-full overflow-y-auto pt-4 pb-28 sm:pb-36 px-1 sidebar-scrollbar">
           <StudentRightSidebar />
         </aside>
       </div>

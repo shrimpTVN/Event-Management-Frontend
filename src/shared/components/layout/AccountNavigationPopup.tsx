@@ -894,6 +894,22 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
           - Đã bỏ nút "Về trang chủ sinh viên" khi đang ở trang chủ sinh viên
          ========================================================================= */}
       <div className="flex flex-col gap-1.5">
+        {isStudent && (
+          <Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            role="menuitem"
+            className="w-full gap-2 border border-border text-xs"
+            onClick={() => {
+              onClose()
+              navigate('/register/fanpage')
+            }}
+          >
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Đăng ký fanpage
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="sm"

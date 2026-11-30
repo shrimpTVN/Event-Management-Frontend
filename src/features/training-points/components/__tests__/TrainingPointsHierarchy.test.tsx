@@ -96,8 +96,8 @@ describe('TrainingPoints isMaxChild rendering', () => {
           childrenOrder: 1,
           isLeaf: true,
           totalPoint: 3,
-          systemPointRecord: 0,
-          manualPointRecord: 3,
+          systemPointRecord: 2,
+          manualPointRecord: 1,
         },
         {
           id: 3112,
@@ -186,7 +186,7 @@ describe('TrainingPoints isMaxChild rendering', () => {
     expect(footer.children[4]).toHaveTextContent(/19$/)
   })
 
-  it('shows raw source points on leaves and capped source points on parents', () => {
+  it('rolls up capped system points from criteria into their parent and section subtotal', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const section: StudentSemesterPointGroupedTree = {
       id: 1,
@@ -197,8 +197,8 @@ describe('TrainingPoints isMaxChild rendering', () => {
       parentCategoryId: null,
       isActive: true,
       childrenOrder: 1,
-      totalPoint: 16,
-      systemPointRecord: 16,
+      totalPoint: 10,
+      systemPointRecord: 4,
       manualPointRecord: 16,
       items: [
         {
@@ -211,22 +211,22 @@ describe('TrainingPoints isMaxChild rendering', () => {
           isActive: true,
           childrenOrder: 1,
           isLeaf: false,
-          totalPoint: 8,
-          systemPointRecord: 16,
+          totalPoint: 2,
+          systemPointRecord: 4,
           manualPointRecord: 0,
         },
         {
           id: 3,
           name: 'Lá hệ thống',
           note: null,
-          maximum: 8,
+          maximum: 2,
           level: 2,
           parentCategoryId: 2,
           isActive: true,
           childrenOrder: 1,
           isLeaf: true,
-          totalPoint: 16,
-          systemPointRecord: 16,
+          totalPoint: 4,
+          systemPointRecord: 4,
           manualPointRecord: 0,
         },
         {
@@ -271,16 +271,16 @@ describe('TrainingPoints isMaxChild rendering', () => {
     )
     const row = (code: string) =>
       screen.getByText(code).closest('.student-score-row') as HTMLElement
-    expect(row('I.a').children[3]).toHaveTextContent('8')
-    expect(row('I.a.1').children[3]).toHaveTextContent('16')
+    expect(row('I.a').children[3].lastElementChild).toHaveTextContent(/^2$/)
+    expect(row('I.a.1').children[3].lastElementChild).toHaveTextContent(/^2$/)
     expect(row('I.b').children[4]).toHaveTextContent('8')
     expect(row('I.b.1').children[4]).toHaveTextContent('16')
-    expect(row('I.a.1').children[5]).toHaveTextContent('8')
+    expect(row('I.a.1').children[5]).toHaveTextContent('2')
     expect(row('I.b.1').children[5]).toHaveTextContent('8')
     const footer = screen.getByText('Cộng điểm mục I').parentElement!
-    expect(footer.children[2]).toHaveTextContent('16')
+    expect(footer.children[2]).toHaveTextContent(/2$/)
     expect(footer.children[3]).toHaveTextContent('16')
-    expect(footer.children[4]).toHaveTextContent('16')
+    expect(footer.children[4]).toHaveTextContent('10')
   })
 
   it('hides duplicate notes matching title while keeping rule notes in TrainingPointsTable', () => {

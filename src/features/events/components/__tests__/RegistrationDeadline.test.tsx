@@ -36,7 +36,7 @@ describe('RegistrationDeadline', () => {
     render(<Deadline />)
     expect(screen.getByText('Còn 5 giờ')).toHaveClass('text-amber-700')
     fireEvent.mouseEnter(screen.getByText('Còn 5 giờ'))
-    act(() => vi.advanceTimersByTime(350))
+    act(() => vi.advanceTimersByTime(500))
     expect(screen.getByRole('tooltip')).toHaveTextContent('17:00')
     expect(screen.getByRole('tooltip')).toHaveTextContent('15/11/2026')
   })
@@ -59,7 +59,7 @@ describe('RegistrationDeadline', () => {
     render(<Deadline status="CLOSED" admin />)
     expect(screen.getByText('Đã đóng · 15/11')).not.toHaveClass('line-through')
     fireEvent.mouseEnter(screen.getByText('Đã đóng · 15/11'))
-    act(() => vi.advanceTimersByTime(350))
+    act(() => vi.advanceTimersByTime(500))
     expect(screen.getByRole('tooltip')).toHaveTextContent('17:00')
   })
 

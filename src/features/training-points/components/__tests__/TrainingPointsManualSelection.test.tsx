@@ -60,7 +60,7 @@ it('opens the selected manual points rather than the aggregate and deletes the s
     </QueryClientProvider>
   )
   fireEvent.click(screen.getByRole('button', { name: 'Chi tiết điểm và minh chứng' }))
-  const second = await screen.findByText(/điểm · Second/)
+  const second = await screen.findByText('Second')
   const row = second.parentElement!
   fireEvent.click(within(row).getByRole('button', { name: /Sửa ghi nhận/ }))
   expect(screen.getByRole('spinbutton', { name: 'Số điểm tự chấm' })).toHaveValue(5)
@@ -71,7 +71,7 @@ it('opens the selected manual points rather than the aggregate and deletes the s
   await waitFor(() => expect(save).toHaveBeenCalledWith(2, 4, 'Second', 43))
   await waitFor(() => expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument())
   fireEvent.click(screen.getByRole('button', { name: 'Chi tiết điểm và minh chứng' }))
-  const first = await screen.findByText(/điểm · First/)
+  const first = await screen.findByText('First')
   fireEvent.click(within(first.parentElement!).getByRole('button', { name: /Xóa/ }))
   await waitFor(() => expect(remove).toHaveBeenCalledWith(42, 2))
 })

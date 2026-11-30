@@ -11,7 +11,6 @@ interface CriterionDetailModalProps {
   criteriaCode: string
   maxPoints: number
   recordedTransactions: PointTransaction[]
-  selfScore: number
   selfDescription?: string
   isAtMaximum?: boolean
   completionPercentage?: number
@@ -43,7 +42,6 @@ export function CriterionDetailModal({
   criteriaCode,
   maxPoints,
   recordedTransactions,
-  selfScore,
   totalPoints,
   isLoading = false,
   loadError = false,
@@ -204,19 +202,19 @@ export function CriterionDetailModal({
                 <p className="text-sm text-muted-foreground">Chưa có hoạt động được ghi nhận.</p>
               )}
             </section>
-            <section className="flex flex-col gap-3 border-t border-border pt-5">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold">Sinh viên tự đánh giá</h3>
-                <span className="font-k2d font-semibold">{selfScore} điểm</span>
-              </div>
+            <section
+              aria-labelledby="training-self-evaluation-heading"
+              className="flex flex-col gap-2.5 border-t border-border pt-5"
+            >
+              <h3 id="training-self-evaluation-heading" className="text-sm font-semibold">
+                Sinh viên tự đánh giá
+              </h3>
               {manualTransactions.map((transaction) => (
                 <div
                   key={transaction.id}
-                  className="flex flex-col gap-2 border-b border-border py-3"
+                  className="flex flex-col gap-2 border-b border-border pb-3"
                 >
-                  <p className="text-sm">
-                    {transaction.points} điểm · {transaction.description || 'Chưa có ghi chú'}
-                  </p>
+                  <p className="text-sm">{transaction.description || 'Chưa có ghi chú'}</p>
                   <div className="flex flex-wrap gap-2">
                     {onEditManualTransaction && (
                       <Button

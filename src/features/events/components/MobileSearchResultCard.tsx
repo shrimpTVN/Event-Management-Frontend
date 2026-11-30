@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { CalendarDays, ImageIcon, MapPin } from 'lucide-react'
+import {
+  extractKeywordSnippet,
+  renderHighlightedText,
+  textContainsKeyword,
+} from '@/shared/utils/highlightText'
 import type { Event } from '../types/event.types'
 import { useRegistrationDeadline } from './RegistrationDeadline'
 
@@ -16,7 +21,13 @@ const categories: Record<string, string> = {
   OTHER: 'Khác',
 }
 
-export function MobileSearchResultCard({ event }: { event: Event }) {
+export function MobileSearchResultCard({
+  event,
+  highlightKeyword,
+}: {
+  event: Event
+  highlightKeyword?: string
+}) {
   const route = useLocation()
   const [imageFailed, setImageFailed] = useState(false)
   const deadline = useRegistrationDeadline(event.dateClose, event.status)
@@ -56,6 +67,17 @@ export function MobileSearchResultCard({ event }: { event: Event }) {
       : event.location?.address ||
         (event.location?.type === 'ONLINE' ? 'Trực tuyến' : 'Chưa cập nhật địa điểm')
   const type = event.eventTypeName || categories[event.category]
+  const organizerLabel =
+    event.organizerFullName || event.organizerName || event.fanpageName || 'Ban tổ chức'
+  const hasVisibleKeywordMatch =
+    Boolean(highlightKeyword?.trim()) &&
+    (textContainsKeyword(event.title, highlightKeyword) ||
+      textContainsKeyword(organizerLabel, highlightKeyword) ||
+      textContainsKeyword(place, highlightKeyword))
+  const descriptionSnippet =
+    highlightKeyword && !hasVisibleKeywordMatch
+      ? extractKeywordSnippet(event.description, highlightKeyword, 45)
+      : null
   return (
     <article className="min-w-0 rounded-xl border border-border bg-background">
       <Link
@@ -78,10 +100,12 @@ export function MobileSearchResultCard({ event }: { event: Event }) {
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h2 className="line-clamp-2 break-words font-k2d text-sm font-semibold leading-5">
-            {event.title}
+            {highlightKeyword ? renderHighlightedText(event.title, highlightKeyword) : event.title}
           </h2>
           <p className="truncate text-xs leading-5 text-muted-foreground">
-            {event.organizerFullName || event.organizerName || event.fanpageName || 'Ban tổ chức'}
+            {highlightKeyword
+              ? renderHighlightedText(organizerLabel, highlightKeyword)
+              : organizerLabel}
           </p>
           <p className="flex min-w-0 items-center gap-1.5 text-xs leading-5">
             <CalendarDays className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
@@ -89,8 +113,15 @@ export function MobileSearchResultCard({ event }: { event: Event }) {
           </p>
           <p className="flex min-w-0 items-center gap-1.5 text-xs leading-5 text-muted-foreground">
             <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">{place}</span>
+            <span className="truncate">
+              {highlightKeyword ? renderHighlightedText(place, highlightKeyword) : place}
+            </span>
           </p>
+          {descriptionSnippet && (
+            <p className="line-clamp-1 text-xs leading-5 text-muted-foreground/90">
+              {renderHighlightedText(descriptionSnippet, highlightKeyword)}
+            </p>
+          )}
           {(type || status) && (
             <div className="flex min-w-0 flex-wrap gap-1.5 pt-1 text-[11px] leading-4">
               {type && (

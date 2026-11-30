@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Tooltip } from './tooltip'
 import { cn } from '@/lib/utils'
 
@@ -6,7 +7,7 @@ export function TextTooltip({
   content,
   className,
 }: {
-  label: string
+  label: ReactNode
   content: string
   className?: string
 }) {

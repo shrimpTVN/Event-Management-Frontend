@@ -286,7 +286,6 @@ export const TrainingPointsRow: React.FC<TrainingPointsRowProps> = ({
           criteriaCode={criteriaCode}
           maxPoints={item.maximum}
           recordedTransactions={effectiveRecordedTxs}
-          selfScore={selfScore}
           selfDescription={effectiveDescription}
           totalPoints={rowTotal}
           isLoading={isFetching}

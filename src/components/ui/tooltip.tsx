@@ -21,10 +21,12 @@ interface TriggerProps extends HTMLAttributes<HTMLElement> {
 export interface TooltipProps extends Omit<HTMLAttributes<HTMLElement>, 'children' | 'content'> {
   children: ReactElement
   content?: ReactNode
+  delayMs?: number
+  hideDelayMs?: number
 }
 
 export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
-  { children, content, ...forwarded },
+  { children, content, delayMs = 500, hideDelayMs = 150, ...forwarded },
   forwardedRef
 ) {
   const child = children as ReactElement<TriggerProps>
@@ -35,12 +37,19 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const openTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const pointer = useRef<{ x: number; y: number } | null>(null)
+  const pointerDown = useRef(false)
   const [open, setOpen] = useState(false)
-  const [position, setPosition] = useState({ left: 0, top: 0, arrowLeft: 16, above: true })
+  const [position, setPosition] = useState<{
+    left: number
+    top: number
+    arrowLeft: number
+    above: boolean
+  } | null>(null)
   const dismiss = () => {
     clearTimeout(openTimer.current)
     clearTimeout(closeTimer.current)
     setOpen(false)
+    setPosition(null)
     if (activeTooltip?.id === id) activeTooltip = null
   }
   const show = (delay = 0) => {
@@ -55,7 +64,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
   const hide = () => {
     clearTimeout(closeTimer.current)
     clearTimeout(openTimer.current)
-    closeTimer.current = setTimeout(dismiss, 150)
+    closeTimer.current = setTimeout(dismiss, hideDelayMs)
   }
 
   useEffect(
@@ -159,11 +168,16 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
           [props['aria-describedby'], forwarded['aria-describedby'], open ? id : null]
             .filter(Boolean)
             .join(' ') || undefined,
+        onPointerDown: (event) => {
+          props.onPointerDown?.(event)
+          forwarded.onPointerDown?.(event)
+          pointerDown.current = true
+        },
         onMouseEnter: (event) => {
           props.onMouseEnter?.(event)
           forwarded.onMouseEnter?.(event)
           pointer.current = { x: event.clientX, y: event.clientY }
-          show(350)
+          show(delayMs)
         },
         onMouseMove: (event) => {
           props.onMouseMove?.(event)
@@ -178,6 +192,10 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
         onFocus: (event) => {
           props.onFocus?.(event)
           forwarded.onFocus?.(event)
+          if (pointerDown.current) {
+            pointerDown.current = false
+            return
+          }
           if (event.target === event.currentTarget) {
             pointer.current = null
             show()
@@ -191,6 +209,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
         onClick: (event) => {
           props.onClick?.(event)
           forwarded.onClick?.(event)
+          pointerDown.current = false
           if (trigger.current?.matches('button, a, input, select, textarea, [role="button"]'))
             dismiss()
           else show()
@@ -204,8 +223,12 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
             role="tooltip"
             onMouseEnter={() => show()}
             onMouseLeave={hide}
-            className="fixed z-[2147483647] w-max max-w-[min(360px,calc(100vw-24px))] rounded-lg border border-border bg-white px-3 py-2.5 text-left font-sans text-[13px] font-normal leading-6 tracking-normal text-foreground shadow-lg dark:bg-card whitespace-pre-line break-words pointer-events-auto"
-            style={{ left: position.left, top: position.top }}
+            className="fixed z-[2147483647] w-max max-w-[min(360px,calc(100vw-24px))] rounded-lg border border-border/80 bg-white px-2.5 py-1.5 text-left font-sans text-xs font-normal leading-5 tracking-normal text-foreground shadow-md dark:bg-card whitespace-pre-line break-words pointer-events-auto"
+            style={
+              position
+                ? { left: position.left, top: position.top }
+                : { left: 0, top: 0, visibility: 'hidden' }
+            }
           >
             <span data-tooltip-content className="block [text-wrap:balance]">
               {content}
@@ -213,8 +236,8 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
             <span
               aria-hidden="true"
               data-tooltip-arrow
-              className={`absolute h-2 w-2 rotate-45 bg-white dark:bg-card border-border ${position.above ? '-bottom-[5px] border-r border-b' : '-top-[5px] border-l border-t'}`}
-              style={{ left: position.arrowLeft - 4 }}
+              className={`absolute h-2 w-2 rotate-45 bg-white dark:bg-card border-border/80 ${(position?.above ?? true) ? '-bottom-[5px] border-r border-b' : '-top-[5px] border-l border-t'}`}
+              style={{ left: (position?.arrowLeft ?? 16) - 4 }}
             />
           </span>,
           document.body

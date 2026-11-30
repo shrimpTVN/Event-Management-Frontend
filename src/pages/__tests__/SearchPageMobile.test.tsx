@@ -53,6 +53,17 @@ function Detail() {
   const navigate = useNavigate()
   return <button onClick={() => navigate(-1)}>Trở lại kết quả</button>
 }
+function SavedOrigin() {
+  const navigate = useNavigate()
+  return (
+    <button
+      type="button"
+      onClick={() => navigate('/search', { state: { focusSearch: true, from: '/saved' } })}
+    >
+      Mở tìm kiếm
+    </button>
+  )
+}
 function show(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(['event-filter-options'], {
@@ -69,6 +80,8 @@ function show(path: string) {
         <MobilePageProvider>
           <RouteState />
           <Routes>
+            <Route path="/" element={<p>Trang chủ</p>} />
+            <Route path="/saved" element={<SavedOrigin />} />
             <Route
               path="/events"
               element={
@@ -96,6 +109,7 @@ function show(path: string) {
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  window.history.replaceState({ idx: 0 }, '')
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -108,7 +122,7 @@ describe('mobile event search', () => {
     expect(screen.getAllByRole('searchbox')).toHaveLength(1)
     expect(screen.getByRole('searchbox')).not.toHaveFocus()
     expect(await screen.findByRole('heading', { name: 'Workshop AI' })).toBeInTheDocument()
-    expect(screen.getByText('Workshop', { exact: true })).toBeInTheDocument()
+    expect(screen.getByText('Workshop', { exact: true, selector: 'span' })).toBeInTheDocument()
     expect(screen.getByText('Đã đóng đăng ký')).toBeInTheDocument()
     expect(screen.getByText('Hội trường A')).toBeInTheDocument()
     expect(screen.queryByText('Mô tả dài chỉ dành cho trang chi tiết')).not.toBeInTheDocument()
@@ -229,5 +243,32 @@ describe('mobile event search', () => {
     expect(screen.queryByText('Không tìm thấy sự kiện phù hợp')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
     expect(await screen.findByText('Workshop AI')).toBeInTheDocument()
+  })
+
+  it('exits search page in one back tap after submitting queries and switching tabs', async () => {
+    vi.mocked(eventService.getEvents).mockResolvedValue([event()])
+    show('/saved')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mở tìm kiếm' }))
+    await screen.findByText('Workshop AI')
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'AI' } })
+    fireEvent.submit(screen.getByRole('search'))
+    fireEvent.click(screen.getByRole('button', { name: 'Sự kiện' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fanpage' }))
+    expect(screen.getByLabelText('URL')).toHaveTextContent('/search?tab=fanpages&keyword=AI')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại trang trước' }))
+    expect(await screen.findByRole('button', { name: 'Mở tìm kiếm' })).toBeInTheDocument()
+    expect(screen.getByLabelText('URL')).toHaveTextContent('/saved')
+  })
+
+  it('falls back to home on direct mobile search entry when clicking back', async () => {
+    vi.mocked(eventService.getEvents).mockResolvedValue([event()])
+    show('/search?tab=events')
+    await screen.findByText('Workshop AI')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại trang trước' }))
+    expect(await screen.findByText('Trang chủ')).toBeInTheDocument()
   })
 })

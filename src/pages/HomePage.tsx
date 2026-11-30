@@ -5,14 +5,12 @@ import {
 import { createEventFilterMatcher } from '@/features/events/utils/eventFilters'
 import type { EventFilterFormValues } from '@/features/events/components/EventFilterModal'
 import { eventFilterOptionsService } from '@/features/events/services/eventFilterOptionsService'
-import { matchesPageSearch } from '@/shared/components/layout/MobileSubpageHeader'
 import { profileService } from '@/features/profile'
 import { Tooltip } from '@/components/ui/tooltip'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutList, PanelsTopLeft, Search, X } from 'lucide-react'
+import { LayoutList, PanelsTopLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { useAuthStore } from '@/features/auth'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -42,7 +40,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 export const HomePage: React.FC = () => {
   const queryClient = useQueryClient()
   const isMobile = useMediaQuery('(max-width: 767px)')
-  const [searchQuery, setSearchQuery] = useState('')
   const [activeTab, setActiveTab] = useState<FeedTabType>('DISCOVER')
   const [filterValues, setFilterValues] = useState<EventFilterFormValues>({})
   const { data: filterOptions } = useQuery({
@@ -229,25 +226,6 @@ export const HomePage: React.FC = () => {
     })
   )
 
-  const searchedEvents = useMemo(() => {
-    if (!searchQuery.trim()) return filteredEvents
-    return filteredEvents.filter((event) => {
-      const locStr =
-        typeof event.location === 'string'
-          ? event.location
-          : `${event.location?.address || ''} ${event.location?.city || ''}`
-      return matchesPageSearch(
-        searchQuery,
-        event.title,
-        event.organizerName,
-        event.description,
-        locStr,
-        event.category,
-        event.eventTypeName
-      )
-    })
-  }, [filteredEvents, searchQuery])
-
   // Track rendered/visible recommended cards and queue their IDs for batch view reporting
   useEffect(() => {
     if (!isAuthenticated || !viewUserKey || !feedListRef.current || isFeedLoading) return
@@ -285,7 +263,7 @@ export const HomePage: React.FC = () => {
 
     cards.forEach((card) => observer.observe(card))
     return () => observer.disconnect()
-  }, [isAuthenticated, viewUserKey, isFeedLoading, searchedEvents, effectiveViewMode, activeTab])
+  }, [isAuthenticated, viewUserKey, isFeedLoading, filteredEvents, effectiveViewMode, activeTab])
 
   // On return to Home (with pending or in-flight views) and on exit/pagehide, flush & mark recommendations stale
   useEffect(() => {
@@ -443,28 +421,10 @@ export const HomePage: React.FC = () => {
           {/* Feed Container with bottom breathing room when scrolled to end */}
           <div className="w-full max-w-[680px] min-w-0 flex flex-col gap-2 pb-28 sm:pb-36">
             {isMobile ? (
-              /* Mobile Search & Filter Area (< 768px) */
+              /* Mobile Feed Tabs & Filter Area (< 768px) */
               <div className="flex items-center gap-2 w-full">
-                <div className="relative flex-1 min-w-0">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                  <Input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Tìm kiếm sự kiện, CLB..."
-                    aria-label="Tìm kiếm sự kiện"
-                    className="h-10 pl-9 pr-8 text-xs sm:text-sm bg-card rounded-xl border-border/80 shadow-2xs focus-visible:ring-1"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery('')}
-                      aria-label="Xóa tìm kiếm"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 h-5 w-5 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+                <div className="flex-1 min-w-0">
+                  <FeedTabs activeTab={activeTab} onTabChange={setActiveTab} />
                 </div>
                 <EventFilterButton
                   values={filterValues}
@@ -599,8 +559,8 @@ export const HomePage: React.FC = () => {
                     Thử lại
                   </Button>
                 </div>
-              ) : searchedEvents.length > 0 ? (
-                searchedEvents.map((event) => (
+              ) : filteredEvents.length > 0 ? (
+                filteredEvents.map((event) => (
                   <EventFeedCard
                     key={event.id}
                     variant={effectiveViewMode}
@@ -615,22 +575,15 @@ export const HomePage: React.FC = () => {
                 <div className="rounded-2xl border border-border bg-card p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-2">
                   <span className="text-3xl">🎉</span>
                   <h3 className="font-semibold text-foreground text-base">
-                    {searchQuery || Object.values(filterValues).some(Boolean)
+                    {Object.values(filterValues).some(Boolean)
                       ? 'Không có sự kiện phù hợp'
                       : 'Chưa có sự kiện trong mục này'}
                   </h3>
-                  {searchQuery || Object.values(filterValues).some(Boolean) ? (
+                  {Object.values(filterValues).some(Boolean) ? (
                     <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
-                      {searchQuery && (
-                        <Button variant="outline" size="sm" onClick={() => setSearchQuery('')}>
-                          Xóa từ khóa
-                        </Button>
-                      )}
-                      {Object.values(filterValues).some(Boolean) && (
-                        <Button variant="outline" size="sm" onClick={() => setFilterValues({})}>
-                          Xóa bộ lọc
-                        </Button>
-                      )}
+                      <Button variant="outline" size="sm" onClick={() => setFilterValues({})}>
+                        Xóa bộ lọc
+                      </Button>
                       <Link
                         to="/events"
                         className="inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-semibold text-foreground hover:bg-muted transition-all"
@@ -661,8 +614,8 @@ export const HomePage: React.FC = () => {
           </div>
         </main>
 
-        {/* Right Column: Training Points Progress & Calendar Widget (Figma width: 240px, pad: 16px 10px 0 10px) */}
-        <aside className="hidden 2xl:block w-[256px] min-w-[256px] max-w-[256px] shrink-0 h-full overflow-y-auto pt-4 pb-28 sm:pb-36 pl-3 pr-1 ml-3 sidebar-scrollbar">
+        {/* Right Column: Training Points Progress & Calendar Widget */}
+        <aside className="hidden 2xl:block w-[300px] min-w-[300px] max-w-[300px] shrink-0 h-full overflow-y-auto pt-4 pb-28 sm:pb-36 px-1 sidebar-scrollbar">
           <StudentRightSidebar />
         </aside>
       </div>

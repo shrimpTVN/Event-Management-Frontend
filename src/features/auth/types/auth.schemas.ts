@@ -68,7 +68,6 @@ export const studentProfileSchema = z.object({
   email: z.string().email('Email không hợp lệ'),
   faculty: z.string().regex(/^[1-9]\d*$/, 'Vui lòng chọn Khoa / Trường'),
   major: z.string().regex(/^[1-9]\d*$/, 'Vui lòng chọn Ngành học'),
-  className: z.string().min(1, 'Vui lòng nhập Lớp học'),
   academicYear: z.string().min(1, 'Vui lòng chọn Khóa học'),
 })
 

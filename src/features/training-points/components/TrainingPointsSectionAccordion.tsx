@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import { BadgeCheck, ChevronRight } from 'lucide-react'
 import '@/shared/styles/achievementAccordion.css'
 import { TrainingPointsRow } from './TrainingPointsRow'
+import { getRecordedPointsByCategory } from '../utils/scoreCalculator'
 import type {
   PointCategoryNode,
   PointTransaction,
@@ -64,10 +65,11 @@ export const TrainingPointsSectionAccordion: React.FC<TrainingPointsSectionAccor
     return { item, code }
   })
   const sectionIsLeaf = items.length === 0
-  const displaySource = (points: number, maximum: number, isLeaf: boolean) =>
+  const displaySelfScore = (points: number, maximum: number, isLeaf: boolean) =>
     isLeaf ? points : Math.min(points, maximum)
-  const totalRecorded = displaySource(server.systemPointRecord ?? 0, section.maximum, sectionIsLeaf)
-  const totalSelf = displaySource(server.manualPointRecord ?? 0, section.maximum, sectionIsLeaf)
+  const recordedPoints = getRecordedPointsByCategory(server, items)
+  const totalRecorded = recordedPoints.get(section.id) ?? 0
+  const totalSelf = displaySelfScore(server.manualPointRecord ?? 0, section.maximum, sectionIsLeaf)
   const finalSectionScore = Math.min(section.maximum, server.totalPoint ?? 0)
   const progressPercent = server.completionPercentage ?? 0
   const isMaximumReached = server.isAtMaximum ?? false
@@ -147,12 +149,8 @@ export const TrainingPointsSectionAccordion: React.FC<TrainingPointsSectionAccor
                 key={row.item.id}
                 item={row.item}
                 criteriaCode={row.code}
-                recordedPoints={displaySource(
-                  row.item.systemPointRecord ?? 0,
-                  row.item.maximum,
-                  row.item.isLeaf
-                )}
-                selfScore={displaySource(
+                recordedPoints={recordedPoints.get(row.item.id) ?? 0}
+                selfScore={displaySelfScore(
                   row.item.manualPointRecord ?? 0,
                   row.item.maximum,
                   row.item.isLeaf

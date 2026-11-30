@@ -3,7 +3,7 @@ import { StudentNavigationDrawer } from './StudentNavigationDrawer'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import React, { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth'
 import { authService } from '@/features/auth/services/authService'
@@ -17,6 +17,7 @@ import { useUnreadNotificationCount, useNotificationStream } from '@/features/no
 export const Navbar: React.FC<{ mobileSubpage?: boolean }> = ({ mobileSubpage = false }) => {
   const { user, isAuthenticated, clearAuth } = useAuthStore()
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const isMobile = useMediaQuery('(max-width: 767px)')
   const [showDropdown, setShowDropdown] = useState(false)
@@ -75,7 +76,20 @@ export const Navbar: React.FC<{ mobileSubpage?: boolean }> = ({ mobileSubpage = 
           variant="ghost"
           size="icon"
           className="ml-auto h-11 w-11 md:hidden"
-          onClick={() => navigate('/search', { state: { focusSearch: true } })}
+          onClick={() => {
+            const normalized = location.pathname.replace(/\/+$/, '') || '/'
+            const isSearch = ['/events', '/events/search', '/search'].includes(normalized)
+            const fromIdx =
+              typeof window.history.state?.idx === 'number' ? window.history.state.idx : undefined
+            navigate('/search', {
+              state: {
+                focusSearch: true,
+                ...(isSearch
+                  ? {}
+                  : { from: `${location.pathname}${location.search}`, fromIdx }),
+              },
+            })
+          }}
           aria-label="Tìm kiếm sự kiện và fanpage"
         >
           <Search className="h-5 w-5" />
