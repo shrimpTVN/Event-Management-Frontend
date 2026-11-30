@@ -209,7 +209,7 @@ export const StaffFanpageHub: React.FC = () => {
       <div className="max-w-[1040px] mx-auto w-full flex flex-col gap-4">
         {/* Top bar with user info & quick logout */}
         {user && (
-          <div className="flex items-center justify-between gap-3 px-1 text-xs text-[#6B7280] dark:text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 px-1 text-sm text-[#6B7280] dark:text-muted-foreground">
             <div className="flex items-center gap-2.5 min-w-0">
               {user.avatarUrl ? (
                 <img
@@ -232,11 +232,10 @@ export const StaffFanpageHub: React.FC = () => {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               onClick={handleLogout}
-              className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#6B7280] dark:text-muted-foreground hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-sm font-medium text-[#6B7280] dark:text-muted-foreground hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <LogOut className="h-4 w-4" />
               <span>Đăng xuất</span>
             </Button>
           </div>
@@ -245,8 +244,8 @@ export const StaffFanpageHub: React.FC = () => {
         {/* Main Content Card */}
         <div className="w-full bg-white dark:bg-card rounded-xl border border-[#E5E7EB] dark:border-border p-5 sm:p-8 shadow-sm flex flex-col gap-6 text-left">
           {/* Card Header */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
-            <h1 className="font-k2d text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4 sm:pb-5">
+            <h1 className="font-k2d text-xl font-bold tracking-tight text-foreground sm:text-2xl">
               Fanpage của bạn
             </h1>
             <Link
@@ -262,15 +261,14 @@ export const StaffFanpageHub: React.FC = () => {
           {isInvitationsError && (
             <div
               role="alert"
-              className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 flex items-center justify-between gap-3 text-xs text-destructive"
+              className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 flex items-center justify-between gap-3 text-sm text-destructive"
             >
               <span>Không tải được danh sách lời mời tham gia fanpage.</span>
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 onClick={() => void refetchInvitations()}
-                className="h-7 px-2.5 text-xs bg-background text-foreground"
+                className="h-9 px-3 text-sm bg-background text-foreground"
               >
                 Thử lại
               </Button>
@@ -283,7 +281,7 @@ export const StaffFanpageHub: React.FC = () => {
                 <span className="rounded-md bg-amber-100 p-1.5 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                   <Mail aria-hidden="true" className="h-4 w-4" />
                 </span>
-                <h2 id="fanpage-invitations" className="text-sm font-semibold">
+                <h2 id="fanpage-invitations" className="text-base font-semibold">
                   Lời mời tham gia{pendingInvitationCount > 1 ? ` (${pendingInvitationCount})` : ''}
                 </h2>
               </div>
@@ -318,11 +316,11 @@ export const StaffFanpageHub: React.FC = () => {
                             <h3
                               id={`invitation-title-${inv.id}`}
                               title={inv.name}
-                              className="line-clamp-2 break-words text-sm font-semibold"
+                              className="line-clamp-2 break-words text-sm font-semibold sm:text-base"
                             >
                               {inv.name}
                             </h3>
-                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground sm:text-sm">
                               <p>
                                 {inv.inviter ? (
                                   <>
@@ -352,19 +350,18 @@ export const StaffFanpageHub: React.FC = () => {
                           >
                             <Button
                               type="button"
-                              size="sm"
                               disabled={Boolean(pendingResponse)}
                               onClick={() => handleRespondInvitation(inv.id, true)}
-                              className="bg-primary text-primary-foreground hover:bg-primary/90"
+                              className="h-9 bg-primary px-3 text-sm text-primary-foreground hover:bg-primary/90"
                             >
                               {pendingResponse?.accept ? 'Đang chấp nhận…' : 'Chấp nhận'}
                             </Button>
                             <Button
                               type="button"
                               variant="outline"
-                              size="sm"
                               disabled={Boolean(pendingResponse)}
                               onClick={() => handleRespondInvitation(inv.id, false)}
+                              className="h-9 px-3 text-sm"
                             >
                               {pendingResponse?.accept === false ? 'Đang từ chối…' : 'Từ chối'}
                             </Button>
@@ -408,7 +405,7 @@ export const StaffFanpageHub: React.FC = () => {
                   placeholder="Tìm fanpage theo tên hoặc đơn vị"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  className="pl-9"
+                  className="h-10 pl-9 text-base sm:text-sm"
                 />
               </div>
             )}
@@ -420,18 +417,18 @@ export const StaffFanpageHub: React.FC = () => {
             ) : isFanpagesError ? (
               <div
                 role="alert"
-                className="p-8 sm:p-10 rounded-2xl border border-destructive/25 bg-destructive/5 text-center flex flex-col items-center justify-center gap-3"
+                className="p-6 sm:p-10 rounded-2xl border border-destructive/25 bg-destructive/5 text-center flex flex-col items-center justify-center gap-3"
               >
                 <h3 className="font-k2d font-bold text-base sm:text-lg text-destructive">
                   Không tải được danh sách fanpage
                 </h3>
-                <p className="text-xs sm:text-sm text-muted-foreground max-w-md">
+                <p className="text-sm text-muted-foreground max-w-md">
                   Vui lòng thử lại để tải danh sách.
                 </p>
                 <Button
                   type="button"
                   onClick={() => void refetchFanpages()}
-                  className="mt-1 px-4 py-2 text-xs font-semibold"
+                  className="mt-1 h-9 px-4 text-sm font-semibold"
                 >
                   Thử lại
                 </Button>
@@ -445,7 +442,7 @@ export const StaffFanpageHub: React.FC = () => {
                 <p role="status" className="text-sm text-muted-foreground">
                   Không tìm thấy fanpage phù hợp.
                 </p>
-                <Button variant="ghost" type="button" size="sm" onClick={() => setSearch('')}>
+                <Button variant="ghost" type="button" onClick={() => setSearch('')} className="h-9 px-3 text-sm">
                   Xóa tìm kiếm
                 </Button>
               </div>
@@ -488,7 +485,9 @@ export const StaffFanpageHub: React.FC = () => {
                           {fp.name}
                         </p>
                         {fp.orgName && (
-                          <p className="break-words text-xs text-muted-foreground">{fp.orgName}</p>
+                          <p className="break-words text-xs text-muted-foreground sm:text-sm">
+                            {fp.orgName}
+                          </p>
                         )}
                       </div>
                       <span

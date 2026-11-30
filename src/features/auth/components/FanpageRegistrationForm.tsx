@@ -69,7 +69,8 @@ const logoTypes = ['image/png', 'image/jpeg', 'image/webp']
 const evidenceTypes = [...logoTypes, 'application/pdf']
 const errorStyle =
   'aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:ring-destructive/20'
-const fieldStyle = 'h-12 bg-background text-base focus:border-primary sm:text-sm'
+const fieldStyle = 'h-11 bg-background text-base focus:border-primary sm:text-sm'
+const textareaStyle = 'bg-background text-base focus:border-primary sm:text-sm'
 const primaryButtonStyle = 'bg-primary text-primary-foreground hover:bg-primary/90'
 const fileRules = {
   logo: { types: logoTypes, limit: 5, message: 'Logo phải là PNG, JPG hoặc WEBP, tối đa 5 MB.' },
@@ -212,7 +213,9 @@ export const FanpageRegistrationForm: React.FC = () => {
     'aria-describedby':
       [hintId, errors[field] && field + '-error'].filter(Boolean).join(' ') || undefined,
     className: cn(
-      field !== 'logo' && field !== 'evidence' && field !== 'description' && fieldStyle,
+      field === 'description'
+        ? textareaStyle
+        : field !== 'logo' && field !== 'evidence' && fieldStyle,
       errorStyle
     ),
   })
@@ -447,7 +450,7 @@ export const FanpageRegistrationForm: React.FC = () => {
         <form onSubmit={handleSubmit} noValidate aria-busy={isSubmitting}>
           <fieldset disabled={isSubmitting} className="flex min-w-0 flex-col gap-6">
             <section className="flex flex-col gap-4" aria-labelledby="fanpage-information">
-              <h2 id="fanpage-information" className="text-base font-semibold">
+              <h2 id="fanpage-information" className="text-lg font-semibold tracking-tight">
                 Thông tin fanpage
               </h2>
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -496,8 +499,8 @@ export const FanpageRegistrationForm: React.FC = () => {
                         <Button
                           type="button"
                           variant="outline"
-                          size="sm"
                           {...fieldProps('logo')}
+                          className={cn('h-9 px-3 text-sm', errorStyle)}
                           onClick={() => logoRef.current?.click()}
                         >
                           {draft.logo ? 'Thay logo' : 'Chọn logo'}
@@ -506,7 +509,7 @@ export const FanpageRegistrationForm: React.FC = () => {
                           <Button
                             type="button"
                             variant="ghost"
-                            size="sm"
+                            className="h-9 px-3 text-sm"
                             onClick={() => updateFile('logo', null)}
                           >
                             Xóa logo
@@ -614,7 +617,7 @@ export const FanpageRegistrationForm: React.FC = () => {
               className="flex flex-col gap-4 border-t border-border pt-6"
               aria-labelledby="fanpage-contact"
             >
-              <h2 id="fanpage-contact" className="text-base font-semibold">
+              <h2 id="fanpage-contact" className="text-lg font-semibold tracking-tight">
                 Liên hệ và minh chứng
               </h2>
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -668,8 +671,8 @@ export const FanpageRegistrationForm: React.FC = () => {
                       <Button
                         type="button"
                         variant="outline"
-                        size="sm"
                         {...fieldProps('evidence')}
+                        className={cn('h-9 px-3 text-sm', errorStyle)}
                         onClick={() => evidenceRef.current?.click()}
                       >
                         {draft.evidence ? 'Thay tệp' : 'Chọn tệp minh chứng'}
@@ -678,7 +681,7 @@ export const FanpageRegistrationForm: React.FC = () => {
                         <Button
                           type="button"
                           variant="ghost"
-                          size="sm"
+                          className="h-9 px-3 text-sm"
                           onClick={() => updateFile('evidence', null)}
                         >
                           Xóa tệp
