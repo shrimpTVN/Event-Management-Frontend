@@ -166,7 +166,7 @@ export const TrainingPointsSectionAccordion: React.FC<TrainingPointsSectionAccor
             {/* Bottom Section Total Row ("Cộng điểm mục I") */}
             <div className="student-score-footer training-points-columns flex items-stretch bg-muted/40 border-t border-border font-semibold text-xs min-h-10 tabular-nums">
               {/* Title spans across Tiêu chí (80px) + Tên tiêu chí (flex-1 min-w-[280px]) */}
-              <div className="flex-1 min-w-[360px] px-3 flex items-center border-r border-border text-foreground font-k2d">
+              <div className="flex-1 min-w-0 px-3 flex items-center border-r border-border text-foreground font-k2d">
                 Cộng điểm mục {sectionRoman}
               </div>
 

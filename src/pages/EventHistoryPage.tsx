@@ -735,38 +735,38 @@ export const EventHistoryPage: React.FC = () => {
                 {isLoading ? (
                   effectiveViewMode === 'TABLE' ? (
                     <div className="p-3 sm:p-4 bg-[#F9FAFB]/60 dark:bg-background/40 rounded-2xl overflow-x-auto custom-scrollbar border border-border/40 animate-pulse">
-                      <div className="min-w-[860px]">
-                        <div className="grid grid-cols-12 items-center px-5 py-2.5 text-xs font-medium text-[#6B7280] dark:text-muted-foreground">
-                          <div className="col-span-4">Sự kiện & Ban tổ chức</div>
-                          <div className="col-span-3">Thời gian & Địa điểm</div>
-                          <div className="col-span-2">Quyền lợi</div>
-                          <div className="col-span-2">Trạng thái</div>
-                          <div className="col-span-1 text-right">Thao tác</div>
+                      <div className="w-full min-w-[640px] lg:min-w-0">
+                        <div className="grid grid-cols-[minmax(0,1.8fr)_minmax(0,1.35fr)_minmax(88px,0.95fr)_minmax(112px,1fr)_minmax(116px,auto)] gap-x-2.5 lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1.7fr)_minmax(110px,1.1fr)_minmax(130px,1.1fr)_minmax(156px,auto)] lg:gap-x-3 items-center px-4 py-2.5 text-xs font-medium text-[#6B7280] dark:text-muted-foreground lg:px-5">
+                          <div>Sự kiện & Ban tổ chức</div>
+                          <div>Thời gian & Địa điểm</div>
+                          <div>Quyền lợi</div>
+                          <div>Trạng thái</div>
+                          <div className="text-right">Thao tác</div>
                         </div>
                         <div className="flex flex-col gap-2.5 mt-1">
                           {[1, 2, 3, 4].map((n) => (
                             <div
                               key={n}
-                              className="bg-white dark:bg-card border border-border/80 rounded-2xl px-5 py-3.5 grid grid-cols-12 items-center shadow-2xs"
+                              className="bg-white dark:bg-card border border-border/80 rounded-2xl px-4 py-3.5 grid grid-cols-[minmax(0,1.8fr)_minmax(0,1.35fr)_minmax(88px,0.95fr)_minmax(112px,1fr)_minmax(116px,auto)] gap-x-2.5 lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1.7fr)_minmax(110px,1.1fr)_minmax(130px,1.1fr)_minmax(156px,auto)] lg:gap-x-3 items-center shadow-2xs lg:px-5"
                             >
-                              <div className="col-span-4 flex items-center gap-3 pr-3">
+                              <div className="flex items-center gap-3 pr-1">
                                 <Skeleton className="w-11 h-11 rounded-xl shrink-0" />
                                 <div className="space-y-1.5 flex-1 min-w-0">
                                   <Skeleton className="h-4 w-3/4 rounded" />
                                   <Skeleton className="h-3 w-1/2 rounded" />
                                 </div>
                               </div>
-                              <div className="col-span-3 space-y-1.5 pr-2">
+                              <div className="space-y-1.5 pr-1">
                                 <Skeleton className="h-3.5 w-36 rounded" />
                                 <Skeleton className="h-3 w-28 rounded" />
                               </div>
-                              <div className="col-span-2 space-y-1">
+                              <div className="space-y-1">
                                 <Skeleton className="h-5 w-20 rounded-md" />
                               </div>
-                              <div className="col-span-2">
+                              <div>
                                 <Skeleton className="h-6 w-24 rounded-full" />
                               </div>
-                              <div className="col-span-1 flex justify-end">
+                              <div className="flex justify-end">
                                 <Skeleton className="h-8 w-16 rounded-lg" />
                               </div>
                             </div>

@@ -34,7 +34,7 @@ export const NotificationsPage: React.FC = () => {
         </aside>
         <section aria-labelledby="notifications-heading" data-student-scroll
           onScroll={handleScroll}
-          className="student-scrollbar min-w-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6 lg:px-0 xl:pr-[264px]">
+          className="student-scrollbar min-w-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6 lg:px-4 xl:pr-[264px]">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-[max(2rem,env(safe-area-inset-bottom))]">
             <header className="flex flex-col gap-4">
               <div data-mobile-page-heading className="flex items-center gap-3">

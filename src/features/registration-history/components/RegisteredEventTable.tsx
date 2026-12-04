@@ -79,16 +79,24 @@ export const RegisteredEventTable: React.FC<RegisteredEventTableProps> = ({
     }
   }
 
+  const tableColumns =
+    'grid grid-cols-[minmax(0,1.8fr)_minmax(0,1.35fr)_minmax(88px,0.95fr)_minmax(112px,1fr)_minmax(116px,auto)] gap-x-2.5 lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1.7fr)_minmax(110px,1.1fr)_minmax(130px,1.1fr)_minmax(156px,auto)] lg:gap-x-3'
+
   return (
     <div className="p-3 sm:p-4 bg-[#F9FAFB]/60 dark:bg-background/40 rounded-2xl overflow-x-auto custom-scrollbar border border-border/40">
-      <div className="min-w-[860px]">
+      <div className="w-full min-w-[640px] lg:min-w-0">
         {/* Header hàng cột phẳng, chữ xám nhẹ chuẩn Fanpage Admin (Tên sự kiện đứng đầu) */}
-        <div className="grid grid-cols-12 items-center px-5 py-2.5 text-xs font-medium text-[#6B7280] dark:text-muted-foreground">
-          <div className="col-span-4">Sự kiện & Ban tổ chức</div>
-          <div className="col-span-3">Thời gian & Địa điểm</div>
-          <div className="col-span-2">Quyền lợi</div>
-          <div className="col-span-2">Trạng thái</div>
-          <div className="col-span-1 text-right">Thao tác</div>
+        <div
+          className={cn(
+            'items-center px-4 py-2.5 text-xs font-medium text-[#6B7280] dark:text-muted-foreground lg:px-5',
+            tableColumns
+          )}
+        >
+          <div>Sự kiện & Ban tổ chức</div>
+          <div>Thời gian & Địa điểm</div>
+          <div>Quyền lợi</div>
+          <div>Trạng thái</div>
+          <div className="text-right">Thao tác</div>
         </div>
 
         {/* Danh sách các hàng sự kiện dạng Floating Rounded Cards giống Fanpage Admin */}
@@ -106,10 +114,13 @@ export const RegisteredEventTable: React.FC<RegisteredEventTableProps> = ({
               <div
                 key={eventId || idx}
                 onClick={() => navigate(`/events/${eventId}`)}
-                className="bg-white dark:bg-card border border-border/80 dark:border-border/60 rounded-2xl shadow-2xs hover:shadow-xs hover:border-primary/40 transition-all px-5 py-3.5 grid grid-cols-12 items-center group cursor-pointer"
+                className={cn(
+                  'bg-white dark:bg-card border border-border/80 dark:border-border/60 rounded-2xl shadow-2xs hover:shadow-xs hover:border-primary/40 transition-all px-4 py-3.5 items-center group cursor-pointer lg:px-5',
+                  tableColumns
+                )}
               >
                 {/* 1. Sự kiện & BTC (Thumbnail 44x44px + Tiêu đề + Đơn vị) - Cột đầu tiên */}
-                <div className="col-span-4 min-w-0 pr-3">
+                <div className="min-w-0 pr-1">
                   <div className="flex items-center gap-3 min-w-0">
                     {event.bannerUrl ? (
                       <img
@@ -128,7 +139,7 @@ export const RegisteredEventTable: React.FC<RegisteredEventTableProps> = ({
                       <h4 className="font-heading font-semibold text-xs sm:text-[13px] text-foreground group-hover:text-primary transition-colors line-clamp-1 leading-snug">
                         {title}
                       </h4>
-                      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground min-w-0">
                         {organizerAvatar ? (
                           <img
                             src={organizerAvatar}
@@ -139,7 +150,7 @@ export const RegisteredEventTable: React.FC<RegisteredEventTableProps> = ({
                             }}
                           />
                         ) : null}
-                        <span className="truncate max-w-[180px]">{organizerName}</span>
+                        <span className="truncate">{organizerName}</span>
                         <VerifiedBadge className="h-3 w-3 shrink-0" />
                       </div>
                     </div>
@@ -147,7 +158,7 @@ export const RegisteredEventTable: React.FC<RegisteredEventTableProps> = ({
                 </div>
 
                 {/* 2. Thời gian & Địa điểm */}
-                <div className="col-span-3 space-y-1 text-xs pr-3">
+                <div className="min-w-0 space-y-1 text-xs pr-1">
                   <div className="flex items-center gap-1.5 text-foreground font-medium">
                     <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                     <span className="truncate">
@@ -157,7 +168,7 @@ export const RegisteredEventTable: React.FC<RegisteredEventTableProps> = ({
                   <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
                     <MapPin className="h-3.5 w-3.5 shrink-0" />
                     <Tooltip content={event.location || 'Hội trường Rùa'}>
-                      <span className="truncate max-w-[200px]">
+                      <span className="truncate">
                         {event.location || 'Hội trường Rùa'}
                       </span>
                     </Tooltip>
@@ -165,22 +176,22 @@ export const RegisteredEventTable: React.FC<RegisteredEventTableProps> = ({
                 </div>
 
                 {/* 3. Quyền lợi */}
-                <div className="col-span-2 min-w-0 pr-3">
+                <div className="min-w-0 pr-1">
                   <RegisteredEventBenefits event={event} />
                 </div>
 
                 {/* 4. Trạng thái (Căn giữa theo trục dọc chuẩn chỉnh) */}
-                <div className="col-span-2 flex items-center pr-2">
+                <div className="flex min-w-0 items-center pr-1">
                   {getStatusBadge(event.status)}
                 </div>
 
                 {/* 5. Nút Thao tác (Căn giữa theo trục dọc, không còn lệch) */}
                 <div
-                  className="col-span-1 flex items-center justify-end"
+                  className="flex min-w-0 items-center justify-end"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {normalizedStatus === 'UPCOMING' && (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
                       {isSelfAttendance && (
                         <button
                           type="button"

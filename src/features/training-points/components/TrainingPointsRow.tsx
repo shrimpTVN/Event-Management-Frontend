@@ -202,7 +202,7 @@ export const TrainingPointsRow: React.FC<TrainingPointsRowProps> = ({
           </div>
 
           {/* 6. Chi tiết tổng hợp/Tổng (144px) - Hàng lá hiện con mắt; hàng cha hiển thị tổng gộp */}
-          <div className="relative w-36 min-w-[144px] max-w-[144px] px-10 py-2 flex items-center justify-center shrink-0 text-center">
+          <div className="relative w-36 min-w-[144px] max-w-[144px] px-2 lg:px-10 py-2 flex items-center justify-center shrink-0 text-center">
             <span className="student-score-label">Tổng / Chi tiết</span>
             {isLeaf ? (
               <span className="relative inline-flex min-w-[12px] items-center justify-center">

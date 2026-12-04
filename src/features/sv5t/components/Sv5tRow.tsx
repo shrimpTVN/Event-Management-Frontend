@@ -86,7 +86,7 @@ export const Sv5tRow: React.FC<Sv5tRowProps> = ({
           onDetail={() => setIsDetailModalOpen(true)}
         />
       ) : (
-        <div className="student-score-row flex items-stretch border-b border-border text-xs min-h-[40px] bg-background hover:bg-muted/20 transition-colors">
+        <div className="student-score-row sv5t-columns flex items-stretch border-b border-border text-xs min-h-[40px] bg-background hover:bg-muted/20 transition-colors">
           {/* 1. Mã TC (86px) */}
           <div className="w-[86px] min-w-[86px] max-w-[86px] px-1 py-2.5 flex items-center justify-center border-r border-border font-medium text-foreground/80 shrink-0 text-center">
             {criteriaCode}

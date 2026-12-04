@@ -73,9 +73,14 @@
   /* Header, criterion rows and section totals share exactly the same column tracks. */
   .training-points-columns {
     display: grid;
-    grid-template-columns: 80px minmax(280px, 1fr) 96px 112px 112px 144px;
+    grid-template-columns: 56px minmax(180px, 1fr) 72px 84px 84px 104px;
   }
-  .training-points-columns > div {
+  .sv5t-columns {
+    display: grid;
+    grid-template-columns: 58px minmax(180px, 1fr) 96px 96px 118px;
+  }
+  .training-points-columns > div,
+  .sv5t-columns > div {
     width: auto;
     min-width: 0;
     max-width: none;
@@ -89,6 +94,15 @@
   .achievement-accordion .achievement-accordion__heading {
     flex: 0 1 auto;
     max-width: calc(100% - 4rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  .training-points-columns {
+    grid-template-columns: 80px minmax(280px, 1fr) 96px 112px 112px 144px;
+  }
+  .sv5t-columns {
+    grid-template-columns: 86px minmax(280px, 1fr) 136px 136px 184px;
   }
 }
 

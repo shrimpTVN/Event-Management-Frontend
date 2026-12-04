@@ -44,7 +44,7 @@ export function EventRegistrationTotals({ event }: { event: Counts }) {
         >
           <span
             tabIndex={missing ? 0 : undefined}
-            className="inline-flex items-center gap-2 whitespace-nowrap text-xs font-normal text-muted-foreground"
+            className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-normal text-muted-foreground xl:whitespace-nowrap"
           >
             <span>Nam {gender(event.registeredMaleCount, event.maleQuantity)}</span>
             <span aria-hidden="true">·</span>

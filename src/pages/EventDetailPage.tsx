@@ -168,7 +168,7 @@ export const EventDetailPage: React.FC = () => {
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden bg-[#F0F2F5] dark:bg-background">
-      <div className="w-full flex-1 min-h-0 flex items-start justify-between px-0 sm:px-6 gap-4 xl:gap-6 overflow-hidden">
+      <div className="w-full flex-1 min-h-0 flex items-start justify-between px-0 md:px-6 gap-4 xl:gap-6 overflow-hidden">
         {/* Left Column: Fixed Navigation Sidebar (Figma width: 240px) */}
         <aside className="hidden xl:block w-[240px] min-w-[240px] max-w-[240px] shrink-0 h-full overflow-y-auto pt-4 pb-28 sm:pb-36 px-0 sidebar-scrollbar">
           <StudentLeftSidebar />
@@ -177,7 +177,7 @@ export const EventDetailPage: React.FC = () => {
         {/* Center / Main Content */}
         <main
           data-student-scroll
-          className="student-feed-scroll flex-1 min-w-0 h-full overflow-y-auto pt-4 pb-28 sm:pb-36 px-4 sm:px-1 flex justify-center custom-scrollbar"
+          className="student-feed-scroll flex-1 min-w-0 h-full overflow-y-auto pt-4 pb-28 sm:pb-36 px-4 md:px-1 flex justify-center custom-scrollbar"
         >
           <div className="w-full max-w-[680px] flex flex-col gap-4 pb-16">
             <Button
@@ -224,7 +224,7 @@ export const EventDetailPage: React.FC = () => {
                 <Button
                   type="button"
                   onClick={handleGoBack}
-                  className="mt-3 px-4 py-2 text-xs font-semibold text-primary-foreground bg-primary rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
+                  className="mt-3 min-h-11 px-4 py-2 text-xs font-semibold text-primary-foreground bg-primary rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
                 >
                   Quay lại
                 </Button>

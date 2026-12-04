@@ -75,7 +75,7 @@ export const TrainingPointsTable: React.FC<TrainingPointsTableProps> = ({
     return (
       <div className="w-full bg-background border border-border rounded-xl p-3 sm:p-4 flex flex-col shadow-2xs overflow-hidden h-auto animate-pulse">
         <div className="w-full overflow-x-auto custom-scrollbar">
-          <div className="w-full min-w-0 md:min-w-[820px] flex flex-col gap-2">
+          <div className="w-full min-w-0 lg:min-w-[826px] flex flex-col gap-2">
             {/* Table Header Skeleton */}
             <div className="student-score-heading flex items-stretch bg-primary text-primary-foreground rounded-t-md text-xs font-semibold min-h-[44px] shadow-xs select-none">
               <div className="w-20 min-w-[80px] max-w-[80px] px-1 py-2 flex items-center justify-center border-r border-white/20 text-center shrink-0">
@@ -133,7 +133,7 @@ export const TrainingPointsTable: React.FC<TrainingPointsTableProps> = ({
           className="w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {/* Main Dark Navy Table Header */}
-          <div className="student-score-content training-points-columns training-points-column-heading w-full min-w-[826px] flex items-stretch bg-primary text-primary-foreground rounded-t-md text-xs font-semibold min-h-[44px] shadow-xs select-none">
+          <div className="student-score-content training-points-columns training-points-column-heading w-full min-w-0 lg:min-w-[826px] flex items-stretch bg-primary text-primary-foreground rounded-t-md text-xs font-semibold min-h-[44px] shadow-xs select-none">
             {/* 1. Tiêu chí (80px) */}
             <div className="w-20 min-w-[80px] max-w-[80px] px-1 py-2 flex items-center justify-center border-r border-white/20 text-center shrink-0">
               Tiêu chí
@@ -167,7 +167,7 @@ export const TrainingPointsTable: React.FC<TrainingPointsTableProps> = ({
         onScroll={syncHorizontalScroll}
         className="w-full overflow-x-auto custom-scrollbar"
       >
-        <div className="student-score-content w-full min-w-[826px] flex flex-col">
+        <div className="student-score-content w-full min-w-0 lg:min-w-[826px] flex flex-col">
           {/* Section Accordions (Mục I đến V) */}
           {query.trim() && !sections.some((section) => matchesPageSearchTree(query, section)) && (
             <div
