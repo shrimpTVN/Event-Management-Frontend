@@ -336,7 +336,7 @@ export const FanpageRegistrationForm: React.FC = () => {
     }
   }
 
-  const backToList = () => navigate('/staff/fanpages')
+  const backToList = () => navigate('/my-fanpages')
 
   if (isSuccess) {
     return (

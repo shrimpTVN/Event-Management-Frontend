@@ -1,5 +1,13 @@
 import { Link } from 'react-router-dom'
-import { BellRing, Building2 } from 'lucide-react'
+import { useState } from 'react'
+import { BellRing, Building2, SlidersHorizontal } from 'lucide-react'
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import {
   extractKeywordSnippet,
@@ -47,10 +55,7 @@ export function FanpageSearchResults({
             key={item.id}
             className="group flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border/70 bg-white dark:bg-card p-3 hover:border-primary/30 hover:shadow-xs transition-all sm:p-3.5"
           >
-            <Link
-              to={`/fanpage/${item.id}`}
-              className="flex min-w-0 flex-1 items-center gap-3"
-            >
+            <Link to={`/fanpage/${item.id}`} className="flex min-w-0 flex-1 items-center gap-3">
               {item.avatarUrl ? (
                 <img
                   src={item.avatarUrl}
@@ -63,8 +68,10 @@ export function FanpageSearchResults({
                 </span>
               )}
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <h3 className="font-heading text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
-                  {highlightKeyword ? renderHighlightedText(item.name, highlightKeyword) : item.name}
+                <h3 className="font-heading text-sm font-semibold text-foreground line-clamp-2 sm:line-clamp-1 group-hover:text-primary transition-colors">
+                  {highlightKeyword
+                    ? renderHighlightedText(item.name, highlightKeyword)
+                    : item.name}
                 </h3>
                 {item.orgType && (
                   <p className="text-xs text-muted-foreground">{orgLabel(item.orgType)}</p>
@@ -77,13 +84,14 @@ export function FanpageSearchResults({
               </div>
             </Link>
             {isAuthenticated && onToggleFollow ? (
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 disabled={isPending}
                 aria-label={isFollowed ? `Bỏ theo dõi ${item.name}` : `Theo dõi ${item.name}`}
                 aria-pressed={isFollowed}
                 onClick={() => onToggleFollow(item.id, isFollowed)}
-                className={`h-8 shrink-0 whitespace-nowrap inline-flex items-center justify-center rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+                className={`h-11 sm:h-8 shrink-0 whitespace-nowrap inline-flex items-center justify-center rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 ${
                   isFollowed
                     ? 'px-3 gap-1.5 bg-muted text-muted-foreground hover:bg-muted/80'
                     : 'px-3.5 bg-[#EFF5FC] hover:bg-[#EFF5FC]/80 text-[#065C85] dark:bg-blue-950/40 dark:text-blue-300'
@@ -97,7 +105,7 @@ export function FanpageSearchResults({
                 ) : (
                   <span>Theo dõi</span>
                 )}
-              </button>
+              </Button>
             ) : (
               isFollowed && (
                 <span className="h-8 shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-lg bg-muted px-3 text-xs font-medium text-muted-foreground">
@@ -120,6 +128,136 @@ export interface FanpageInlineFiltersProps {
   authenticated: boolean
   onChange: (orgType: string, following: string) => void
   className?: string
+}
+
+export function ResponsiveFanpageFilters({
+  mobile,
+  ...props
+}: FanpageInlineFiltersProps & { mobile: boolean }) {
+  return mobile ? <FanpageMobileFilters {...props} /> : <FanpageInlineFilters {...props} />
+}
+
+function FanpageMobileFilters({
+  orgTypes,
+  orgType,
+  following,
+  authenticated,
+  onChange,
+}: FanpageInlineFiltersProps) {
+  const [open, setOpen] = useState(false)
+  const [draftType, setDraftType] = useState(orgType)
+  const [draftFollowing, setDraftFollowing] = useState(following)
+  const count = Number(Boolean(orgType)) + Number(following === 'no')
+  return (
+    <div className="flex w-full items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-1" role="group" aria-label="Danh sách Fanpage">
+        {(authenticated
+          ? [
+              ['', 'Tất cả'],
+              ['yes', 'Đã theo dõi'],
+            ]
+          : [['', 'Tất cả']]
+        ).map(([value, label]) => (
+          <Button
+            key={value}
+            variant="ghost"
+            className={`h-11 px-3 text-sm ${following === value ? 'bg-primary/10 text-primary' : 'text-muted-foreground'}`}
+            aria-pressed={following === value}
+            onClick={() => onChange(orgType, value)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      <Button
+        variant="outline"
+        className="h-11 shrink-0 gap-2 px-3"
+        aria-label="Bộ lọc Fanpage"
+        onClick={() => {
+          setDraftType(orgType)
+          setDraftFollowing(following)
+          setOpen(true)
+        }}
+      >
+        <SlidersHorizontal className="h-4 w-4" />
+        Bộ lọc{count > 0 && <span className="text-primary">({count})</span>}
+      </Button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent
+          side="bottom"
+          className="max-h-[85dvh] rounded-t-xl px-4 pb-[max(20px,env(safe-area-inset-bottom))]"
+        >
+          <SheetHeader className="mb-5 text-left">
+            <SheetTitle>Bộ lọc Fanpage</SheetTitle>
+            <SheetDescription className="sr-only">
+              Chọn loại đơn vị và trạng thái theo dõi
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2" role="group" aria-label="Loại đơn vị">
+              <p className="text-sm font-semibold">Loại đơn vị</p>
+              <div className="flex flex-wrap gap-2">
+                {['', ...orgTypes].map((type) => (
+                  <Button
+                    key={type}
+                    variant={draftType === type ? 'default' : 'outline'}
+                    className="h-11"
+                    aria-pressed={draftType === type}
+                    onClick={() => setDraftType(type)}
+                  >
+                    {type ? orgLabel(type) : 'Tất cả đơn vị'}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            {authenticated && (
+              <div className="flex flex-col gap-2" role="group" aria-label="Trạng thái theo dõi">
+                <p className="text-sm font-semibold">Trạng thái theo dõi</p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    ['', 'Tất cả'],
+                    ['yes', 'Đã theo dõi'],
+                    ['no', 'Chưa theo dõi'],
+                  ].map(([value, label]) => (
+                    <Button
+                      key={value}
+                      variant={draftFollowing === value ? 'default' : 'outline'}
+                      className="h-11"
+                      aria-pressed={draftFollowing === value}
+                      onClick={() => setDraftFollowing(value)}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="flex gap-3 pt-2">
+              <Button
+                variant="outline"
+                className="h-11 flex-1"
+                onClick={() => {
+                  setDraftType('')
+                  setDraftFollowing('')
+                }}
+              >
+                Đặt lại
+              </Button>
+              <Button
+                className="h-11 flex-1"
+                onClick={() => {
+                  onChange(draftType, draftFollowing)
+                  setOpen(false)
+                }}
+              >
+                Áp dụng
+              </Button>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </div>
+  )
 }
 
 export function FanpageInlineFilters({

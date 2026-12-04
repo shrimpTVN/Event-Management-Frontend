@@ -1,5 +1,7 @@
 import { Tooltip } from '@/components/ui/tooltip'
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useRef } from 'react'
+import { ListPagination } from '@/shared/components/ListPagination'
+import { useClientPagination, type PaginationUrlState } from '@/shared/hooks/useClientPagination'
 import {
   Search,
   SlidersHorizontal,
@@ -31,8 +33,7 @@ import { MobileFilterSheet } from '@/shared/components/MobileFilterSheet'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { eventFilterOptionsService, type EventFilterOptions } from '@/features/events'
 import type { AdminEvent } from '../types/fanpageAdmin.types'
-import { GenderQuota } from '@/features/events/components/GenderQuota'
-import { getGenderQuota } from '@/features/events/utils/eventQuota'
+import { EventRegistrationTotals } from './EventRegistrationTotals'
 import { adminEventActions, adminEventState, adminEventTiming } from '../utils/adminEventState'
 import { FanpageEventFilterModal } from './FanpageEventFilterModal'
 import {
@@ -74,7 +75,17 @@ function cleanEventName(name: string): string {
   return name.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim()
 }
 
+function managementEventUrl(event: AdminEvent): string {
+  const params = new URLSearchParams({
+    fanpageId: String(event.fanpageId),
+    tab: 'event-detail',
+    eventId: String(event.id),
+  })
+  return `/fanpage/workspace?${params}`
+}
+
 interface FanpageEventListViewProps {
+  paginationUrl?: PaginationUrlState
   events?: AdminEvent[]
   isLoading?: boolean
   onCreateEventClick?: () => void
@@ -88,13 +99,34 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
   onCreateEventClick,
   onEventClick,
   onEditClick,
+  paginationUrl,
 }) => {
   const isMobile = useMediaQuery('(max-width: 767px)')
+  const tableRef = useRef<HTMLDivElement>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [dateSort, setDateSort] = useState<'asc' | 'desc' | null>(null)
   const [activeStatusTab, setActiveStatusTab] = useState<string>('ALL')
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [drawerFilterValues, setDrawerFilterValues] = useState<FanpageEventFilterValues>({})
+  const desktopColumns =
+    activeStatusTab === 'COMPLETED'
+      ? 'grid-cols-[minmax(240px,1fr)_280px_200px_90px]'
+      : 'grid-cols-[minmax(240px,1fr)_280px_200px_150px_90px]'
+
+  const openEventLink = (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+    event.stopPropagation()
+    if (
+      onEventClick &&
+      event.button === 0 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.altKey
+    ) {
+      event.preventDefault()
+      onEventClick(id)
+    }
+  }
 
   // Sử dụng trực tiếp registeredCount từ BE (GET /events/fanpage/{id} đã loại trừ CANCELLED qua EventResponseEnricher)
   const registeredCountMap = useMemo(() => {
@@ -150,7 +182,15 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
         eventStates,
         registeredCountMap,
       }),
-    [validEvents, searchTerm, activeStatusTab, drawerFilterValues, filterOptions, eventStates, registeredCountMap]
+    [
+      validEvents,
+      searchTerm,
+      activeStatusTab,
+      drawerFilterValues,
+      filterOptions,
+      eventStates,
+      registeredCountMap,
+    ]
   )
 
   const sortedEvents = useMemo(() => {
@@ -173,6 +213,18 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
       return dateSort === 'desc' ? right - left : left - right
     })
   }, [filteredEvents, dateSort])
+
+  const pagination = useClientPagination(sortedEvents, {
+    defaultSize: 10,
+    sizes: [10, 20, 50],
+    loading: isLoading,
+    url: paginationUrl,
+    scope: JSON.stringify([searchTerm, activeStatusTab, dateSort, drawerFilterValues]),
+    onNavigate: () => {
+      tableRef.current?.scrollTo?.({ top: 0 })
+      if (isMobile) tableRef.current?.scrollIntoView?.({ block: 'start' })
+    },
+  })
 
   const counts = useMemo(
     () => ({
@@ -403,15 +455,19 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
 
           {/* 3. Desktop: bảng card bo tròn / Mobile: thẻ dọc gọn đồng bộ Student */}
           {!isMobile ? (
-            <div className="p-3 sm:p-4 bg-[#F9FAFB]/60 dark:bg-background/40 overflow-x-auto rounded-xl">
-              <div className="min-w-[760px]">
+            <div
+              ref={tableRef}
+              role="region"
+              aria-label="Danh sách sự kiện"
+              tabIndex={0}
+              className="max-h-[calc(100dvh-18rem)] min-h-64 scroll-pt-16 overflow-auto overscroll-contain rounded-xl bg-[#F9FAFB] px-3 pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 sm:px-4 sm:pb-4 dark:bg-background"
+            >
+              <div className="min-w-[1024px]">
                 {/* Header hàng cột phẳng, chữ xám nhẹ, không viền gồ ghề */}
                 <div
                   className={cn(
-                    'grid items-center px-5 py-2 text-xs font-normal text-muted-foreground',
-                    activeStatusTab === 'COMPLETED'
-                      ? 'grid-cols-[1fr_240px_136px_90px]'
-                      : 'grid-cols-[1fr_220px_136px_170px_90px]'
+                    'sticky top-0 z-20 grid items-center border-b border-border/60 bg-[#F9FAFB] px-5 py-2 text-xs font-normal text-muted-foreground dark:bg-background',
+                    desktopColumns
                   )}
                 >
                   <div>Tên sự kiện</div>
@@ -442,7 +498,7 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                       </Button>
                     </Tooltip>
                   </div>
-                  <div>Đăng ký</div>
+                  <div>Đã đăng ký</div>
                   {activeStatusTab !== 'COMPLETED' && <div className="text-left">Trạng thái</div>}
                   <div className="text-right">Thao tác</div>
                 </div>
@@ -450,7 +506,7 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                 {/* Danh sách các card sự kiện bo tròn cách nhau (gap-2.5) */}
                 <div
                   key={activeStatusTab}
-                  className="flex flex-col gap-2.5 mt-1 animate-in fade-in-50 duration-150"
+                  className="flex flex-col gap-3 mt-1 animate-in fade-in-50 duration-150"
                 >
                   {isLoading ? (
                     <div className="flex flex-col gap-2.5 animate-pulse">
@@ -458,10 +514,8 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                         <div
                           key={i}
                           className={cn(
-                            'bg-white dark:bg-card border border-border/80 rounded-2xl px-5 py-3.5 grid items-center shadow-2xs',
-                            activeStatusTab === 'COMPLETED'
-                              ? 'grid-cols-[1fr_240px_136px_90px]'
-                              : 'grid-cols-[1fr_220px_136px_170px_90px]'
+                            'min-h-[104px] bg-white dark:bg-card border border-border/80 rounded-xl px-5 py-3.5 grid items-center shadow-2xs',
+                            desktopColumns
                           )}
                         >
                           <div className="flex items-center gap-3 pr-4">
@@ -494,13 +548,8 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                       Không tìm thấy sự kiện nào phù hợp với bộ lọc.
                     </div>
                   ) : (
-                    sortedEvents.map((evt) => {
-                      const realRegisteredCount =
-                        registeredCountMap[evt.id] ?? evt.registeredCount ?? 0
-                      const isNearlyFull =
-                        evt.capacity > 0 && realRegisteredCount / evt.capacity >= 0.9
+                    pagination.items.map((evt) => {
                       const tab = eventStates.get(evt.id)?.tab ?? null
-                      const isClosed = tab === 'COMPLETED'
                       const actions = adminEventActions(tab)
                       const eventTime = formatEventTime(evt.dateStart, evt.timeStart, evt.timeEnd)
                       const displayName = cleanEventName(evt.name)
@@ -510,19 +559,20 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                           key={evt.id}
                           onClick={() => onEventClick?.(evt.id)}
                           className={cn(
-                            'bg-white dark:bg-card border border-border/80 dark:border-border/60 rounded-2xl shadow-2xs hover:shadow-xs hover:border-primary/40 transition-all px-5 py-3.5 grid items-center group cursor-pointer relative',
-                            activeStatusTab === 'COMPLETED'
-                              ? 'grid-cols-[1fr_240px_136px_90px]'
-                              : 'grid-cols-[1fr_220px_136px_170px_90px]',
-                            isClosed && 'opacity-75 hover:opacity-95'
+                            'min-h-[104px] bg-white dark:bg-card border border-border/80 dark:border-border/60 rounded-xl shadow-2xs hover:shadow-xs hover:border-primary/40 transition-all px-5 py-3.5 grid items-center group cursor-pointer relative',
+                            desktopColumns
                           )}
                         >
-                          {/* Cột 1: Tên sự kiện (chỉ 1 hàng + tooltip, dòng phụ: mã + loại sự kiện) */}
+                          {/* Tên tối đa hai dòng; tooltip giữ đầy đủ tên sự kiện. */}
                           <div className="min-w-0 pr-4">
                             <Tooltip content={displayName}>
-                              <p className="font-semibold text-foreground text-xs group-hover:text-primary transition-colors truncate leading-snug">
+                              <a
+                                href={managementEventUrl(evt)}
+                                onClick={(event) => openEventLink(event, evt.id)}
+                                className="line-clamp-2 break-words rounded-sm font-semibold text-foreground text-sm transition-colors leading-snug hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                              >
                                 {displayName}
-                              </p>
+                              </a>
                             </Tooltip>
                             <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5">
                               <span className="font-mono tracking-wide">{evt.code}</span>
@@ -532,39 +582,24 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                           </div>
 
                           {/* Cột 2: Thời gian & Địa điểm */}
-                          <div className="space-y-1 text-[11px] pr-3">
+                          <div className="min-w-0 space-y-1 text-xs pr-4">
                             <div className="flex items-center gap-1.5 text-foreground font-medium">
                               <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                               <span>{eventTime}</span>
                             </div>
-                            <div className="flex items-center gap-1.5 text-muted-foreground">
-                              <MapPin className="h-3.5 w-3.5 shrink-0" />
+                            <div className="flex items-start gap-1.5 text-muted-foreground">
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                               <Tooltip content={evt.location}>
-                                <span className="truncate">{evt.location}</span>
+                                <span className="line-clamp-2 break-words leading-snug">
+                                  {evt.location}
+                                </span>
                               </Tooltip>
                             </div>
                           </div>
 
-                          {/* Cột 3: Đăng ký (hoặc chỉ tiêu nam/nữ nếu có giới hạn) */}
+                          {/* Tổng số đăng ký và cơ cấu Nam/Nữ */}
                           <div className="text-[11px] pr-2">
-                            {getGenderQuota(evt) ? (
-                              <GenderQuota
-                                source={evt}
-                                className={cn(
-                                  'text-xs font-semibold',
-                                  isNearlyFull ? 'text-destructive' : 'text-foreground'
-                                )}
-                              />
-                            ) : (
-                              <span
-                                className={cn(
-                                  'font-semibold text-xs',
-                                  isNearlyFull ? 'text-destructive' : 'text-foreground'
-                                )}
-                              >
-                                {realRegisteredCount} / {evt.capacity}
-                              </span>
-                            )}
+                            <EventRegistrationTotals event={evt} />
                           </div>
 
                           {/* Cột 4: Trạng thái (chấm màu nhỏ + chữ; ẨN khi đang ở tab "Đã kết thúc") */}
@@ -579,27 +614,31 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                           >
                             {onEditClick && actions.canEdit && (
                               <Tooltip content={actions.editLabel}>
-                                <button
+                                <Button
                                   type="button"
+                                  variant="ghost"
+                                  size="icon"
                                   aria-label={actions.editLabel}
                                   onClick={() => onEditClick(evt)}
                                   className="w-8 h-8 rounded-full border border-border/80 flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer shadow-2xs shrink-0"
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
-                                </button>
+                                </Button>
                               </Tooltip>
                             )}
                             {onEventClick && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label="Xem chi tiết sự kiện"
-                                onClick={() => onEventClick(evt.id)}
-                                className="h-8 w-8 shrink-0 rounded-full border border-border/80 p-0 text-muted-foreground shadow-2xs group-hover:border-primary/50 group-hover:text-primary hover:bg-primary/5"
-                              >
-                                <ChevronRight aria-hidden="true" className="h-4 w-4" />
-                              </Button>
+                              <Tooltip content="Xem chi tiết">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label="Xem chi tiết sự kiện"
+                                  onClick={() => onEventClick(evt.id)}
+                                  className="h-8 w-8 shrink-0 rounded-full border border-border/80 p-0 text-muted-foreground shadow-2xs group-hover:border-primary/50 group-hover:text-primary hover:bg-primary/5"
+                                >
+                                  <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                                </Button>
+                              </Tooltip>
                             )}
                           </div>
                         </div>
@@ -613,6 +652,7 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
             /* Mobile view (< 768px): Thẻ gọn ưu tiên Tên + Thời gian/Địa điểm + Đăng ký/Trạng thái */
             <div
               key={`mobile-${activeStatusTab}`}
+              ref={tableRef}
               className="flex flex-col gap-2.5 animate-in fade-in-50 duration-150"
             >
               {isLoading ? (
@@ -633,11 +673,10 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                   Không tìm thấy sự kiện nào phù hợp với bộ lọc.
                 </div>
               ) : (
-                sortedEvents.map((evt) => {
+                pagination.items.map((evt) => {
                   const realRegisteredCount = registeredCountMap[evt.id] ?? evt.registeredCount ?? 0
                   const isNearlyFull = evt.capacity > 0 && realRegisteredCount / evt.capacity >= 0.9
                   const tab = eventStates.get(evt.id)?.tab ?? null
-                  const isClosed = tab === 'COMPLETED'
                   const actions = adminEventActions(tab)
                   const eventTime = formatEventTime(evt.dateStart, evt.timeStart, evt.timeEnd)
                   const displayName = cleanEventName(evt.name)
@@ -646,8 +685,7 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                     <article
                       key={evt.id}
                       className={cn(
-                        'relative rounded-xl border border-border/80 bg-card shadow-2xs',
-                        isClosed && 'opacity-80'
+                        'relative rounded-xl border border-border/80 bg-card shadow-2xs'
                       )}
                     >
                       <Button
@@ -674,11 +712,7 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                               isNearlyFull ? 'text-destructive font-semibold' : 'text-foreground'
                             )}
                           >
-                            {getGenderQuota(evt) ? (
-                              <GenderQuota source={evt} />
-                            ) : (
-                              `${realRegisteredCount} / ${evt.capacity} đăng ký`
-                            )}
+                            <EventRegistrationTotals event={evt} />
                           </span>
                           {renderStatus(evt)}
                         </span>
@@ -723,35 +757,17 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
             </div>
           )}
 
-          {/* Phân trang */}
-          <div className="pt-3 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
-            <span>
-              Hiển thị <strong>{filteredEvents.length}</strong> trên tổng số{' '}
-              <strong>{validEvents.length}</strong> sự kiện
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled
-                className="px-3 h-8 rounded-lg border border-border/80 bg-white dark:bg-card text-muted-foreground/60 cursor-not-allowed text-xs font-medium"
-              >
-                Trước
-              </button>
-              <button
-                type="button"
-                className="px-3 h-8 rounded-lg bg-primary text-primary-foreground text-xs font-semibold cursor-pointer"
-              >
-                1
-              </button>
-              <button
-                type="button"
-                disabled
-                className="px-3 h-8 rounded-lg border border-border/80 bg-white dark:bg-card text-muted-foreground/60 cursor-not-allowed text-xs font-medium"
-              >
-                Sau
-              </button>
-            </div>
-          </div>
+          <ListPagination
+            label="Phân trang sự kiện"
+            noun="sự kiện"
+            page={pagination.page}
+            size={pagination.size}
+            total={pagination.total}
+            sizes={[10, 20, 50]}
+            disabled={isLoading}
+            onPageChange={pagination.setPage}
+            onSizeChange={pagination.setSize}
+          />
         </div>
       </div>
 

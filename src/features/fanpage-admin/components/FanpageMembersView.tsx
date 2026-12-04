@@ -1,3 +1,4 @@
+import { notify } from '@/shared/lib/notify'
 import { FanpageMembersMobileView } from './FanpageMembersMobileView'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -275,7 +276,6 @@ const FanpageMembersDesktopView: React.FC<FanpageMembersViewProps> = ({
   }
   const [activeTab, setActiveTab] = useState<'MEMBERS' | 'INVITATIONS'>('MEMBERS')
   const [searchTerm, setSearchTerm] = useState('')
-  const [joinedDateSort, setJoinedDateSort] = useState<DateSortDirection>(null)
   const [invitationDateSort, setInvitationDateSort] = useState<DateSortDirection>(null)
 
   // Popover menus state
@@ -438,10 +438,10 @@ const FanpageMembersDesktopView: React.FC<FanpageMembersViewProps> = ({
   } | null>(null)
 
   const showFeedback = (type: 'success' | 'warning' | 'error', message: string) => {
-    setFeedback({ type, message })
-    setTimeout(() => {
-      setFeedback((prev) => (prev?.message === message ? null : prev))
-    }, 4500)
+    if (type === 'success') {
+      setFeedback(null)
+      notify.success(message, `fanpage-members:${currentFanpage?.id}`)
+    } else setFeedback({ type, message })
   }
 
   // Trạng thái copy email với icon feedback checkmark
@@ -728,11 +728,6 @@ const FanpageMembersDesktopView: React.FC<FanpageMembersViewProps> = ({
     return emailMatch || nameMatch
   })
 
-  const sortedMembers = sortByDate(
-    filteredMembers,
-    joinedDateSort,
-    (member) => member.joinedAt || (member as any).createdAt
-  )
   const sortedInvitations = sortByDate(
     filteredInvitations,
     invitationDateSort,
@@ -923,17 +918,10 @@ const FanpageMembersDesktopView: React.FC<FanpageMembersViewProps> = ({
               {activeTab === 'MEMBERS' && (
                 <>
                   {/* Header hàng cột phẳng */}
-                  <div className="grid grid-cols-[2.5fr_2.2fr_1.6fr_1.4fr_auto] items-center px-5 py-2 text-xs font-normal text-[#6B7280] dark:text-muted-foreground">
+                  <div className="grid grid-cols-[2.5fr_2.2fr_1.6fr_auto] items-center px-5 py-2 text-xs font-normal text-[#6B7280] dark:text-muted-foreground">
                     <div>Thành viên</div>
                     <div>Liên hệ</div>
                     <div>Vai trò</div>
-                    <div>
-                      <DateSortButton
-                        label="Ngày tham gia"
-                        direction={joinedDateSort}
-                        onChange={setJoinedDateSort}
-                      />
-                    </div>
                     <div className="text-right min-w-[140px]">Thao tác</div>
                   </div>
 
@@ -961,7 +949,7 @@ const FanpageMembersDesktopView: React.FC<FanpageMembersViewProps> = ({
                         {[1, 2, 3, 4].map((i) => (
                           <div
                             key={i}
-                            className="bg-white dark:bg-card border border-border/80 rounded-2xl px-5 py-3 grid grid-cols-[2.5fr_2.2fr_1.6fr_1.4fr_auto] items-center shadow-2xs"
+                            className="bg-white dark:bg-card border border-border/80 rounded-2xl px-5 py-3 grid grid-cols-[2.5fr_2.2fr_1.6fr_auto] items-center shadow-2xs"
                           >
                             <div className="flex items-center gap-3">
                               <Skeleton className="h-9 w-9 rounded-full shrink-0" />
@@ -977,9 +965,6 @@ const FanpageMembersDesktopView: React.FC<FanpageMembersViewProps> = ({
                             <div>
                               <Skeleton className="h-5 w-24 rounded-full" />
                             </div>
-                            <div>
-                              <Skeleton className="h-3.5 w-20 rounded" />
-                            </div>
                             <div className="flex justify-end">
                               <Skeleton className="h-8 w-8 rounded-lg" />
                             </div>
@@ -991,7 +976,7 @@ const FanpageMembersDesktopView: React.FC<FanpageMembersViewProps> = ({
                         Không tìm thấy thành viên nào phù hợp với bộ lọc.
                       </div>
                     ) : (
-                      sortedMembers.map((mem) => {
+                      filteredMembers.map((mem) => {
                         const isSelf = Boolean(
                           (currentUser &&
                             (mem.id === currentUser.id ||
@@ -1011,16 +996,12 @@ const FanpageMembersDesktopView: React.FC<FanpageMembersViewProps> = ({
                             ? 'CB-0104'
                             : `TV-${mem.userId || mem.id.replace('mem-', '')}`)
 
-                        // Định dạng ngày chuẩn dd/MM/yyyy
-                        const displayJoinedAt = formatDateDisplay(
-                          mem.joinedAt || (mem as any).createdAt
-                        )
                         const displayIsActive = mem.isActive !== false
 
                         return (
                           <div
                             key={mem.id}
-                            className={`bg-white dark:bg-card border border-border/80 dark:border-border/60 rounded-2xl shadow-2xs hover:shadow-xs hover:border-[#1B4B8A]/30 dark:hover:border-blue-500/30 hover:bg-slate-50/40 dark:hover:bg-slate-800/30 transition-all px-5 py-3 grid grid-cols-[2.5fr_2.2fr_1.6fr_1.4fr_auto] items-center group relative ${
+                            className={`bg-white dark:bg-card border border-border/80 dark:border-border/60 rounded-2xl shadow-2xs hover:shadow-xs hover:border-[#1B4B8A]/30 dark:hover:border-blue-500/30 hover:bg-slate-50/40 dark:hover:bg-slate-800/30 transition-all px-5 py-3 grid grid-cols-[2.5fr_2.2fr_1.6fr_auto] items-center group relative ${
                               openActionMenuId === mem.id ? 'z-50 border-[#1B4B8A]/40' : 'z-10'
                             }`}
                           >
@@ -1084,11 +1065,6 @@ const FanpageMembersDesktopView: React.FC<FanpageMembersViewProps> = ({
                                   Bị khóa
                                 </span>
                               )}
-                            </div>
-
-                            {/* Cột 4: Ngày tham gia (Định dạng dd/MM/yyyy) */}
-                            <div className="text-xs text-[#6B7280] dark:text-muted-foreground whitespace-nowrap">
-                              {displayJoinedAt}
                             </div>
 
                             {/* Cột 5: Thao tác */}
@@ -1657,13 +1633,6 @@ const FanpageMembersDesktopView: React.FC<FanpageMembersViewProps> = ({
                   {viewingMember.isActive !== false ? 'Đang hoạt động' : 'Tạm khóa'}
                 </span>
               </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[#6B7280] dark:text-muted-foreground">Ngày tham gia:</span>
-                <span className="font-medium text-foreground">
-                  {formatDateDisplay(viewingMember.joinedAt || (viewingMember as any).createdAt)}
-                </span>
-              </div>
             </div>
 
             <div className="pt-1 flex items-center justify-between gap-2">
@@ -1885,8 +1854,11 @@ const FanpageMembersDesktopView: React.FC<FanpageMembersViewProps> = ({
   )
 }
 
-
 export const FanpageMembersView: React.FC<FanpageMembersViewProps> = (props) => {
   const isMobile = useMediaQuery('(max-width: 767px)')
-  return isMobile ? <FanpageMembersMobileView {...props} /> : <FanpageMembersDesktopView {...props} />
+  return isMobile ? (
+    <FanpageMembersMobileView {...props} />
+  ) : (
+    <FanpageMembersDesktopView {...props} />
+  )
 }

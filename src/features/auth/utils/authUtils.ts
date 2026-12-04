@@ -146,7 +146,7 @@ export const isStaffUser = (
 export const getAccountHomePath = (user: Parameters<typeof isStudentUser>[0]): string => {
   if (!user) return '/login'
   if (isSuperAdminUser(user)) return '/admin'
-  if (isStaffUser(user)) return '/staff/fanpages'
+  if (isStaffUser(user)) return '/my-fanpages'
   if (isStudentUser(user)) return '/'
   return '/login'
 }

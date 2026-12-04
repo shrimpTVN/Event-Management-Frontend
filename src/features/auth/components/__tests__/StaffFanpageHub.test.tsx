@@ -39,6 +39,7 @@ describe('StaffFanpageHub', () => {
           id: '101',
           code: 'TEST',
           name: 'Fanpage Thử Nghiệm API',
+          orgName: 'Fanpage Thử Nghiệm API',
           role: 'Quản trị viên',
           permissions: 'Toàn quyền',
         },
@@ -56,10 +57,12 @@ describe('StaffFanpageHub', () => {
 
     expect(screen.getByRole('heading', { name: 'Fanpage của bạn' })).toBeInTheDocument()
     expect(await screen.findByText('Fanpage Thử Nghiệm API')).toBeInTheDocument()
+    expect(screen.getAllByText('Fanpage Thử Nghiệm API')).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'Đã tham gia (1)' })).toBeInTheDocument()
     expect(screen.getByTestId('role-badge-101')).toHaveTextContent('Quản trị viên')
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'Vào quản lý Fanpage Thử Nghiệm API' })
+      screen.getByRole('link', { name: 'Vào làm việc Fanpage Thử Nghiệm API' })
     ).toHaveAttribute('href', '/fanpage/admin?fanpageId=101')
   })
 
@@ -75,7 +78,7 @@ describe('StaffFanpageHub', () => {
       </QueryClientProvider>
     )
 
-    expect(await screen.findByText('Bạn chưa có fanpage để quản lý.')).toBeInTheDocument()
+    expect(await screen.findByText('Bạn chưa tham gia Fanpage nào.')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Đăng ký fanpage' })).toHaveLength(1)
   })
 
@@ -126,7 +129,7 @@ describe('StaffFanpageHub', () => {
     )
 
     expect(await screen.findByText('Không tải được danh sách fanpage')).toBeInTheDocument()
-    expect(screen.queryByText('Bạn chưa có fanpage để quản lý.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Bạn chưa tham gia Fanpage nào.')).not.toBeInTheDocument()
   })
 
   it('shows participating fanpages and registration for students', async () => {
@@ -155,7 +158,14 @@ describe('StaffFanpageHub', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    expect(await screen.findByRole('link', { name: 'Vào quản lý Câu lạc bộ' })).toHaveAttribute(
+    expect(screen.queryByRole('link', { name: 'Trang chủ' })).not.toBeInTheDocument()
+    const brand = screen.getByRole('link', { name: 'Trang chủ CTU Event' })
+    expect(brand).toHaveAttribute('href', '/')
+    expect(within(brand).getByAltText('CTU Event - HTQL Sự Kiện')).toHaveAttribute(
+      'src',
+      expect.stringContaining('logo.svg')
+    )
+    expect(await screen.findByRole('link', { name: 'Vào làm việc Câu lạc bộ' })).toHaveAttribute(
       'href',
       '/fanpage/workspace?fanpageId=member-page'
     )
@@ -188,6 +198,13 @@ describe('StaffFanpageHub', () => {
       </QueryClientProvider>
     )
 
+    expect(screen.queryByRole('button', { name: 'Đăng xuất' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mở tài khoản' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('staff@ctu.edu.vn')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Mở tài khoản' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Mở tài khoản' }))
     expect(screen.getAllByRole('button', { name: 'Đăng xuất' })).toHaveLength(1)
     const logoutBtn = screen.getByRole('button', { name: 'Đăng xuất' })
     fireEvent.click(logoutBtn)
@@ -239,7 +256,7 @@ describe('StaffFanpageHub', () => {
 
     expect(await screen.findByText('CLB Kỹ năng CNTT')).toBeInTheDocument()
     expect(screen.getByText('Nguyễn Văn An')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Lời mời tham gia (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Lời mời đang chờ (2)' })).toBeInTheDocument()
     const firstRow = screen.getByRole('article', { name: 'CLB Kỹ năng CNTT' })
     const secondRow = screen.getByRole('article', { name: 'CLB Thể thao' })
     expect(within(firstRow).getByText('Người mời:')).toBeVisible()
@@ -261,9 +278,13 @@ describe('StaffFanpageHub', () => {
     expect(within(firstRow).queryByRole('alert')).not.toBeInTheDocument()
     joinedFanpage = true
     finishResponse({})
-    expect(await within(firstRow).findByText('Đã tham gia')).toBeInTheDocument()
+    await waitFor(() => expect(firstRow).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: 'Lời mời đang chờ (1)' })).toBeInTheDocument()
     expect(
-      await screen.findByRole('link', { name: 'Vào quản lý CLB Kỹ năng CNTT' })
+      await screen.findByRole('link', { name: 'Vào làm việc CLB Kỹ năng CNTT' })
     ).toBeInTheDocument()
+    fireEvent.click(within(secondRow).getByRole('button', { name: 'Từ chối' }))
+    await waitFor(() => expect(secondRow).not.toBeInTheDocument())
+    expect(screen.queryByRole('heading', { name: /Lời mời đang chờ/ })).not.toBeInTheDocument()
   })
 })

@@ -63,6 +63,8 @@ export interface Event {
   registeredCount: number
   registeredMaleCount?: number
   registeredFemaleCount?: number
+  isFull?: boolean
+  registrationClosed?: boolean
   genderConstraint?: boolean
   maleQuantity?: number
   femaleQuantity?: number

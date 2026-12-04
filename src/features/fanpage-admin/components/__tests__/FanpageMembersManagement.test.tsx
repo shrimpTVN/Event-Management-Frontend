@@ -123,7 +123,7 @@ describe('fanpage member management', () => {
     expect(
       await screen.findByRole('heading', { name: 'Quản lý thành viên ban tổ chức' })
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ngày tham gia: chưa sắp xếp' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ngày tham gia/ })).not.toBeInTheDocument()
     expect(
       screen.queryByRole('heading', { name: 'Thành viên ban tổ chức' })
     ).not.toBeInTheDocument()

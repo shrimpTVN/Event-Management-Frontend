@@ -32,4 +32,18 @@ describe('authService login response contract', () => {
       .rejects.toThrow('Google credential is unavailable')
     expect(apiClient.post).not.toHaveBeenCalled()
   })
+
+  it('checks persisted cohort and major instead of treating an MSSV alone as a complete profile', async () => {
+    const identity = { userId: 1, email: 'b2300001@student.ctu.edu.vn', role: 'STUDENT', roles: ['STUDENT'] }
+    vi.mocked(apiClient.post).mockResolvedValue(identity)
+    vi.mocked(apiClient.get).mockResolvedValue({ ...identity, gender: 'FEMALE', studentProfile: { studentId: 'B2300001' } })
+    const incomplete = await authService.login({ email: identity.email, password: 'secret123' })
+    expect(incomplete.user.isProfileComplete).toBe(false)
+    vi.mocked(apiClient.get).mockResolvedValue({
+      ...identity, gender: 'FEMALE', studentProfile: { studentId: 'B2300001', kNumber: 49, majorId: 71 },
+    })
+    const complete = await authService.login({ email: identity.email, password: 'secret123' })
+    expect(complete.user.isProfileComplete).toBe(true)
+    expect(complete.user.gender).toBe('FEMALE')
+  })
 })

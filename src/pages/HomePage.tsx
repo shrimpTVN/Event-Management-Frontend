@@ -1,3 +1,4 @@
+import { notify } from '@/shared/lib/notify'
 import {
   EventFilterButton,
   EventFilterChips,
@@ -6,6 +7,7 @@ import { createEventFilterMatcher } from '@/features/events/utils/eventFilters'
 import type { EventFilterFormValues } from '@/features/events/components/EventFilterModal'
 import { eventFilterOptionsService } from '@/features/events/services/eventFilterOptionsService'
 import { profileService } from '@/features/profile'
+import { useEventRegistrationCounts } from '@/features/events/hooks/useEventRegistrationCounts'
 import { Tooltip } from '@/components/ui/tooltip'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
@@ -16,10 +18,7 @@ import { useAuthStore } from '@/features/auth'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fanpageService } from '@/features/fanpage'
 import { isEventMatchingRegistrationStatus } from '@/features/events/services/eventService'
-import {
-  followedFanpagesQueryKey,
-  fetchFollowedFanpages,
-} from '@/shared/services/followedFanpages'
+import { followedFanpagesQueryKey, fetchFollowedFanpages } from '@/shared/services/followedFanpages'
 import { userRegistrationsQueryOptions } from '@/shared/services/userRegistrations'
 import {
   StudentLeftSidebar,
@@ -65,7 +64,6 @@ export const HomePage: React.FC = () => {
       /* The view remains usable without storage. */
     }
   }
-  const [notificationMessage, setNotificationMessage] = useState<string | null>(null)
 
   const { isAuthenticated, user, token } = useAuthStore()
   const viewUserKey = isAuthenticated ? String(user?.id ?? user?.email ?? 'auth') : null
@@ -96,7 +94,7 @@ export const HomePage: React.FC = () => {
 
   // Fetch personalized event recommendations for authenticated student
   const { data: recommendedEvents = [] } = useQuery<Event[]>({
-    queryKey: ['events', 'recommendations', isAuthenticated],
+    queryKey: ['events', 'recommendations', isAuthenticated, user?.id ?? null],
     queryFn: async () => {
       if (!isAuthenticated) return []
       try {
@@ -171,13 +169,13 @@ export const HomePage: React.FC = () => {
         isRegistered: isAuthenticated ? Boolean(regStatus) : false,
         registrationStatus: isAuthenticated ? regStatus : undefined,
         recommendationExplain: isAuthenticated
-          ? recEntry?.event.recommendationExplain ?? evt.recommendationExplain
+          ? (recEntry?.event.recommendationExplain ?? evt.recommendationExplain)
           : undefined,
         recommendationScore: isAuthenticated
-          ? recEntry?.event.recommendationScore ?? evt.recommendationScore
+          ? (recEntry?.event.recommendationScore ?? evt.recommendationScore)
           : undefined,
         fulfillsCriteria: isAuthenticated
-          ? recEntry?.event.fulfillsCriteria ?? evt.fulfillsCriteria
+          ? (recEntry?.event.fulfillsCriteria ?? evt.fulfillsCriteria)
           : undefined,
         isViewed: isAuthenticated ? Boolean(recEntry?.event.isViewed ?? evt.isViewed) : false,
         isRecommended: isAuthenticated ? Boolean(recEntry || evt.isRecommended) : false,
@@ -235,9 +233,7 @@ export const HomePage: React.FC = () => {
     if (cards.length === 0) return
 
     if (typeof IntersectionObserver === 'undefined') {
-      const ids = cards
-        .map((el) => el.dataset.eventId)
-        .filter((id): id is string => Boolean(id))
+      const ids = cards.map((el) => el.dataset.eventId).filter((id): id is string => Boolean(id))
       queueRecommendedEventViews(viewUserKey, ids)
       return
     }
@@ -293,15 +289,16 @@ export const HomePage: React.FC = () => {
     }
   }, [isAuthenticated, viewUserKey, token, queryClient])
 
+  const countedEvents = useEventRegistrationCounts(filteredEvents)
+
   const handleRegister = (eventId: string) => {
     queryClient.setQueryData(['events', 'feed', 'PUBLISHED'], (old: Event[] = []) =>
       old.map((evt) =>
         String(evt.id) === String(eventId)
           ? {
-            ...evt,
-            isRegistered: true,
-            registeredCount: (evt.registeredCount || 0) + 1,
-          }
+              ...evt,
+              isRegistered: true,
+            }
           : evt
       )
     )
@@ -315,8 +312,6 @@ export const HomePage: React.FC = () => {
     queryClient.invalidateQueries({ queryKey: ['events'], refetchType: 'none' })
     queryClient.invalidateQueries({ queryKey: ['events', 'recommendations'] })
     queryClient.invalidateQueries({ queryKey: ['registrations'] })
-    setNotificationMessage('Đăng ký tham gia sự kiện thành công!')
-    setTimeout(() => setNotificationMessage(null), 3500)
   }
 
   const handleCancelRegister = (eventId: string) => {
@@ -324,10 +319,9 @@ export const HomePage: React.FC = () => {
       old.map((evt) =>
         String(evt.id) === String(eventId)
           ? {
-            ...evt,
-            isRegistered: false,
-            registeredCount: Math.max(0, (evt.registeredCount || 1) - 1),
-          }
+              ...evt,
+              isRegistered: false,
+            }
           : evt
       )
     )
@@ -343,8 +337,6 @@ export const HomePage: React.FC = () => {
     queryClient.invalidateQueries({ queryKey: ['events'], refetchType: 'none' })
     queryClient.invalidateQueries({ queryKey: ['events', 'recommendations'] })
     queryClient.invalidateQueries({ queryKey: ['registrations'] })
-    setNotificationMessage('Đã hủy đăng ký sự kiện thành công.')
-    setTimeout(() => setNotificationMessage(null), 3000)
   }
 
   const handleToggleSave = async (eventId: string) => {
@@ -360,17 +352,17 @@ export const HomePage: React.FC = () => {
     try {
       if (nextSavedState) {
         await eventService.storeEvent(eventId)
-        setNotificationMessage('Đã lưu sự kiện vào danh sách đã lưu')
+        notify.success('Đã lưu sự kiện', `save-event:${eventId}`)
       } else {
         await eventService.unstoreEvent(eventId)
-        setNotificationMessage('Đã xóa sự kiện khỏi danh sách đã lưu')
+        notify.success('Đã bỏ lưu sự kiện', `save-event:${eventId}`)
       }
       queryClient.invalidateQueries({ queryKey: ['events', 'stored'] })
     } catch {
+      notify.error('Không thể thay đổi trạng thái lưu. Vui lòng thử lại.', `save-event:${eventId}`)
       queryClient.invalidateQueries({ queryKey: ['events', 'stored'] })
       queryClient.invalidateQueries({ queryKey: ['events', 'feed'] })
     }
-    setTimeout(() => setNotificationMessage(null), 3000)
   }
 
   const handleToggleFollow = async (organizerId: string) => {
@@ -387,10 +379,18 @@ export const HomePage: React.FC = () => {
       } else {
         await fanpageService.unfollowFanpage(organizerId)
       }
+      notify.success(
+        nextState ? 'Đã theo dõi Fanpage' : 'Đã bỏ theo dõi Fanpage',
+        `follow-fanpage:${organizerId}`
+      )
       queryClient.invalidateQueries({ queryKey: ['fanpages', 'sidebar'] })
       queryClient.invalidateQueries({ queryKey: ['events'] })
       queryClient.invalidateQueries({ queryKey: ['fanpage', organizerId] })
     } catch {
+      notify.error(
+        'Không thể thay đổi theo dõi. Vui lòng thử lại.',
+        `follow-fanpage:${organizerId}`
+      )
       queryClient.invalidateQueries({ queryKey: ['fanpages', 'sidebar'] })
       queryClient.invalidateQueries({ queryKey: ['events'] })
     }
@@ -398,13 +398,6 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden bg-[#F0F2F5] dark:bg-background">
-      {/* Toast Notification */}
-      {notificationMessage && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-xl bg-foreground text-background px-4 py-2.5 text-xs font-semibold shadow-lg transition-all animate-in fade-in slide-in-from-bottom-2">
-          {notificationMessage}
-        </div>
-      )}
-
       {/* 3-Column Layout: Left sidebar flush left, Right sidebar flush right, Feed centered */}
       <div className="w-full flex-1 min-h-0 flex items-start justify-between px-0 md:px-6 gap-4 xl:gap-6 overflow-hidden">
         {/* Left Column: Organization Navigation & Student Tools (Figma width: 240px, pad: 16px 0 10px 0) */}
@@ -560,7 +553,7 @@ export const HomePage: React.FC = () => {
                   </Button>
                 </div>
               ) : filteredEvents.length > 0 ? (
-                filteredEvents.map((event) => (
+                countedEvents.map((event) => (
                   <EventFeedCard
                     key={event.id}
                     variant={effectiveViewMode}

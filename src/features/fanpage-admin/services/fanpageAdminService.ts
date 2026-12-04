@@ -347,9 +347,9 @@ export const fanpageAdminService = {
       capacity: ev.capacity,
       registeredCount: Number(ev.registeredCount ?? 0),
       registeredMaleCount:
-        ev.registeredMaleCount != null ? Number(ev.registeredMaleCount) : undefined,
+        (ev.maleRegisteredCount ?? ev.registeredMaleCount) != null ? Number(ev.maleRegisteredCount ?? ev.registeredMaleCount) : undefined,
       registeredFemaleCount:
-        ev.registeredFemaleCount != null ? Number(ev.registeredFemaleCount) : undefined,
+        (ev.femaleRegisteredCount ?? ev.registeredFemaleCount) != null ? Number(ev.femaleRegisteredCount ?? ev.registeredFemaleCount) : undefined,
       genderConstraint: Boolean(ev.genderConstraint),
       maleQuantity:
         ev.maleQuantity !== undefined && ev.maleQuantity !== null
@@ -473,9 +473,9 @@ export const fanpageAdminService = {
         femaleQuantity: ev.femaleQuantity !== undefined ? ev.femaleQuantity : 0,
         registeredCount: ev.registeredCount || 0,
         registeredMaleCount:
-          ev.registeredMaleCount != null ? Number(ev.registeredMaleCount) : undefined,
+          (ev.maleRegisteredCount ?? ev.registeredMaleCount) != null ? Number(ev.maleRegisteredCount ?? ev.registeredMaleCount) : undefined,
         registeredFemaleCount:
-          ev.registeredFemaleCount != null ? Number(ev.registeredFemaleCount) : undefined,
+          (ev.femaleRegisteredCount ?? ev.registeredFemaleCount) != null ? Number(ev.femaleRegisteredCount ?? ev.registeredFemaleCount) : undefined,
         checkedInCount: ev.checkedInCount ?? 0,
         status: (ev.status as any) || 'PUBLISHED',
         bannerUrl: ev.bannerUrl || '',

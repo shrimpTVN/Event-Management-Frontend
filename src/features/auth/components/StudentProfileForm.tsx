@@ -1,11 +1,13 @@
 import { EducationFields } from '@/shared/components/EducationFields'
 import React, { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiClient } from '@/shared'
+import { readStudentProfile } from '../utils/studentProfileContract'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2, AlertCircle } from 'lucide-react'
 import { studentProfileSchema, type StudentProfileInput } from '../types/auth.schemas'
-import { RoleEnum } from '../types/auth.types'
 import { authService } from '../services/authService'
 import { useAuthStore } from '../store/authStore'
 import { sanitizeRedirectPath } from '../utils/authUtils'
@@ -30,6 +32,7 @@ import {
 import { CTU_ACADEMIC_YEARS, extractStudentIdFromEmail } from '../utils/studentProfileUtils'
 
 export const StudentProfileForm: React.FC = () => {
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { user, updateUser } = useAuthStore()
@@ -50,7 +53,7 @@ export const StudentProfileForm: React.FC = () => {
     watch,
     setValue,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<StudentProfileInput>({
     resolver: zodResolver(studentProfileSchema),
     defaultValues: {
@@ -66,16 +69,35 @@ export const StudentProfileForm: React.FC = () => {
     },
   })
 
+  const { data: savedProfile } = useQuery({
+    queryKey: ['student-profile-onboarding', user?.id ?? null],
+    queryFn: async () => {
+      const res: any = await apiClient.get('/users/me/profile')
+      return readStudentProfile(res?.data ?? res)
+    },
+    enabled: Boolean(user?.id),
+    retry: false,
+  })
+  useEffect(() => {
+    if (savedProfile?.studentId) setValue('studentId', savedProfile.studentId)
+    if (!savedProfile || isDirty) return
+    if (savedProfile.schoolId) setValue('faculty', String(savedProfile.schoolId))
+    if (savedProfile.majorId) setValue('major', String(savedProfile.majorId))
+    const cohort = CTU_ACADEMIC_YEARS.find((label) => Number(label.match(/\d+/)?.[0]) === Number(savedProfile.kNumber))
+    if (cohort) setValue('academicYear', cohort)
+    if (user?.gender === 'MALE' || user?.gender === 'FEMALE') setValue('gender', user.gender)
+  }, [savedProfile, isDirty, setValue, user?.gender])
+
   // Theo dõi email và đồng bộ tự động MSSV khi email được cập nhật
   useEffect(() => {
     if (defaultEmail) {
       setValue('email', defaultEmail)
       const sid = extractStudentIdFromEmail(defaultEmail)
-      if (sid) {
+      if (sid && !savedProfile?.studentId) {
         setValue('studentId', sid)
       }
     }
-  }, [defaultEmail, setValue])
+  }, [defaultEmail, savedProfile?.studentId, setValue])
 
   const currentGender = watch('gender')
   const facultyValue = watch('faculty')
@@ -96,12 +118,12 @@ export const StudentProfileForm: React.FC = () => {
         schoolId: Number(data.faculty),
         majorId: Number(data.major),
       })
-      updateUser({
-        name: data.fullName || updatedUser.name,
-        studentId: data.studentId || updatedUser.studentId,
-        role: updatedUser.role || RoleEnum.STUDENT,
-        isProfileComplete: true,
-      })
+      updateUser(updatedUser)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['profile'] }),
+        queryClient.invalidateQueries({ queryKey: ['student', 'profile'] }),
+        queryClient.invalidateQueries({ queryKey: ['events', 'recommendations'] }),
+      ])
       navigate(sanitizeRedirectPath(searchParams.get('redirect'), '/'), { replace: true })
     } catch (err: any) {
       const errCode = getApiErrorCode(err)
@@ -204,6 +226,7 @@ export const StudentProfileForm: React.FC = () => {
               </Label>
               <Input
                 id="student-id"
+                readOnly={Boolean(savedProfile?.studentId)}
                 autoCapitalize="characters"
                 spellCheck={false}
                 required

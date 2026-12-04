@@ -55,7 +55,7 @@ vi.mock('../../services/fanpageAdminService', () => ({
 afterEach(cleanup)
 
 describe('member and invitation date sorting', () => {
-  it('sorts both tabs independently by their displayed date columns', async () => {
+  it('omits member join dates while retaining invitation date sorting', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <MemoryRouter>
@@ -70,9 +70,7 @@ describe('member and invitation date sorting', () => {
         screen.getAllByText(a)[0].compareDocumentPosition(screen.getAllByText(b)[0]) &
         Node.DOCUMENT_POSITION_FOLLOWING
       )
-    fireEvent.click(screen.getByRole('button', { name: 'Ngày tham gia: chưa sắp xếp' }))
-    expect(before('Ngày mới', 'Ngày cũ')).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Ngày tham gia: mới nhất trước' }))
+    expect(screen.queryByRole('button', { name: /Ngày tham gia/ })).not.toBeInTheDocument()
     expect(before('Ngày cũ', 'Ngày mới')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: /Lời mời qua email/ }))
     await screen.findByText('new-invite@example.edu.vn')
@@ -81,7 +79,7 @@ describe('member and invitation date sorting', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thời gian gửi: mới nhất trước' }))
     expect(before('old-invite@example.edu.vn', 'new-invite@example.edu.vn')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: /^Thành viên/ }))
-    expect(screen.getByRole('button', { name: 'Ngày tham gia: cũ nhất trước' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ngày tham gia/ })).not.toBeInTheDocument()
   })
 
   it('does not loop or render mock members when non-admin receives empty member list', async () => {
@@ -90,7 +88,9 @@ describe('member and invitation date sorting', () => {
     render(
       <MemoryRouter>
         <QueryClientProvider client={client}>
-          <FanpageMembersView currentFanpage={{ id: '1', role: 'COLLABORATOR' } as FanpageSummary} />
+          <FanpageMembersView
+            currentFanpage={{ id: '1', role: 'COLLABORATOR' } as FanpageSummary}
+          />
         </QueryClientProvider>
       </MemoryRouter>
     )

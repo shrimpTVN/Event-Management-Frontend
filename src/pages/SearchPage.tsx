@@ -1,3 +1,5 @@
+import { notify } from '@/shared/lib/notify'
+import { useEventRegistrationCounts } from '@/features/events/hooks/useEventRegistrationCounts'
 import {
   EventFilterButton,
   EventFilterChips,
@@ -13,6 +15,7 @@ import { useScrollActivity } from '@/shared/hooks/useScrollActivity'
 import { MobileSearchResultCard } from '@/features/events/components/MobileSearchResultCard'
 import { useMobileSearchScroll } from '@/features/events/hooks/useMobileSearchScroll'
 import './SearchPage.css'
+import { useMobileSearchMode } from '@/shared/components/layout/MobileSearchMode'
 import {
   StudentLeftSidebar,
   StudentRightSidebar,
@@ -38,7 +41,7 @@ import { fanpageService } from '@/features/fanpage'
 import { fanpageSearchService } from '@/features/fanpage/services/fanpageSearchService'
 import {
   FanpageActiveFilterChips,
-  FanpageInlineFilters,
+  ResponsiveFanpageFilters,
   FanpageSearchResults,
 } from '@/features/fanpage/components/FanpageSearchResults'
 
@@ -56,10 +59,9 @@ export const SearchPage: React.FC = () => {
   const queryClient = useQueryClient()
   const { isAuthenticated, user } = useAuthStore()
   const isPhone = useMediaQuery('(max-width: 767px)')
+  const { editing } = useMobileSearchMode()
   const location = useLocation()
   const onScroll = useScrollActivity(isPhone)
-
-  const [notificationMessage, setNotificationMessage] = useState<string | null>(null)
 
   // Parse filters from URL
   const keyword = searchParams.get('keyword') || searchParams.get('search') || ''
@@ -158,17 +160,19 @@ export const SearchPage: React.FC = () => {
     queryFn: () => eventService.getEvents(filters),
     placeholderData: isPhone ? keepPreviousData : undefined,
     staleTime: isPhone ? 30_000 : 0,
-    enabled: tab !== 'fanpages',
+    enabled: tab !== 'fanpages' && !(isPhone && editing),
   })
 
   const pagesQuery = useQuery({
     queryKey: ['fanpages', 'search', keyword],
     queryFn: () => fanpageSearchService.search(keyword),
-    enabled: tab !== 'events',
+    enabled: tab !== 'events' && !(isPhone && editing),
     staleTime: 30_000,
   })
   const fanpages = pagesQuery.data || []
-  const isPartialEvents = Boolean((rawEvents as { __failedStatuses?: string[] })?.__failedStatuses?.length)
+  const isPartialEvents = Boolean(
+    (rawEvents as { __failedStatuses?: string[] })?.__failedStatuses?.length
+  )
 
   // Fetch followed fanpages to maintain follow state on cards
   const {
@@ -309,16 +313,11 @@ export const SearchPage: React.FC = () => {
         : displayResults
 
   // Handlers for EventFeedCard actions
+  const countedResults = useEventRegistrationCounts(visibleResults)
   const handleRegister = (eventId: string) => {
     queryClient.setQueryData(['events', 'search', filters], (old: Event[] = []) =>
-      old.map((e) =>
-        e.id === eventId
-          ? { ...e, isRegistered: true, registeredCount: (e.registeredCount || 0) + 1 }
-          : e
-      )
+      old.map((e) => (e.id === eventId ? { ...e, isRegistered: true } : e))
     )
-    setNotificationMessage('Đăng ký sự kiện thành công!')
-    setTimeout(() => setNotificationMessage(null), 3000)
   }
 
   const handleCancelRegister = (eventId: string) => {
@@ -328,13 +327,10 @@ export const SearchPage: React.FC = () => {
           ? {
               ...e,
               isRegistered: false,
-              registeredCount: Math.max(0, (e.registeredCount || 1) - 1),
             }
           : e
       )
     )
-    setNotificationMessage('Đã hủy đăng ký sự kiện')
-    setTimeout(() => setNotificationMessage(null), 3000)
   }
 
   const handleToggleSave = async (eventId: string) => {
@@ -351,8 +347,13 @@ export const SearchPage: React.FC = () => {
       } else {
         await eventService.unstoreEvent(eventId)
       }
+      notify.success(
+        nextSavedState ? 'Đã lưu sự kiện' : 'Đã bỏ lưu sự kiện',
+        `save-event:${eventId}`
+      )
       queryClient.invalidateQueries({ queryKey: ['events', 'stored'] })
     } catch {
+      notify.error('Không thể thay đổi trạng thái lưu. Vui lòng thử lại.', `save-event:${eventId}`)
       queryClient.invalidateQueries({ queryKey: ['events', 'stored'] })
       queryClient.invalidateQueries({ queryKey: ['events', 'search', filters] })
     }
@@ -380,11 +381,9 @@ export const SearchPage: React.FC = () => {
         queryClient.invalidateQueries({ queryKey: ['fanpages', 'search-following'] }),
         queryClient.invalidateQueries({ queryKey: followedFanpagesQueryKey(true) }),
       ])
-      setNotificationMessage(currentlyFollowing ? 'Đã bỏ theo dõi fanpage' : 'Đã theo dõi fanpage')
-      setTimeout(() => setNotificationMessage(null), 3000)
+      notify.success(currentlyFollowing ? 'Đã bỏ theo dõi fanpage' : 'Đã theo dõi fanpage')
     } catch {
-      setNotificationMessage('Không thể cập nhật trạng thái theo dõi')
-      setTimeout(() => setNotificationMessage(null), 3000)
+      notify.error('Không thể cập nhật trạng thái theo dõi')
     } finally {
       setPendingFollowId(null)
     }
@@ -420,8 +419,7 @@ export const SearchPage: React.FC = () => {
   }
 
   const hasFilters =
-    tab === 'events' &&
-    eventFilterChips(currentModalValues, filterOptions).length > 0
+    tab === 'events' && eventFilterChips(currentModalValues, filterOptions).length > 0
 
   const clearAllEventFilters = () => {
     const next = new URLSearchParams(searchParams)
@@ -432,15 +430,11 @@ export const SearchPage: React.FC = () => {
 
   return (
     <div
+      inert={(isPhone && editing) || undefined}
+      aria-hidden={(isPhone && editing) || undefined}
+      style={isPhone && editing ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}
       className={`${isPhone ? 'mobile-search-page' : ''} w-full h-full flex flex-col overflow-hidden bg-muted/40 dark:bg-background`}
     >
-      {/* Toast Notification */}
-      {notificationMessage && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-xl bg-foreground text-background px-4 py-2.5 text-xs font-semibold shadow-lg transition-all animate-in fade-in slide-in-from-bottom-2">
-          {notificationMessage}
-        </div>
-      )}
-
       {/* 3-Column Layout matching HomePage */}
       <div className="w-full flex-1 min-h-0 flex items-start justify-between px-3 sm:px-6 gap-4 xl:gap-6 overflow-hidden">
         {/* Left Column: Organization Navigation Sidebar */}
@@ -457,8 +451,18 @@ export const SearchPage: React.FC = () => {
         >
           <div className="mx-auto w-full max-w-[680px] flex flex-col gap-3 pb-24 sm:pb-28">
             <div className="flex flex-col gap-2.5 text-left">
-              <h1 className="sr-only">
-                {keyword ? `Kết quả cho: ${keyword}` : 'Tìm kiếm sự kiện và fanpage'}
+              <h1
+                className={
+                  isPhone && tab === 'fanpages' && !keyword
+                    ? 'font-k2d text-xl font-semibold'
+                    : 'sr-only'
+                }
+              >
+                {keyword
+                  ? `Kết quả cho: ${keyword}`
+                  : tab === 'fanpages'
+                    ? 'Khám phá Fanpage'
+                    : 'Tìm kiếm sự kiện và fanpage'}
               </h1>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -524,7 +528,8 @@ export const SearchPage: React.FC = () => {
                       </>
                     )}
                     {tab === 'fanpages' && (
-                      <FanpageInlineFilters
+                      <ResponsiveFanpageFilters
+                        mobile={isPhone}
                         orgTypes={Array.from(
                           new Set([
                             ...fanpages
@@ -628,7 +633,7 @@ export const SearchPage: React.FC = () => {
                     ))}
                   </div>
                 ) : displayResults.length > 0 ? (
-                  visibleResults.map((event) =>
+                  countedResults.map((event) =>
                     isPhone ? (
                       <MobileSearchResultCard
                         key={event.id}

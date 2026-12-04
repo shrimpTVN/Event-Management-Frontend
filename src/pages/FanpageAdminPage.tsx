@@ -1,3 +1,4 @@
+import { useEventRegistrationCounts } from '@/features/events/hooks/useEventRegistrationCounts'
 import { adminEventActions, adminEventState } from '@/features/fanpage-admin/utils/adminEventState'
 import React, { lazy, Suspense, useState, useEffect, useMemo } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -21,7 +22,11 @@ import {
 } from '@/features/fanpage-admin'
 import type { FanpageSummary, AdminNavTab, AdminEvent } from '@/features/fanpage-admin'
 
-const FanpageDashboardView = lazy(() => import('@/features/fanpage-admin/components/FanpageDashboardView').then(module => ({ default: module.FanpageDashboardView })))
+const FanpageDashboardView = lazy(() =>
+  import('@/features/fanpage-admin/components/FanpageDashboardView').then((module) => ({
+    default: module.FanpageDashboardView,
+  }))
+)
 
 export const FanpageAdminPage: React.FC = () => {
   const location = useLocation()
@@ -31,7 +36,9 @@ export const FanpageAdminPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams()
   const locationFanpageId = (location.state as { fanpageId?: string } | undefined)?.fanpageId
   const urlFanpageId = searchParams.get('fanpageId')
-  const [profileOverrides, setProfileOverrides] = useState<Record<string, Partial<FanpageSummary>>>({})
+  const [profileOverrides, setProfileOverrides] = useState<Record<string, Partial<FanpageSummary>>>(
+    {}
+  )
 
   const requestedFanpageId = urlFanpageId || locationFanpageId || ''
 
@@ -90,11 +97,14 @@ export const FanpageAdminPage: React.FC = () => {
   // sau khi xác nhận quyền thành viên để đổi tab, back/forward và tải lại trang vẫn giữ đúng fanpage.
   useEffect(() => {
     if (!authorizedFanpage || !locationFanpageId || urlFanpageId) return
-    setSearchParams((previous) => {
-      const next = new URLSearchParams(previous)
-      next.set('fanpageId', String(locationFanpageId))
-      return next
-    }, { replace: true, state: location.state })
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        next.set('fanpageId', String(locationFanpageId))
+        return next
+      },
+      { replace: true, state: location.state }
+    )
   }, [authorizedFanpage, locationFanpageId, urlFanpageId, location.state, setSearchParams])
 
   // Luôn tải thông tin chi tiết đầy đủ (mô tả, email, phone, địa chỉ, tổ chức trực thuộc) cho activeFanpageId:
@@ -131,9 +141,20 @@ export const FanpageAdminPage: React.FC = () => {
   })
 
   const emptyFanpage: FanpageSummary = {
-    id: '', name: '', fullName: '', avatarUrl: '',
-    role: '', isVerified: false, email: '', phone: '', address: '',
-    followersCount: 0, eventsCount: 0, description: '', parentOrg: '', orgType: '',
+    id: '',
+    name: '',
+    fullName: '',
+    avatarUrl: '',
+    role: '',
+    isVerified: false,
+    email: '',
+    phone: '',
+    address: '',
+    followersCount: 0,
+    eventsCount: 0,
+    description: '',
+    parentOrg: '',
+    orgType: '',
   }
 
   // Kết hợp với activeFanpageDetail để luôn có đủ description, email, phone, address, parentOrg
@@ -172,9 +193,14 @@ export const FanpageAdminPage: React.FC = () => {
     () => fanpageAdminService.mapEventsToFeedPosts(rawFanpageEvents, currentFanpage?.id),
     [rawFanpageEvents, currentFanpage?.id]
   )
-  const adminEvents = useMemo(
+  const mappedAdminEvents = useMemo(
     () => fanpageAdminService.mapEventsToAdminEvents(rawFanpageEvents, currentFanpage?.id),
     [rawFanpageEvents, currentFanpage?.id]
+  )
+  const adminEvents = useEventRegistrationCounts(
+    mappedAdminEvents,
+    false,
+    needsEventsQuery ? 30_000 : false
   )
   const isLoadingPosts = isLoadingEvents
   const isLoadingAdminEvents = isLoadingEvents
@@ -194,10 +220,14 @@ export const FanpageAdminPage: React.FC = () => {
         : adminEvents.length > 0
           ? adminEvents.length
           : currentFanpage.eventsCount,
-    followersCount: followerCount > 0 ? followerCount : (currentFanpage.followersCount || 0),
+    followersCount: followerCount > 0 ? followerCount : currentFanpage.followersCount || 0,
   }
 
-  const { data: stats = EMPTY_ACTIVITY_STATS, isLoading: statsLoading, refetch: refetchStats } = useQuery({
+  const {
+    data: stats = EMPTY_ACTIVITY_STATS,
+    isLoading: statsLoading,
+    refetch: refetchStats,
+  } = useQuery({
     queryKey: ['admin-activity-stats', currentFanpage?.id],
     queryFn: () => fanpageAdminService.getActivityStats(currentFanpage?.id),
     enabled: hasFanpage && isHomeTab,
@@ -337,12 +367,26 @@ export const FanpageAdminPage: React.FC = () => {
       const next = new URLSearchParams(prev)
       next.set('tab', 'event-detail')
       next.set('eventId', eventId)
+      if (prev.get('eventId') !== eventId) next.delete('attendeePage')
       return next
     })
   }
 
+  const updatePagination = (prefix: 'event' | 'attendee', page: number, size: number) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set(`${prefix}Page`, String(page))
+        next.set(`${prefix}Size`, String(size))
+        return next
+      },
+      { replace: true }
+    )
+  }
+
   const handleSaveNewEvent = (_newEvent: Partial<AdminEvent>, _isPublished: boolean) => {
     queryClient.invalidateQueries({ queryKey: ['fanpage-events'] })
+    queryClient.invalidateQueries({ queryKey: ['events', 'registration-counts'] })
     queryClient.invalidateQueries({ queryKey: ['admin-events'] })
     queryClient.invalidateQueries({ queryKey: ['admin-feed-posts'] })
     setSelectedEventId(null)
@@ -380,11 +424,12 @@ export const FanpageAdminPage: React.FC = () => {
 
   if (isFanpagesError) {
     return (
-      <div role="alert" className="flex flex-col items-center justify-center p-12 text-center gap-3">
+      <div
+        role="alert"
+        className="flex flex-col items-center justify-center p-12 text-center gap-3"
+      >
         <h2 className="text-lg font-bold text-destructive">Không tải được danh sách Fanpage</h2>
-        <p className="text-sm text-muted-foreground">
-          Đã xảy ra lỗi kết nối. Vui lòng thử lại.
-        </p>
+        <p className="text-sm text-muted-foreground">Đã xảy ra lỗi kết nối. Vui lòng thử lại.</p>
         <button
           type="button"
           onClick={() => void refetchFanpages()}
@@ -503,8 +548,8 @@ export const FanpageAdminPage: React.FC = () => {
         <FanpageHomeView
           currentFanpage={enrichedFanpage}
           stats={stats}
-            statsLoading={statsLoading}
-            onRetryStats={() => void refetchStats()}
+          statsLoading={statsLoading}
+          onRetryStats={() => void refetchStats()}
           reminder={reminder}
           posts={posts}
           isLoadingPosts={isLoadingPosts}
@@ -518,6 +563,12 @@ export const FanpageAdminPage: React.FC = () => {
       {/* 2. Quản lý sự kiện (Khi click vào mục 'Sự kiện' trong sidebar) */}
       {activeTab === 'events' && (
         <FanpageEventListView
+          key={String(currentFanpage?.id)}
+          paginationUrl={{
+            page: searchParams.get('eventPage'),
+            size: searchParams.get('eventSize'),
+            onChange: (page, size) => updatePagination('event', page, size),
+          }}
           events={adminEvents}
           isLoading={isLoadingAdminEvents}
           onCreateEventClick={handleCreateEventClick}
@@ -550,6 +601,12 @@ export const FanpageAdminPage: React.FC = () => {
       {activeTab === 'event-detail' &&
         (currentSelectedEvent ? (
           <FanpageEventDetailAdminView
+            key={`${currentSelectedEvent.fanpageId}:${currentSelectedEvent.id}`}
+            paginationUrl={{
+              page: searchParams.get('attendeePage'),
+              size: searchParams.get('attendeeSize'),
+              onChange: (page, size) => updatePagination('attendee', page, size),
+            }}
             event={currentSelectedEvent}
             onBack={() => {
               setActiveTab('events')
@@ -564,18 +621,29 @@ export const FanpageAdminPage: React.FC = () => {
           />
         ) : (
           <div className="p-8 text-center rounded-xl border border-border bg-card text-sm text-muted-foreground">
-            {isLoadingEvents ? 'Đang tải thông tin sự kiện...' : 'Không tìm thấy sự kiện được chọn.'}
+            {isLoadingEvents
+              ? 'Đang tải thông tin sự kiện...'
+              : 'Không tìm thấy sự kiện được chọn.'}
           </div>
         ))}
 
       {/* 5. Dashboard tổng quan fanpage */}
       {activeTab === 'overview' && (
-        <Suspense fallback={<div role="status" className="min-h-80 rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Đang tải thống kê...</div>}>
-        <FanpageDashboardView
-          currentFanpage={enrichedFanpage}
-          onCreateEventClick={handleCreateEventClick}
-          onEventClick={handleEventClick}
-        />
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="min-h-80 rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground"
+            >
+              Đang tải thống kê...
+            </div>
+          }
+        >
+          <FanpageDashboardView
+            currentFanpage={enrichedFanpage}
+            onCreateEventClick={handleCreateEventClick}
+            onEventClick={handleEventClick}
+          />
         </Suspense>
       )}
 

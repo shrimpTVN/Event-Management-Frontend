@@ -1,3 +1,4 @@
+import { notify } from '@/shared/lib/notify'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -104,6 +105,7 @@ const attendees: EventRegistrationItem[] = [
 let serverRows: EventRegistrationItem[]
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.spyOn(notify, 'success').mockReturnValue('attendance-toast')
   serverRows = attendees.map((row) => ({ ...row }))
   vi.mocked(fanpageAdminService.getEventAttendees).mockImplementation(async () =>
     serverRows.map((row) => ({ ...row }))
@@ -226,6 +228,7 @@ describe('event management layout', () => {
     serverRows[1].registeredAtRaw = '2026-12-11T01:00:00Z'
     renderDetail()
     await screen.findByText('Trần Bình')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' }))
     const before = (a: string, b: string) =>
       Boolean(
         screen.getByText(a).compareDocumentPosition(screen.getByText(b)) &
@@ -287,7 +290,12 @@ describe('event management layout', () => {
     ).not.toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Check-in thay Lê Chi' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }))
-    await screen.findByText('Đã check-in thay cho 1 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã check-in thay cho 1 sinh viên.',
+        expect.any(String)
+      )
+    )
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(fanpageAdminService.batchCheckInAttendees).toHaveBeenCalledExactlyOnceWith('10', ['12'])
     expect(fanpageAdminService.batchCheckOutAttendees).not.toHaveBeenCalled()
@@ -317,7 +325,12 @@ describe('event management layout', () => {
     expect(within(dialog).getByRole('checkbox', { name: 'Check-out thay Trần Bình' })).toBeChecked()
     expect(within(dialog).queryByText('Đang chờ duyệt')).not.toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }))
-    await screen.findByText('Đã check-out thay cho 2 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã check-out thay cho 2 sinh viên.',
+        expect.any(String)
+      )
+    )
     expect(fanpageAdminService.batchCheckOutAttendees).toHaveBeenCalledExactlyOnceWith('10', [
       '11',
       '12',
@@ -358,7 +371,12 @@ describe('event management layout', () => {
     const save = within(dialog).getByRole('button', { name: 'Lưu' })
     fireEvent.click(save)
     fireEvent.click(save)
-    await screen.findByText('Đã check-in thay cho 1 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã check-in thay cho 1 sinh viên.',
+        expect.any(String)
+      )
+    )
     expect(fanpageAdminService.batchCheckInAttendees).toHaveBeenCalledTimes(2)
   })
 
@@ -386,7 +404,12 @@ describe('event management layout', () => {
     ).toBeInTheDocument()
     expect(fanpageAdminService.completeEventAttendance).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc sự kiện' }))
-    await screen.findByText('Đã kết thúc sự kiện và ghi nhận kết quả điểm danh.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã kết thúc sự kiện và ghi nhận kết quả điểm danh.',
+        expect.any(String)
+      )
+    )
     expect(
       within(await screen.findByRole('article', { name: 'Vắng mặt' })).getByText('1')
     ).toBeInTheDocument()
@@ -447,16 +470,17 @@ describe('event management layout', () => {
     expect(screen.getByRole('checkbox', { name: 'Chọn Mới gửi ảnh đầu buổi' })).toBeDisabled()
     const search = screen.getByPlaceholderText('Tìm kiếm sinh viên, MSSV, ngành...')
     fireEvent.change(search, { target: { value: 'Trần Bình' } })
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả trong danh sách đang lọc' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
     expect(screen.getByRole('button', { name: 'Xác nhận (1)' })).toBeEnabled()
     fireEvent.change(search, { target: { value: '' } })
     expect(screen.getByRole('checkbox', { name: 'Chọn Người khác' })).not.toBeChecked()
-    expect(
-      screen.getByRole('checkbox', { name: 'Chọn tất cả trong danh sách đang lọc' })
-    ).toHaveAttribute('aria-checked', 'mixed')
+    expect(screen.getByRole('checkbox', { name: 'Chọn tất cả trên trang này' })).toHaveAttribute(
+      'aria-checked',
+      'mixed'
+    )
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Người khác' }))
     fireEvent.change(search, { target: { value: 'Trần Bình' } })
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả trong danh sách đang lọc' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
     expect(screen.getByRole('button', { name: 'Xác nhận (1)' })).toBeEnabled()
     fireEvent.change(search, { target: { value: '' } })
     expect(screen.getByRole('checkbox', { name: 'Chọn Trần Bình' })).not.toBeChecked()
@@ -476,21 +500,28 @@ describe('event management layout', () => {
     })
     renderDetail()
     await screen.findByText('Trần Bình')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Check-in Lê Chi' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' }))
     const search = screen.getByPlaceholderText('Tìm kiếm sinh viên, MSSV, ngành...')
     fireEvent.change(search, { target: { value: 'Trần Bình' } })
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả trong danh sách đang lọc' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
     fireEvent.change(search, { target: { value: '' } })
     expect(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' })).not.toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Check-in Lê Chi' })).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
-    await screen.findByText('Đã lưu điểm danh cho 1 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã lưu điểm danh cho 1 sinh viên.',
+        expect.any(String)
+      )
+    )
     expect(fanpageAdminService.batchCheckInAttendees).toHaveBeenCalledExactlyOnceWith('10', ['13'])
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Check-in (1)' }), { key: 'ArrowRight' })
     expect(screen.getByRole('tab', { name: 'Check-out (1)' })).toHaveAttribute(
       'aria-selected',
       'true'
     )
-    expect(screen.getByRole('checkbox', { name: 'Check-out Lê Chi' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Check-out Lê Chi' })).not.toBeChecked()
   })
 
   it('hides evidence buttons when BE has not returned photo URLs', async () => {
@@ -561,7 +592,7 @@ describe('event management layout', () => {
       await client.invalidateQueries({ queryKey: ['event-attendees'] })
     })
     fireEvent.click(await screen.findByRole('tab', { name: 'Check-out (1)' }))
-    expect(screen.getByRole('checkbox', { name: 'Check-out Trần Bình' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Check-out Trần Bình' })).not.toBeChecked()
     expect(fanpageAdminService.batchCheckInAttendees).not.toHaveBeenCalled()
   })
   it('never defaults an unrelated manual check-in when confirming photo attendance', async () => {
@@ -578,7 +609,12 @@ describe('event management layout', () => {
     expect(screen.queryByRole('button', { name: 'Lưu' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Trần Bình' }))
     fireEvent.click(screen.getByRole('button', { name: /^Xác nhận \(\d+\)$/ }))
-    await screen.findByText('Đã lưu điểm danh cho 1 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã lưu điểm danh cho 1 sinh viên.',
+        expect.any(String)
+      )
+    )
     expect(fanpageAdminService.confirmAttendance).toHaveBeenCalledExactlyOnceWith('10', ['12'])
     expect(fanpageAdminService.batchCheckInAttendees).not.toHaveBeenCalled()
   })
@@ -593,7 +629,12 @@ describe('event management layout', () => {
     const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Xác nhận' })
     fireEvent.click(confirm)
     fireEvent.click(confirm)
-    await screen.findByText('Đã lưu điểm danh cho 1 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã lưu điểm danh cho 1 sinh viên.',
+        expect.any(String)
+      )
+    )
     expect(fanpageAdminService.confirmAttendance).toHaveBeenCalledExactlyOnceWith('10', ['12'])
     expect(fanpageAdminService.batchCheckOutAttendees).not.toHaveBeenCalled()
     expect(fanpageAdminService.batchCheckInAttendees).not.toHaveBeenCalled()
@@ -655,7 +696,12 @@ describe('event management layout', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Trần Bình' }))
     expect(fanpageAdminService.confirmAttendance).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: /^Xác nhận \(\d+\)$/ }))
-    await screen.findByText('Đã lưu điểm danh cho 1 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã lưu điểm danh cho 1 sinh viên.',
+        expect.any(String)
+      )
+    )
     expect(fanpageAdminService.confirmAttendance).toHaveBeenCalledExactlyOnceWith('10', ['12'])
     expect(fanpageAdminService.batchCheckInAttendees).not.toHaveBeenCalled()
     expect(fanpageAdminService.batchCheckOutAttendees).not.toHaveBeenCalled()
@@ -858,14 +904,19 @@ describe('event management layout', () => {
     expect(within(dialog).getByRole('img')).toHaveAttribute('src', '/proof.jpg')
     expect(within(dialog).getByRole('img')).toHaveClass('object-contain')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả trong danh sách đang lọc' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
     expect(screen.getByRole('checkbox', { name: 'Chọn Trần Bình' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Chọn Ảnh cũ' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Chọn Không nộp ảnh' })).not.toBeChecked()
     expect(fanpageAdminService.batchCheckInAttendees).not.toHaveBeenCalled()
     expect(fanpageAdminService.batchCheckOutAttendees).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: /^Xác nhận \(\d+\)$/ }))
-    await screen.findByText('Đã lưu điểm danh cho 2 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã lưu điểm danh cho 2 sinh viên.',
+        expect.any(String)
+      )
+    )
     expect(fanpageAdminService.confirmAttendance).toHaveBeenCalledExactlyOnceWith('10', [
       '12',
       '14',
@@ -874,7 +925,7 @@ describe('event management layout', () => {
     expect(fanpageAdminService.batchCheckOutAttendees).not.toHaveBeenCalled()
   })
 
-  it('defaults to all eligible check-ins, allows unchecking absent people and saves only those left selected', async () => {
+  it('starts unselected, selects the current page and saves only those left selected', async () => {
     serverRows.push({
       ...attendees[1],
       id: '3',
@@ -884,33 +935,47 @@ describe('event management layout', () => {
     })
     renderDetail()
     await screen.findByText('Trần Bình')
-    expect(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: 'Check-in Lê Chi' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Check-in Lê Chi' })).not.toBeChecked()
     expect(screen.queryByRole('checkbox', { name: 'Check-out Trần Bình' })).not.toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Check-in Nguyễn An' })).toBeDisabled()
     expect(fanpageAdminService.batchCheckInAttendees).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Check-in Lê Chi' }))
-    expect(
-      screen.getByRole('checkbox', { name: 'Chọn tất cả trong danh sách đang lọc' })
-    ).toHaveAttribute('aria-checked', 'mixed')
+    expect(screen.getByRole('checkbox', { name: 'Chọn tất cả trên trang này' })).toHaveAttribute(
+      'aria-checked',
+      'mixed'
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
-    await screen.findByText('Đã lưu điểm danh cho 1 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã lưu điểm danh cho 1 sinh viên.',
+        expect.any(String)
+      )
+    )
     expect(fanpageAdminService.batchCheckInAttendees).toHaveBeenCalledExactlyOnceWith('10', ['12'])
     expect(fanpageAdminService.batchCheckOutAttendees).not.toHaveBeenCalled()
     expect(serverRows.find((row) => row.userId === '13')?.status).toBe('REGISTERED')
   })
-  it('requires a saved check-in before showing checkout and only defaults eligible checkouts when switching phase', async () => {
+  it('requires a saved check-in and explicit checkout selection after switching phase', async () => {
     renderDetail()
     await screen.findByText('Trần Bình')
     expect(screen.getByRole('tab', { name: 'Check-out (0)' })).toHaveAttribute(
       'aria-selected',
       'false'
     )
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' }))
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
-    await screen.findByText('Đã lưu điểm danh cho 1 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã lưu điểm danh cho 1 sinh viên.',
+        expect.any(String)
+      )
+    )
     expect(screen.queryByRole('checkbox', { name: 'Check-out Trần Bình' })).not.toBeInTheDocument()
     fireEvent.click(await screen.findByRole('tab', { name: 'Check-out (1)' }))
-    expect(screen.getByRole('checkbox', { name: 'Check-out Trần Bình' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Check-out Trần Bình' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Check-out Trần Bình' }))
     expect(screen.queryByRole('checkbox', { name: 'Check-in Trần Bình' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
     await waitFor(() =>
@@ -923,9 +988,15 @@ describe('event management layout', () => {
   it('defaults to checkout on reentry when only checked-in students remain, without chaining a new check-in', async () => {
     serverRows[1].status = 'CHECKED_IN'
     renderDetail()
-    expect(await screen.findByRole('checkbox', { name: 'Check-out Trần Bình' })).toBeChecked()
+    expect(await screen.findByRole('checkbox', { name: 'Check-out Trần Bình' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Check-out Trần Bình' }))
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
-    await screen.findByText('Đã lưu điểm danh cho 1 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã lưu điểm danh cho 1 sinh viên.',
+        expect.any(String)
+      )
+    )
     expect(fanpageAdminService.batchCheckInAttendees).not.toHaveBeenCalled()
     expect(fanpageAdminService.batchCheckOutAttendees).toHaveBeenCalledExactlyOnceWith('10', ['12'])
   })
@@ -949,10 +1020,15 @@ describe('event management layout', () => {
     await screen.findByText('Trần Bình')
     fireEvent.click(screen.getByRole('tab', { name: 'Check-out (2)' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Check-out Lê Chi' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả trong danh sách đang lọc' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
     expect(screen.getByRole('checkbox', { name: 'Check-out Chưa vào' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
-    await screen.findByText('Đã lưu điểm danh cho 2 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã lưu điểm danh cho 2 sinh viên.',
+        expect.any(String)
+      )
+    )
     expect(fanpageAdminService.batchCheckOutAttendees).toHaveBeenCalledExactlyOnceWith('10', [
       '12',
       '13',
@@ -966,9 +1042,8 @@ describe('event management layout', () => {
     await act(async () => {
       await client.invalidateQueries({ queryKey: ['event-attendees'] })
     })
-    expect(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' })).not.toBeChecked()
-    expect(screen.queryByRole('button', { name: 'Lưu' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' }))
+    expect(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: 'Hủy thay đổi' }))
     expect(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' })).not.toBeChecked()
     expect(fanpageAdminService.batchCheckInAttendees).not.toHaveBeenCalled()
@@ -979,6 +1054,7 @@ describe('event management layout', () => {
     )
     renderDetail()
     await screen.findByText('Trần Bình')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' }))
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Mất kết nối')
     expect(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' })).toBeChecked()
@@ -986,7 +1062,12 @@ describe('event management layout', () => {
     const save = screen.getByRole('button', { name: 'Lưu' })
     fireEvent.click(save)
     fireEvent.click(save)
-    await screen.findByText('Đã lưu điểm danh cho 1 sinh viên.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã lưu điểm danh cho 1 sinh viên.',
+        expect.any(String)
+      )
+    )
     expect(fanpageAdminService.batchCheckInAttendees).toHaveBeenCalledTimes(2)
     expect(fanpageAdminService.batchCheckOutAttendees).not.toHaveBeenCalled()
   })
@@ -1010,7 +1091,8 @@ describe('event management layout', () => {
     renderDetail()
     await screen.findByText('Trần Bình')
     expect(screen.getByRole('checkbox', { name: 'Check-in Vắng' })).toBeDisabled()
-    expect(screen.getByRole('checkbox', { name: 'Check-in Đã hủy' })).toBeDisabled()
+    expect(screen.queryByRole('checkbox', { name: 'Check-in Đã hủy' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' }))
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Chưa xác định được ID tài khoản')
     expect(fanpageAdminService.batchCheckInAttendees).not.toHaveBeenCalled()
@@ -1018,12 +1100,18 @@ describe('event management layout', () => {
   it('closes only after confirmation, discards unsaved selections and immediately locks attendance', async () => {
     renderDetail()
     await screen.findByText('Trần Bình')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' }))
     fireEvent.click(screen.getByRole('button', { name: 'Kết thúc sự kiện' }))
     const dialog = screen.getByRole('dialog', { name: 'Kết thúc sự kiện?' })
     expect(within(dialog).getByText(/lựa chọn chưa lưu/)).toBeInTheDocument()
     expect(fanpageAdminService.completeEventAttendance).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc sự kiện' }))
-    await screen.findByText('Đã kết thúc sự kiện và ghi nhận kết quả điểm danh.')
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Đã kết thúc sự kiện và ghi nhận kết quả điểm danh.',
+        expect.any(String)
+      )
+    )
     expect(fanpageAdminService.completeEventAttendance).toHaveBeenCalledExactlyOnceWith('10')
     expect(fanpageAdminService.changeEventStatus).not.toHaveBeenCalled()
     expect(fanpageAdminService.batchCheckInAttendees).not.toHaveBeenCalled()
@@ -1038,6 +1126,7 @@ describe('event management layout', () => {
     )
     renderDetail()
     await screen.findByText('Trần Bình')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Check-in Trần Bình' }))
     fireEvent.click(screen.getByRole('button', { name: 'Kết thúc sự kiện' }))
     const dialog = screen.getByRole('dialog', { name: 'Kết thúc sự kiện?' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc sự kiện' }))
@@ -1053,5 +1142,39 @@ describe('event management layout', () => {
     expect(screen.queryByRole('button', { name: 'Lưu' })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Check-in Trần Bình' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Kết thúc sự kiện' })).not.toBeInTheDocument()
+  })
+  it('selects only the current page, preserves selections across pages and saves explicit IDs', async () => {
+    serverRows = Array.from({ length: 45 }, (_, i) => ({
+      ...attendees[1],
+      id: String(i + 1),
+      userId: String(100 + i),
+      fullName: `Student ${String(i + 1).padStart(2, '0')}`,
+      status: 'REGISTERED',
+    }))
+    renderDetail()
+    await screen.findByText('Student 01')
+    expect(screen.getByText('Hiển thị 1–20 trong 45 sinh viên')).toBeInTheDocument()
+    expect(screen.queryByText('Student 21')).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Check-in Student 01' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }))
+    expect(screen.getByLabelText('Số thứ tự 21')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Check-in Student 21' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Check-in Student 21' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Trước' }))
+    expect(screen.getByRole('checkbox', { name: 'Check-in Student 01' })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+    await waitFor(() =>
+      expect(fanpageAdminService.batchCheckInAttendees).toHaveBeenCalledExactlyOnceWith(
+        '10',
+        Array.from({ length: 21 }, (_, i) => String(100 + i))
+      )
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }))
+    fireEvent.change(screen.getByPlaceholderText('Tìm kiếm sinh viên, MSSV, ngành...'), {
+      target: { value: 'Student 45' },
+    })
+    expect(screen.getByText('Student 45')).toBeInTheDocument()
+    expect(screen.getByText('Hiển thị 1–1 trong 1 sinh viên')).toBeInTheDocument()
   })
 })

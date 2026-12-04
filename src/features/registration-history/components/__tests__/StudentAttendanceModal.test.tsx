@@ -62,7 +62,7 @@ describe('student attendance photo form', () => {
     async (status, endpoint) => {
       open({ status, attendanceMethod: undefined, attendanceSessionType: undefined })
       const file = chooseFile()
-      fireEvent.click(screen.getByRole('button', { name: 'Gửi ảnh' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Xác nhận điểm danh' }))
       await waitFor(() =>
         expect(historyService.submitAttendance).toHaveBeenCalledWith(
           '10',
@@ -80,7 +80,7 @@ describe('student attendance photo form', () => {
     open({ checkInAt: '2026-11-13T01:00:00Z' })
     expect(screen.getByText('Điểm danh cuối buổi')).toBeInTheDocument()
     chooseFile()
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi ảnh' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận điểm danh' }))
     await waitFor(() =>
       expect(historyService.submitAttendance).toHaveBeenCalledWith(
         '10',
@@ -95,12 +95,12 @@ describe('student attendance photo form', () => {
     vi.mocked(mediaService.uploadImage).mockRejectedValueOnce(new Error('Tải ảnh thất bại'))
     open()
     chooseFile()
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi ảnh' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận điểm danh' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Tải ảnh thất bại')
     expect(historyService.submitAttendance).not.toHaveBeenCalled()
     expect(onSuccess).not.toHaveBeenCalled()
     expect(screen.getByAltText('Ảnh minh chứng điểm danh')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi ảnh' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận điểm danh' }))
     await waitFor(() => expect(historyService.submitAttendance).toHaveBeenCalledOnce())
   })
 
@@ -124,7 +124,7 @@ describe('student attendance photo form', () => {
       />
     )
     expect(screen.queryByAltText('Ảnh minh chứng điểm danh')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Xác nhận điểm danh' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Xác nhận điểm danh' })).toBeDisabled()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:test-proof')
   })
 
@@ -147,17 +147,17 @@ describe('self attendance permission', () => {
     expect(mediaService.uploadImage).not.toHaveBeenCalled()
     expect(historyService.submitAttendance).not.toHaveBeenCalled()
   })
-  it.each([
-    ['REGISTERED', 'check-in'],
-    ['SELF_CHECKED_IN', 'check-out'],
-  ])('allows %s without an optional photo', async (status, step) => {
-    open({ status })
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận điểm danh' }))
-    await waitFor(() =>
-      expect(historyService.submitAttendance).toHaveBeenCalledWith('10', step, undefined)
-    )
-    expect(mediaService.uploadImage).not.toHaveBeenCalled()
-  })
+  it.each(['REGISTERED', 'SELF_CHECKED_IN'])(
+    'disables confirmation for %s until a photo is selected',
+    (status) => {
+      open({ status })
+      const submitBtn = screen.getByRole('button', { name: 'Xác nhận điểm danh' })
+      expect(submitBtn).toBeDisabled()
+      fireEvent.click(submitBtn)
+      expect(mediaService.uploadImage).not.toHaveBeenCalled()
+      expect(historyService.submitAttendance).not.toHaveBeenCalled()
+    }
+  )
   it('unmounts the upload form if permission is revoked while it is open', () => {
     const view = open()
     chooseFile()

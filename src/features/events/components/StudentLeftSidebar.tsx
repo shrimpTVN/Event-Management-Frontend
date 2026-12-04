@@ -1,3 +1,4 @@
+import { FlaticonCredit } from '@/shared/components/FlaticonCredit'
 import { Tooltip } from '@/components/ui/tooltip'
 import React, { useState, useEffect, useMemo } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -26,7 +27,9 @@ const getFanpageLastVisited = (fanpageId: string): number => {
 const markFanpageAsVisited = (fanpageId: string) => {
   try {
     localStorage.setItem(`fanpage_last_visited_${fanpageId}`, Date.now().toString())
-  } catch {}
+  } catch {
+    // Visiting a fanpage still works when browser storage is unavailable.
+  }
 }
 
 export interface FollowedOrg {
@@ -127,9 +130,7 @@ export const StudentLeftSidebar: React.FC<StudentLeftSidebarProps> = ({
     isError: isSidebarError,
     refetch: refetchSidebarFanpages,
   } = useQuery<FollowedOrg[]>({
-    queryKey: isAuthenticated
-      ? followedFanpagesQueryKey(true)
-      : ['fanpages', 'public-sidebar'],
+    queryKey: isAuthenticated ? followedFanpagesQueryKey(true) : ['fanpages', 'public-sidebar'],
     queryFn: () => (isAuthenticated ? fetchFollowedFanpages() : fetchPublicSidebarFanpages()),
     enabled: !followedOrgs,
   })
@@ -397,6 +398,10 @@ export const StudentLeftSidebar: React.FC<StudentLeftSidebarProps> = ({
           <div className="text-[11px] text-muted-foreground/70">Đại học Cần Thơ © 2026</div>
         </div>
       )}
+
+      <div className="px-1 pb-3">
+        <FlaticonCredit />
+      </div>
 
       {/* Bottom spacer for sidebar scroll breathing room */}
       {!mobile && <div className="h-16 w-full shrink-0" aria-hidden="true" />}

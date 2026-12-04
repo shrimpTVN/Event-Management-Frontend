@@ -131,6 +131,8 @@ function buildUserProfileDto(userId) {
       lastName: user.lastName,
       name: fullName,
       studentId: studentProfile.studentId || null,
+      majorId: major ? major.id : null,
+      schoolId: school ? school.id : null,
       gender: user.gender,
       kNumber: kNum,
       avatarUrl: user.avatarUrl,
@@ -200,7 +202,10 @@ function buildEventResponseDto(event, currentUserId = 1) {
   const eventPoints = db.get('event_points').filter({ eventId: event.id }).value() || []
   const pointCategories = db.get('point_categories').value() || []
   const allRegs = db.get('registrations').value() || []
-  const registrations = allRegs.filter((r) => String(r.eventId) === String(event.id))
+  const registrations = allRegs.filter((r) => String(r.eventId) === String(event.id) && r.status !== 'CANCELLED')
+  const countGender = (gender) => registrations.filter((r) =>
+    String(db.get('users').find({ id: Number(r.userId) }).value()?.gender || '').trim().toUpperCase() === gender
+  ).length
   const isRegistered = registrations.some(
     (r) => String(r.userId) === String(currentUserId) && r.status !== 'CANCELLED'
   )
@@ -233,8 +238,11 @@ function buildEventResponseDto(event, currentUserId = 1) {
     endTime: event.dateHappen,   // Frontend UI alias
     capacity: event.capacity,
     registeredCount: registrations.length,
-    maleQuantity: event.maleQuantity,
-    femaleQuantity: event.femaleQuantity,
+    maleRegisteredCount: countGender('MALE'),
+    femaleRegisteredCount: countGender('FEMALE'),
+    genderConstraint: Boolean(event.genderConstraint),
+    maleQuantity: event.maleQuantity ?? null,
+    femaleQuantity: event.femaleQuantity ?? null,
     bannerUrl: event.bannerUrl,
     status: event.status,
     eventTypeName: eventType ? eventType.name : 'General',
@@ -677,8 +685,45 @@ apiRouter.get('/users/me/profile', (req, res) => {
 
 apiRouter.put('/users/me/profile', (req, res) => {
   const userId = getCurrentUserIdFromRequest(req)
-  const profile = { ...buildUserProfileDto(userId), ...req.body }
+  const db = getDb()
+  const { firstName, lastName, gender, avatarUrl, kNumber, majorId, schoolId } = req.body || {}
+  const major = db.get('majors').find({ id: Number(majorId) }).value()
+  if (!major || (schoolId != null && major.schoolId !== Number(schoolId))) {
+    return res.status(400).json(errorEnvelope('Ngành học không thuộc khoa/trường đã chọn.'))
+  }
+  const existing = db.get('student_profiles').find({ userId: Number(userId) }).value()
+  if (!existing) return res.status(404).json(errorEnvelope('Chưa có hồ sơ sinh viên.', 'USER.001'))
+  db.get('users').find({ id: Number(userId) }).assign({ firstName, lastName, gender, avatarUrl }).write()
+  db.get('student_profiles').find({ userId: Number(userId) }).assign({ kNumber, majorId: major.id }).write()
+  const profile = buildUserProfileDto(userId)
   return res.json(successEnvelope(profile, 'Cập nhật thành công'))
+})
+
+apiRouter.post('/users/me/student-profile', (req, res) => {
+  const userId = getCurrentUserIdFromRequest(req)
+  const db = getDb()
+  if (!['STUDENT', 'ROLE_STUDENT'].includes(resolveUserRole(userId))) {
+    return res.status(403).json(errorEnvelope('Chỉ sinh viên được tạo hồ sơ.'))
+  }
+  if (db.get('student_profiles').find({ userId: Number(userId) }).value()) {
+    return res.status(409).json(errorEnvelope('Hồ sơ đã tồn tại.', 'STUDENT.003'))
+  }
+  const { firstName, lastName, gender, avatarUrl, kNumber, majorId, schoolId } = req.body || {}
+  const studentId = String(req.body?.studentId || '').trim().toUpperCase()
+  const major = db.get('majors').find({ id: Number(majorId) }).value()
+  const school = major && db.get('schools').find({ id: major.schoolId }).value()
+  if (!studentId || studentId.length > 50 || !firstName?.trim() || !lastName?.trim() ||
+      !['MALE', 'FEMALE', 'OTHER'].includes(gender) || !Number.isInteger(kNumber) || kNumber < 1 || kNumber > 100 ||
+      !major || major.isActive === false || !school || school.isActive === false ||
+      (schoolId != null && major.schoolId !== Number(schoolId))) {
+    return res.status(400).json(errorEnvelope('Thông tin hồ sơ không hợp lệ.'))
+  }
+  if (db.get('student_profiles').value().some((p) => String(p.studentId || '').toUpperCase() === studentId)) {
+    return res.status(409).json(errorEnvelope('Mã số sinh viên đã tồn tại.', 'STUDENT.002'))
+  }
+  db.get('users').find({ id: Number(userId) }).assign({ firstName, lastName, gender, avatarUrl }).write()
+  db.get('student_profiles').push({ id: Date.now(), userId: Number(userId), studentId, kNumber, majorId: major.id, isActive: true }).write()
+  return res.status(201).json(successEnvelope(buildUserProfileDto(userId)))
 })
 
 apiRouter.patch('/users/me/profile/change-avatar', (req, res) => {
@@ -752,6 +797,37 @@ apiRouter.get('/fanpages/:fanpageId/events', (req, res) => {
   return res.json(successEnvelope(makePageResponse(dtos, page, size)))
 })
 
+function buildRegistrationCounts(event) {
+  const dto = buildEventResponseDto(event)
+  return {
+    eventId: event.id,
+    capacity: event.capacity ?? null,
+    maleQuantity: event.maleQuantity ?? null,
+    femaleQuantity: event.femaleQuantity ?? null,
+    genderConstraint: Boolean(event.genderConstraint),
+    registeredCount: dto.registeredCount,
+    maleRegisteredCount: dto.maleRegisteredCount,
+    femaleRegisteredCount: dto.femaleRegisteredCount,
+    isFull: event.capacity != null && dto.registeredCount >= event.capacity,
+    isMaleFull: Boolean(event.genderConstraint && event.maleQuantity != null && dto.maleRegisteredCount >= event.maleQuantity),
+    isFemaleFull: Boolean(event.genderConstraint && event.femaleQuantity != null && dto.femaleRegisteredCount >= event.femaleQuantity),
+    registrationClosed: Boolean(event.dateClose && Date.now() >= new Date(event.dateClose).getTime()),
+  }
+}
+apiRouter.get('/events/registration-counts', (req, res) => {
+  const ids = [...new Set(String(req.query.ids || '').split(',').map(Number))]
+  if (!ids.length || ids.length > 100 || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+    return res.status(400).json(errorEnvelope('Danh sách mã sự kiện không hợp lệ.'))
+  }
+  const events = getDb().get('events').value() || []
+  return res.json(successEnvelope(ids.map((id) => events.find((e) => e.id === id && e.isActive !== false))
+    .filter(Boolean).map(buildRegistrationCounts)))
+})
+apiRouter.get('/events/:id/registration-counts', (req, res) => {
+  const event = getDb().get('events').find({ id: Number(req.params.id) }).value()
+  if (!event || event.isActive === false) return res.status(404).json(errorEnvelope('Không tìm thấy sự kiện.', 'EVENT.001'))
+  return res.json(successEnvelope(buildRegistrationCounts(event)))
+})
 apiRouter.get('/events/:id', (req, res) => {
   const { id } = req.params
   const currentUserId = getCurrentUserIdFromRequest(req) || 1

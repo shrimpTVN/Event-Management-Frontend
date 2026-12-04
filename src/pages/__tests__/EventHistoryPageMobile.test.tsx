@@ -1,10 +1,14 @@
+import { notify } from '@/shared/lib/notify'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { EventHistoryPage } from '../EventHistoryPage'
 import { historyService } from '@/features/registration-history'
-import { MobilePageProvider, useMobilePageSearch } from '@/shared/components/layout/MobileSubpageHeader'
+import {
+  MobilePageProvider,
+  useMobilePageSearch,
+} from '@/shared/components/layout/MobileSubpageHeader'
 
 // Mock dependencies
 vi.mock('@/shared', () => ({
@@ -191,9 +195,7 @@ describe('EventHistoryPage on Mobile (< 768px)', () => {
 
     // Click "Đã hủy" tab (no cancelled events in mock data)
     fireEvent.click(screen.getByRole('button', { name: /^Đã hủy/ }))
-    expect(
-      screen.getByText('Chưa có sự kiện đã hủy trong học kỳ này')
-    ).toBeInTheDocument()
+    expect(screen.getByText('Chưa có sự kiện đã hủy trong học kỳ này')).toBeInTheDocument()
   })
 
   it('only shows future REGISTERED events in the upcoming tab', async () => {
@@ -207,7 +209,9 @@ describe('EventHistoryPage on Mobile (< 768px)', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
-          <MobilePageProvider><EventHistoryPage /></MobilePageProvider>
+          <MobilePageProvider>
+            <EventHistoryPage />
+          </MobilePageProvider>
         </MemoryRouter>
       </QueryClientProvider>
     )
@@ -279,10 +283,7 @@ describe('EventHistoryPage on Mobile (< 768px)', () => {
       const search = useMobilePageSearch()
       return (
         <div>
-          <button
-            type="button"
-            onClick={() => search.setQuery?.('không có sự kiện nào')}
-          >
+          <button type="button" onClick={() => search.setQuery?.('không có sự kiện nào')}>
             Trigger Search
           </button>
           <EventHistoryPage />
@@ -358,5 +359,41 @@ describe('EventHistoryPage on Mobile (< 768px)', () => {
     await waitFor(() => {
       expect(screen.getByText('3 sự kiện')).toBeInTheDocument()
     })
+  })
+  it('keeps cancellation errors in the dialog and toasts only after a successful retry', async () => {
+    const success = vi.spyOn(notify, 'success').mockReturnValue('history-toast')
+    const cancel = vi
+      .spyOn(historyService, 'cancelRegistration')
+      .mockRejectedValueOnce(new Error('Mất kết nối'))
+      .mockImplementationOnce(async () => {
+        vi.mocked(historyService.getMyHistory).mockResolvedValue(
+          mockHistoryEvents.map((event) =>
+            event.eventId === 101 ? { ...event, status: 'CANCELLED', canCancel: false } : event
+          ) as Awaited<ReturnType<typeof historyService.getMyHistory>>
+        )
+      })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <MobilePageProvider>
+            <EventHistoryPage />
+          </MobilePageProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Hủy đăng ký' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Hủy đăng ký sự kiện?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận hủy' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Mất kết nối')
+    expect(success).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận hủy' }))
+    await waitFor(() =>
+      expect(success).toHaveBeenCalledWith('Đã hủy đăng ký', 'cancel-registration:101')
+    )
+    expect(cancel).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      queryClient.getQueryData<Array<{ status: string }>>(['registrations', 'history'])?.[0].status
+    ).toBe('CANCELLED')
   })
 })

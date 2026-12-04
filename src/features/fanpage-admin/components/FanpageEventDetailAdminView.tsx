@@ -41,8 +41,11 @@ import { fanpageAdminService } from '../services/fanpageAdminService'
 import { adminEventActions, adminEventState, adminEventTiming } from '../utils/adminEventState'
 import { useTimeBoundary } from '@/shared/hooks/useTimeBoundary'
 import { nextTimeBoundary } from '@/shared/utils/registrationEligibility'
+import { ListPagination } from '@/shared/components/ListPagination'
+import { useClientPagination, type PaginationUrlState } from '@/shared/hooks/useClientPagination'
 
 interface FanpageEventDetailAdminViewProps {
+  paginationUrl?: PaginationUrlState
   event: AdminEvent
   onBack: () => void
   onEditClick?: (event: AdminEvent) => void
@@ -52,8 +55,10 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
   event,
   onBack,
   onEditClick,
+  paginationUrl,
 }) => {
   const isMobile = useMediaQuery('(max-width: 767px)')
+  const listRef = useRef<HTMLDivElement>(null)
   // Attendance method and session configuration
   const sessionType: 'START' | 'END' | 'BOTH' = event.attendanceSessionType || 'BOTH'
   const attendance = useAttendanceDraft(event)
@@ -186,6 +191,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
 
   // Filter registrations
   const filteredRegistrations = registrations.filter((item) => {
+    if (item.status === 'CANCELLED') return false
     const matchSearch =
       item.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.studentId.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -219,13 +225,27 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
     registrationDateSort,
     (row) => row.registeredAtRaw ?? row.registeredAt
   )
+  const pagination = useClientPagination(sortedRegistrations, {
+    defaultSize: 20,
+    sizes: [20, 50, 100],
+    loading: isLoadingAttendees,
+    url: paginationUrl,
+    scope: JSON.stringify([
+      event.fanpageId,
+      event.id,
+      searchTerm,
+      selectedStatus,
+      registrationDateSort,
+    ]),
+    onNavigate: () => listRef.current?.scrollIntoView?.({ block: 'start' }),
+  })
   const selectionMode = isStudentProof ? 'PROOF' : attendance.manualSession
   const isSelectable = (row: EventRegistrationItem) =>
     !readOnly &&
     (isStudentProof
       ? isAttendancePending(row.status)
       : row.status === (attendance.manualSession === 'START' ? 'REGISTERED' : 'CHECKED_IN'))
-  const selectableRows = filteredRegistrations.filter((row) =>
+  const selectableRows = pagination.items.filter((row) =>
     isSelectable(source.find((saved) => saved.id === row.id) ?? row)
   )
   const selectedIds = attendance.selectedIds.filter((id) => {
@@ -289,7 +309,12 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
       />
 
       {/* 3. Main Content: Full-width Registrations List */}
-      <div role="region" aria-labelledby="event-registrations-heading" className="w-full space-y-4">
+      <div
+        ref={listRef}
+        role="region"
+        aria-labelledby="event-registrations-heading"
+        className="w-full scroll-mt-20 space-y-4"
+      >
         {/* Main Panel Container */}
         <div className="bg-transparent md:bg-white md:dark:bg-card border-0 md:border md:border-[#E5E7EB] md:dark:border-border rounded-xl p-0 md:p-5 flex flex-col gap-3.5 md:gap-4 shadow-none md:shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
@@ -516,7 +541,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
                     <AttendanceTick
                       compact
                       label="Chọn tất cả"
-                      name="trong danh sách đang lọc"
+                      name="trên trang này"
                       checked={allVisibleSelected}
                       indeterminate={someVisibleSelected && !allVisibleSelected}
                       disabled={isSaving || selectableRows.length === 0}
@@ -529,7 +554,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
                       }
                     />
                     <span className="font-medium text-foreground">
-                      Chọn tất cả ({selectableRows.length})
+                      Chọn trang này ({selectableRows.length})
                     </span>
                   </label>
                 ) : (
@@ -565,7 +590,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
                   Không tìm thấy sinh viên nào phù hợp với bộ lọc.
                 </div>
               ) : (
-                sortedRegistrations.map((item) => {
+                pagination.items.map((item, index) => {
                   const hasCheckInPhoto = Boolean(item.startEvidenceUrl || item.evidenceUrl)
                   const saved = source.find((row) => row.id === item.id)
 
@@ -576,6 +601,12 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
                     >
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            aria-label={`Số thứ tự ${pagination.offset + index + 1}`}
+                            className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground"
+                          >
+                            {pagination.offset + index + 1}
+                          </span>
                           {!readOnly && (
                             <AttendanceTick
                               label={selectionLabel}
@@ -693,13 +724,14 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
             <div className="p-3 sm:p-4 bg-[#F9FAFB]/50 dark:bg-background/40 rounded-xl overflow-x-auto">
               <div className="min-w-[850px]">
                 {/* Header hàng cột phẳng */}
-                <div className="grid grid-cols-12 items-center px-5 py-2.5 text-xs font-medium text-[#6B7280] dark:text-muted-foreground">
-                  <div className="col-span-4 flex items-center gap-2">
+                <div className="grid grid-cols-12 items-center border border-transparent px-5 py-2.5 text-xs font-medium text-[#6B7280] dark:text-muted-foreground">
+                  <div className="col-span-4 flex items-center gap-2.5">
+                    <span className="w-6 shrink-0 text-xs">STT</span>
                     {!readOnly && (
                       <AttendanceTick
                         compact
                         label="Chọn tất cả"
-                        name="trong danh sách đang lọc"
+                        name="trên trang này"
                         checked={allVisibleSelected}
                         indeterminate={someVisibleSelected && !allVisibleSelected}
                         disabled={isSaving || selectableRows.length === 0}
@@ -767,7 +799,7 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
                       Không tìm thấy sinh viên nào phù hợp với bộ lọc.
                     </div>
                   ) : (
-                    sortedRegistrations.map((item) => {
+                    pagination.items.map((item, index) => {
                       const hasCheckInPhoto = Boolean(item.startEvidenceUrl || item.evidenceUrl)
                       const saved = source.find((row) => row.id === item.id)
 
@@ -779,6 +811,12 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
                           {/* Cột 1: Thông tin sinh viên (3 cols) */}
                           <div className="col-span-4 min-w-0 pr-3">
                             <div className="flex items-center gap-2.5">
+                              <span
+                                aria-label={`Số thứ tự ${pagination.offset + index + 1}`}
+                                className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground"
+                              >
+                                {pagination.offset + index + 1}
+                              </span>
                               {!readOnly && (
                                 <AttendanceTick
                                   compact
@@ -882,6 +920,17 @@ export const FanpageEventDetailAdminView: React.FC<FanpageEventDetailAdminViewPr
               </div>
             </div>
           )}
+          <ListPagination
+            label="Phân trang sinh viên"
+            noun="sinh viên"
+            page={pagination.page}
+            size={pagination.size}
+            total={pagination.total}
+            sizes={[20, 50, 100]}
+            disabled={isSaving || isLoadingAttendees}
+            onPageChange={pagination.setPage}
+            onSizeChange={pagination.setSize}
+          />
         </div>
       </div>
 

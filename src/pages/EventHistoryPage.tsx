@@ -1,8 +1,12 @@
+import { notify } from '@/shared/lib/notify'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { resolveApiErrorMessage } from '@/shared/utils/apiError'
 import { useTimeBoundary } from '@/shared/hooks/useTimeBoundary'
 import { nextTimeBoundary } from '@/shared/utils/registrationEligibility'
-import { matchesPageSearch, useMobilePageSearch } from '@/shared/components/layout/MobileSubpageHeader'
+import {
+  matchesPageSearch,
+  useMobilePageSearch,
+} from '@/shared/components/layout/MobileSubpageHeader'
 import React, { useState, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { academicYearsQueryOptions, semestersQueryOptions } from '@/shared/services/academicCatalog'
@@ -46,7 +50,6 @@ import {
 } from '@/components/ui/select'
 import {
   CalendarDays,
-  CheckCircle,
   AlertCircle,
   RotateCw,
   ArrowUpDown,
@@ -220,24 +223,18 @@ export const EventHistoryPage: React.FC = () => {
   const [proofModalEvent, setProofModalEvent] = useState<RegisteredEventItem | null>(null)
   const [absenceModalEvent, setAbsenceModalEvent] = useState<RegisteredEventItem | null>(null)
   const [cancelModalEvent, setCancelModalEvent] = useState<RegisteredEventItem | null>(null)
+  const [isCancelling, setIsCancelling] = useState(false)
+  const [cancelError, setCancelError] = useState('')
   const [attendanceModalEvent, setAttendanceModalEvent] = useState<RegisteredEventItem | null>(null)
 
   // Feedback notification toast
-  const [notification, setNotification] = useState<{
-    type: 'success' | 'info'
-    message: string
-  } | null>(null)
-
   const showToast = (message: string, type: 'success' | 'info' = 'success') => {
-    setNotification({ message, type })
-    setTimeout(() => {
-      setNotification(null)
-    }, 4000)
+    notify[type](message)
   }
 
   const hasModalTermFilter = Boolean(
     (historyFilters.academicYear && historyFilters.academicYear !== 'ALL') ||
-      (historyFilters.semesterId && historyFilters.semesterId !== 'ALL')
+    (historyFilters.semesterId && historyFilters.semesterId !== 'ALL')
   )
 
   // Filter events by applied academic year and semester unless drawer overrides term
@@ -315,7 +312,12 @@ export const EventHistoryPage: React.FC = () => {
 
   const activeFilterChips = useMemo(
     () =>
-      historyFilterChipItems(historyFilters, filterOptions, resolvedFanpageOptions, termFilteredList),
+      historyFilterChipItems(
+        historyFilters,
+        filterOptions,
+        resolvedFanpageOptions,
+        termFilteredList
+      ),
     [historyFilters, filterOptions, resolvedFanpageOptions, termFilteredList]
   )
 
@@ -439,8 +441,9 @@ export const EventHistoryPage: React.FC = () => {
   const handleCancelConfirm = async (event: RegisteredEventItem) => {
     const targetId = event.id || String(event.eventId)
     const eventId = event.eventId || event.id
-    const title = event.title || event.eventName || 'Sự kiện'
 
+    setCancelError('')
+    setIsCancelling(true)
     try {
       await historyService.cancelRegistration(eventId)
       queryClient.setQueryData(['registrations', 'history'], (old: RegisteredEventItem[] = []) =>
@@ -457,19 +460,18 @@ export const EventHistoryPage: React.FC = () => {
       )
       queryClient.invalidateQueries({ queryKey: ['registrations'] })
       queryClient.invalidateQueries({ queryKey: ['events'] })
-      showToast(`Đã hủy đăng ký thành công sự kiện "${title}".`, 'info')
-    } catch (err: any) {
-      console.error('Failed to cancel registration:', err)
-      showToast(
-        resolveApiErrorMessage(err, 'Không thể hủy đăng ký sự kiện. Vui lòng thử lại sau!'),
-        'info'
-      )
+      setCancelModalEvent(null)
+      notify.success('Đã hủy đăng ký', `cancel-registration:${eventId}`)
+    } catch (err: unknown) {
+      setCancelError(resolveApiErrorMessage(err, 'Không thể hủy đăng ký. Vui lòng thử lại.'))
+    } finally {
+      setIsCancelling(false)
     }
   }
 
   const handleComplaint = (event: RegisteredEventItem) => {
-    setProofModalEvent(null)
     const title = event.title || event.eventName || 'Sự kiện'
+    setProofModalEvent(null)
     showToast(
       `Đã ghi nhận yêu cầu khiếu nại minh chứng cho sự kiện "${title}". Ban phụ trách sẽ liên hệ lại với bạn.`,
       'info'
@@ -488,32 +490,6 @@ export const EventHistoryPage: React.FC = () => {
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden bg-[#F0F2F5] dark:bg-background">
-      {/* Toast Notification */}
-      {notification && (
-        <div className="fixed top-20 right-6 z-50 animate-in fade-in slide-in-from-top-4 duration-200">
-          <div
-            className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs md:text-sm font-medium ${
-              notification.type === 'success'
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-200'
-                : 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-200'
-            }`}
-          >
-            {notification.type === 'success' ? (
-              <CheckCircle className="h-4 w-4 text-emerald-600 flex-shrink-0" />
-            ) : (
-              <AlertCircle className="h-4 w-4 text-blue-600 flex-shrink-0" />
-            )}
-            <span>{notification.message}</span>
-            <button
-              onClick={() => setNotification(null)}
-              className="ml-2 text-muted-foreground hover:text-foreground text-xs cursor-pointer"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Mobile Only: Shopee-style Tab Bar directly under Header (Navbar), edge-to-edge full width */}
       {compactHistory && (
         <div className="md:hidden w-full shrink-0 z-20">
@@ -665,93 +641,95 @@ export const EventHistoryPage: React.FC = () => {
                 </div>
 
                 {/* Results count indicator + mobile filter trigger + desktop sort */}
-                {!isLoading && !isError && (filteredEvents.length > 0 || hasFilters || termFilteredList.length > 0) && (
-                  <div className="flex flex-col gap-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground font-medium px-1">
-                      <span>{filteredEvents.length} sự kiện</span>
+                {!isLoading &&
+                  !isError &&
+                  (filteredEvents.length > 0 || hasFilters || termFilteredList.length > 0) && (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground font-medium px-1">
+                        <span>{filteredEvents.length} sự kiện</span>
 
-                      {compactHistory && (
-                        <button
-                          type="button"
-                          onClick={() => setIsFilterModalOpen(true)}
-                          onMouseEnter={prefetchFilterOptions}
-                          onFocus={prefetchFilterOptions}
-                          aria-label="Bộ lọc lịch sử tham gia"
-                          aria-haspopup="dialog"
-                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                            activeFilterCount > 0
-                              ? 'border-brand-subtle-foreground/30 bg-brand-subtle text-brand-subtle-foreground'
-                              : 'border-border/80 bg-white dark:bg-card text-foreground'
-                          }`}
-                        >
-                          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Bộ lọc</span>
-                          {activeFilterCount > 0 && (
-                            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
-                              {activeFilterCount}
-                            </span>
-                          )}
-                        </button>
-                      )}
-
-                      <div className="hidden md:flex items-center">
-                        <Select
-                          value={sortOrder}
-                          onValueChange={(value) => setSortOrder(value as HistorySortOrder)}
-                        >
-                          <SelectTrigger
-                            aria-label="Sắp xếp sự kiện"
-                            className="h-8 w-auto rounded-lg border-transparent dark:border-transparent bg-transparent dark:bg-transparent px-2.5 py-1 text-xs font-medium text-foreground shadow-none hover:bg-muted/60 focus:ring-1 focus:ring-primary/20 focus:border-transparent cursor-pointer"
-                          >
-                            <div className="inline-flex items-center gap-1.5">
-                              <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                              <span className="text-muted-foreground font-normal">Sắp xếp:</span>
-                              <span className="font-semibold text-foreground">
-                                <SelectValue placeholder="Mới nhất" />
-                              </span>
-                            </div>
-                          </SelectTrigger>
-                          <SelectContent align="end">
-                            <SelectItem value="NEWEST">Mới nhất</SelectItem>
-                            <SelectItem value="UPCOMING_SOON">Sắp diễn ra trước</SelectItem>
-                            <SelectItem value="OLDEST">Cũ nhất</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-
-                    {activeFilterChips.length > 0 && (
-                      <div
-                        className="flex flex-wrap items-center gap-1.5 px-1"
-                        aria-label="Bộ lọc đang áp dụng"
-                      >
-                        {activeFilterChips.map((chip) => (
+                        {compactHistory && (
                           <button
-                            key={chip.id}
                             type="button"
-                            aria-label={`Bỏ lọc: ${chip.label}`}
-                            onClick={() =>
-                              setHistoryFilters((prev) =>
-                                removeHistoryFilter(prev, chip.key, chip.itemValue, filterOptions)
-                              )
-                            }
-                            className="inline-flex h-7 max-w-[240px] items-center gap-1 rounded-lg border border-brand-subtle-foreground/30 bg-brand-subtle px-2 text-xs font-medium text-brand-subtle-foreground hover:bg-brand-subtle/80 transition-colors cursor-pointer"
+                            onClick={() => setIsFilterModalOpen(true)}
+                            onMouseEnter={prefetchFilterOptions}
+                            onFocus={prefetchFilterOptions}
+                            aria-label="Bộ lọc lịch sử tham gia"
+                            aria-haspopup="dialog"
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                              activeFilterCount > 0
+                                ? 'border-brand-subtle-foreground/30 bg-brand-subtle text-brand-subtle-foreground'
+                                : 'border-border/80 bg-white dark:bg-card text-foreground'
+                            }`}
                           >
-                            <span className="truncate">{chip.label}</span>
-                            <X className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Bộ lọc</span>
+                            {activeFilterCount > 0 && (
+                              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+                                {activeFilterCount}
+                              </span>
+                            )}
                           </button>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() => setHistoryFilters(EMPTY_HISTORY_FILTERS)}
-                          className="h-7 px-2 text-xs font-normal text-muted-foreground hover:text-foreground cursor-pointer"
-                        >
-                          Xóa tất cả
-                        </button>
+                        )}
+
+                        <div className="hidden md:flex items-center">
+                          <Select
+                            value={sortOrder}
+                            onValueChange={(value) => setSortOrder(value as HistorySortOrder)}
+                          >
+                            <SelectTrigger
+                              aria-label="Sắp xếp sự kiện"
+                              className="h-8 w-auto rounded-lg border-transparent dark:border-transparent bg-transparent dark:bg-transparent px-2.5 py-1 text-xs font-medium text-foreground shadow-none hover:bg-muted/60 focus:ring-1 focus:ring-primary/20 focus:border-transparent cursor-pointer"
+                            >
+                              <div className="inline-flex items-center gap-1.5">
+                                <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                <span className="text-muted-foreground font-normal">Sắp xếp:</span>
+                                <span className="font-semibold text-foreground">
+                                  <SelectValue placeholder="Mới nhất" />
+                                </span>
+                              </div>
+                            </SelectTrigger>
+                            <SelectContent align="end">
+                              <SelectItem value="NEWEST">Mới nhất</SelectItem>
+                              <SelectItem value="UPCOMING_SOON">Sắp diễn ra trước</SelectItem>
+                              <SelectItem value="OLDEST">Cũ nhất</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
                       </div>
-                    )}
-                  </div>
-                )}
+
+                      {activeFilterChips.length > 0 && (
+                        <div
+                          className="flex flex-wrap items-center gap-1.5 px-1"
+                          aria-label="Bộ lọc đang áp dụng"
+                        >
+                          {activeFilterChips.map((chip) => (
+                            <button
+                              key={chip.id}
+                              type="button"
+                              aria-label={`Bỏ lọc: ${chip.label}`}
+                              onClick={() =>
+                                setHistoryFilters((prev) =>
+                                  removeHistoryFilter(prev, chip.key, chip.itemValue, filterOptions)
+                                )
+                              }
+                              className="inline-flex h-7 max-w-[240px] items-center gap-1 rounded-lg border border-brand-subtle-foreground/30 bg-brand-subtle px-2 text-xs font-medium text-brand-subtle-foreground hover:bg-brand-subtle/80 transition-colors cursor-pointer"
+                            >
+                              <span className="truncate">{chip.label}</span>
+                              <X className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => setHistoryFilters(EMPTY_HISTORY_FILTERS)}
+                            className="h-7 px-2 text-xs font-normal text-muted-foreground hover:text-foreground cursor-pointer"
+                          >
+                            Xóa tất cả
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                 {/* Responsive Events View (Table or Grid Cards) */}
                 {isLoading ? (
@@ -832,7 +810,8 @@ export const EventHistoryPage: React.FC = () => {
                         Không thể tải danh sách sự kiện
                       </h3>
                       <p className="text-xs text-muted-foreground max-w-sm">
-                        Đã xảy ra lỗi khi kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối và thử lại.
+                        Đã xảy ra lỗi khi kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối và thử
+                        lại.
                       </p>
                     </div>
                     <button
@@ -854,7 +833,10 @@ export const EventHistoryPage: React.FC = () => {
                         events={filteredEvents}
                         onOpenProofModal={(e) => setProofModalEvent(e)}
                         onOpenAbsenceModal={(e) => setAbsenceModalEvent(e)}
-                        onOpenCancelModal={(e) => setCancelModalEvent(e)}
+                        onOpenCancelModal={(e) => {
+                          setCancelError('')
+                          setCancelModalEvent(e)
+                        }}
                         onOpenAttendanceModal={(e) => setAttendanceModalEvent(e)}
                       />
                     </div>
@@ -869,7 +851,10 @@ export const EventHistoryPage: React.FC = () => {
                           event={evt}
                           onOpenProofModal={(e) => setProofModalEvent(e)}
                           onOpenAbsenceModal={(e) => setAbsenceModalEvent(e)}
-                          onOpenCancelModal={(e) => setCancelModalEvent(e)}
+                          onOpenCancelModal={(e) => {
+                            setCancelError('')
+                            setCancelModalEvent(e)
+                          }}
                           onOpenAttendanceModal={(e) => setAttendanceModalEvent(e)}
                         />
                       ))}
@@ -936,6 +921,8 @@ export const EventHistoryPage: React.FC = () => {
         onClose={() => setCancelModalEvent(null)}
         event={cancelModalEvent}
         onConfirm={handleCancelConfirm}
+        errorMessage={cancelError}
+        isLoading={isCancelling}
       />
 
       <StudentAttendanceModal

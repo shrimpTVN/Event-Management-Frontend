@@ -16,6 +16,14 @@ export interface GenderQuotaCounts {
   registeredFemale: number | null
 }
 
+export function isGenderQuotaFull(source: EventQuotaSource, gender?: string): boolean {
+  const quota = getGenderQuota(source)
+  if (!quota) return false
+  if (gender === 'MALE') return quota.male !== null && quota.registeredMale !== null && quota.registeredMale >= quota.male
+  if (gender === 'FEMALE') return quota.female !== null && quota.registeredFemale !== null && quota.registeredFemale >= quota.female
+  return false
+}
+
 export function getGenderQuota(source: EventQuotaSource): GenderQuotaCounts | null {
   if (!source.genderConstraint) return null
   const hasMale =

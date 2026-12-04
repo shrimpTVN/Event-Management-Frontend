@@ -381,6 +381,7 @@ export function AdminStatisticsDashboard({
           <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2 sm:gap-6">
             <Panel
               title="Top fanpage hoạt động"
+              className="xl:self-stretch"
               subtitle={
                 fanpageMetric === 'eventCount' ? 'Xếp theo số sự kiện' : 'Xếp theo lượt tham dự'
               }
@@ -487,39 +488,49 @@ export function AdminStatisticsDashboard({
                 empty
               )}
             </Panel>
-            <Panel title="Cơ cấu loại sự kiện" subtitle="Số lượng và tỷ trọng từng loại">
+            <Panel
+              title="Cơ cấu loại sự kiện"
+              subtitle="Số lượng và tỷ trọng từng loại"
+              className="xl:min-h-0 xl:self-stretch xl:[contain:size]"
+            >
               {data.eventDistribution.some((item) => item.eventCount > 0) ? (
-                <>
-                  <EChartsReact
-                    animateOnView
-                    option={{
-                      ...chartBase,
-                      color: palette,
-                      tooltip: { trigger: 'item', renderMode: 'richText', confine: true },
-                      title: {
-                        text: number(
-                          data.eventDistribution.reduce((sum, item) => sum + item.eventCount, 0)
-                        ),
-                        subtext: 'sự kiện',
-                        left: 'center',
-                        top: '39%',
-                        textStyle: { color: '#64748B', fontSize: 28 },
-                        subtextStyle: { fontSize: 12 },
-                      },
-                      series: [
-                        {
-                          type: 'pie',
-                          radius: ['52%', '75%'],
-                          label: { show: false },
-                          data: data.eventDistribution.map((item) => ({
-                            name: item.eventTypeName,
-                            value: item.eventCount,
-                          })),
+                <div className="flex min-h-0 flex-col gap-4 xl:h-0 xl:flex-1">
+                  <div className="h-64 shrink-0 xl:h-0 xl:min-h-0 xl:flex-[3]">
+                    <EChartsReact
+                      animateOnView
+                      style={{ height: '100%', width: '100%' }}
+                      option={{
+                        ...chartBase,
+                        color: palette,
+                        tooltip: { trigger: 'item', renderMode: 'richText', confine: true },
+                        title: {
+                          text: number(
+                            data.eventDistribution.reduce((sum, item) => sum + item.eventCount, 0)
+                          ),
+                          subtext: 'sự kiện',
+                          left: 'center',
+                          top: '39%',
+                          textStyle: { color: '#64748B', fontSize: 28 },
+                          subtextStyle: { fontSize: 12 },
                         },
-                      ],
-                    }}
-                  />
-                  <ul className="flex flex-col gap-2">
+                        series: [
+                          {
+                            type: 'pie',
+                            radius: ['52%', '75%'],
+                            label: { show: false },
+                            data: data.eventDistribution.map((item) => ({
+                              name: item.eventTypeName,
+                              value: item.eventCount,
+                            })),
+                          },
+                        ],
+                      }}
+                    />
+                  </div>
+                  <ul
+                    className="flex max-h-52 flex-col gap-2 overflow-y-auto pr-1 xl:min-h-0 xl:max-h-none xl:flex-[2]"
+                    aria-label="Chú giải loại sự kiện"
+                  >
                     {data.eventDistribution.map((item, index) => (
                       <li
                         key={item.eventTypeId ?? item.eventTypeName}
@@ -538,7 +549,7 @@ export function AdminStatisticsDashboard({
                       </li>
                     ))}
                   </ul>
-                </>
+                </div>
               ) : (
                 empty
               )}

@@ -9,6 +9,11 @@ import { useAuthStore } from '@/features/auth'
 import { authService } from '@/features/auth/services/authService'
 import { MessageSquare, Bell, Search } from 'lucide-react'
 import logoImg from '@/assets/logo.svg'
+import {
+  headerAccountClassName,
+  headerBrandClassName,
+  headerContainerClassName,
+} from './headerStyles'
 import { AccountNavigationPopup } from './AccountNavigationPopup'
 import { NotificationDropdown } from './NotificationDropdown'
 import { NavbarSearchAutocomplete } from '@/features/events'
@@ -51,16 +56,15 @@ export const Navbar: React.FC<{ mobileSubpage?: boolean }> = ({ mobileSubpage = 
   }
 
   return (
-    <header className={`${mobileSubpage ? 'hidden md:block' : ''} sticky top-0 z-50 w-full border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80`}>
-      <div className="flex h-16 w-full min-w-0 shrink-0 items-center justify-between gap-1 px-2 sm:gap-3 sm:px-6 lg:px-8">
+    <header
+      className={`${mobileSubpage ? 'hidden md:block' : ''} sticky top-0 z-50 w-full border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80`}
+    >
+      <div className={headerContainerClassName}>
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           <StudentNavigationDrawer user={user} onLogout={handleLogout} />
           {/* 1. Brand Logo: CTU Event (HTQL Sự Kiện) */}
           <Tooltip content="Trang chủ">
-            <Link
-              to="/"
-              className="flex items-center shrink-0 group transition-transform hover:opacity-95"
-            >
+            <Link to="/" className={headerBrandClassName}>
               <img
                 src={logoImg}
                 alt="CTU Event - HTQL Sự Kiện"
@@ -84,9 +88,7 @@ export const Navbar: React.FC<{ mobileSubpage?: boolean }> = ({ mobileSubpage = 
             navigate('/search', {
               state: {
                 focusSearch: true,
-                ...(isSearch
-                  ? {}
-                  : { from: `${location.pathname}${location.search}`, fromIdx }),
+                ...(isSearch ? {} : { from: `${location.pathname}${location.search}`, fromIdx }),
               },
             })
           }}
@@ -157,7 +159,7 @@ export const Navbar: React.FC<{ mobileSubpage?: boolean }> = ({ mobileSubpage = 
                     setShowNotifications(false)
                   }}
                   aria-label="Tài khoản cá nhân"
-                  className="flex h-11 w-11 items-center justify-center focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-full cursor-pointer"
+                  className={headerAccountClassName}
                 >
                   {user.avatarUrl ? (
                     <img

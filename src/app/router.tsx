@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { createBrowserRouter, Navigate, useLocation } from 'react-router-dom'
 import { PageShell, RootLayout } from '@/shared'
 import { AuthGuard, GuestRoute, RoleHomeRedirect } from '@/features/auth/components/AuthGuard'
 import { STAFF_ROLES, ADMIN_ROLES, STUDENT_ROLES } from '@/features/auth/types/auth.types'
@@ -24,6 +24,17 @@ import { SearchPage } from '../pages/SearchPage'
 import { SavedEventsPage } from '../pages/SavedEventsPage'
 import { NotificationsPage } from '../pages/NotificationsPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
+
+function LegacyFanpageHubRedirect() {
+  const location = useLocation()
+  return (
+    <Navigate
+      to={`/my-fanpages${location.search}${location.hash}`}
+      state={location.state}
+      replace
+    />
+  )
+}
 
 export const appRoutes = [
   {
@@ -72,7 +83,7 @@ export const appRoutes = [
         ),
       },
       {
-        path: '/staff/fanpages',
+        path: '/my-fanpages',
         element: (
           <AuthGuard
             allowedRoles={[...STAFF_ROLES, ...STUDENT_ROLES]}
@@ -82,6 +93,10 @@ export const appRoutes = [
             <StaffFanpageHubPage />
           </AuthGuard>
         ),
+      },
+      {
+        path: '/staff/fanpages',
+        element: <LegacyFanpageHubRedirect />,
       },
       {
         path: '/register/fanpage/profile',

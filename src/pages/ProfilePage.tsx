@@ -1,5 +1,6 @@
+import { notify } from '@/shared/lib/notify'
 import { PasswordSettings } from '@/features/auth/components/PasswordSettings'
-import React, { useRef, useState } from 'react'
+import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, Check, X } from 'lucide-react'
@@ -21,15 +22,6 @@ export const ProfilePage: React.FC = () => {
   const [isEditing, setIsEditing] = useState(false)
   const [formData, setFormData] = useState<StudentProfile | null>(null)
   const [isSaving, setIsSaving] = useState(false)
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const showToast = (type: 'success' | 'error', message: string) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
-    setToast({ type, message })
-    toastTimerRef.current = setTimeout(() => setToast(null), 3000)
-  }
-
   const { data: profile, isLoading } = useQuery({
     queryKey: ['profile', 'me'],
     queryFn: () => profileService.getMyProfile(),
@@ -60,12 +52,15 @@ export const ProfilePage: React.FC = () => {
       useAuthStore.getState().updateUser({
         avatarUrl: saved.avatarUrl,
         name: saved.fullName,
+        studentId: saved.studentId,
+        gender: saved.gender === 'Nam' ? 'MALE' : saved.gender === 'Nữ' ? 'FEMALE' : 'OTHER',
       })
-      showToast('success', 'Đã lưu thông tin hồ sơ sinh viên thành công!')
+      void queryClient.invalidateQueries({ queryKey: ['events', 'recommendations'] })
+      notify.success('Đã lưu thông tin hồ sơ sinh viên thành công!')
       setIsEditing(false)
       setFormData(null)
     } catch (err: any) {
-      showToast('error', resolveApiErrorMessage(err, 'Đã có lỗi khi lưu, vui lòng thử lại!'))
+      notify.error(resolveApiErrorMessage(err, 'Đã có lỗi khi lưu, vui lòng thử lại!'))
     } finally {
       setIsSaving(false)
     }
@@ -73,20 +68,6 @@ export const ProfilePage: React.FC = () => {
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden">
-      {/* Toast Feedback */}
-      {toast && (
-        <div
-          role={toast.type === 'error' ? 'alert' : 'status'}
-          className={
-            toast.type === 'error'
-              ? 'fixed bottom-6 right-6 z-50 rounded-xl bg-destructive text-destructive-foreground px-4 py-2.5 text-xs font-semibold shadow-lg transition-all animate-in fade-in slide-in-from-bottom-2'
-              : 'fixed bottom-6 right-6 z-50 rounded-xl bg-foreground text-background px-4 py-2.5 text-xs font-semibold shadow-lg transition-all animate-in fade-in slide-in-from-bottom-2'
-          }
-        >
-          {toast.message}
-        </div>
-      )}
-
       {/* Main Container Layout: Left sidebar (240px) + Main Content (gap 24px) */}
       <div className="w-full flex-1 min-h-0 flex items-start justify-between px-3 sm:px-6 gap-4 xl:gap-6 overflow-hidden">
         {/* Left Column: Fixed Navigation Sidebar (Figma width: 240px) */}

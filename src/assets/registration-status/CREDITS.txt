@@ -1,0 +1,13 @@
+Flaticon icons by Freepik / Magnific. Basic Rounded Flat / Special Lineal color styles.
+
+success.png: https://www.flaticon.com/free-icon/check_3699516
+error.png: https://www.flaticon.com/free-icon/cross_3721940
+warning.png: https://www.flaticon.com/free-icon/warning_564619
+student.png: https://www.flaticon.com/free-icon/student_2972020
+
+License: Flaticon free license, personal and commercial use with attribution.
+https://www.flaticon.com/license/license.pdf
+https://support.flaticon.com/articles/en_US/Knowledge/Blogs-and-websites-FI
+
+Keep the visible creator/source credit in the website footer/sidebar when using
+these assets under the free license. Do not redistribute as an icon collection.

@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { NavbarSearchAutocomplete } from '@/features/events/components/NavbarSearchAutocomplete'
+import { useMobileSearchMode } from './MobileSearchMode'
 
 const isSearchRoute = (path: string) => {
   const pathname = path.split('?')[0].replace(/\/+$/, '') || '/'
@@ -13,8 +14,11 @@ export function MobileEventSearchHeader() {
   const location = useLocation()
   const navigate = useNavigate()
   const navigationType = useNavigationType()
+  const { editing, setEditing } = useMobileSearchMode()
   const focus = useRef(navigationType !== 'POP' && Boolean(location.state?.focusSearch))
-  const entryIdx = useRef(typeof window.history.state?.idx === 'number' ? window.history.state.idx : 0)
+  const entryIdx = useRef(
+    typeof window.history.state?.idx === 'number' ? window.history.state.idx : 0
+  )
   return (
     <header
       aria-label="Tìm kiếm sự kiện và fanpage"
@@ -26,8 +30,12 @@ export function MobileEventSearchHeader() {
           variant="ghost"
           size="icon"
           className="h-11 w-11 shrink-0"
-          aria-label="Quay lại trang trước"
+          aria-label={editing ? 'Đóng tìm kiếm' : 'Quay lại trang trước'}
           onClick={() => {
+            if (editing) {
+              setEditing(false)
+              return
+            }
             const currentIdx =
               typeof window.history.state?.idx === 'number' ? window.history.state.idx : 0
             const state = (location.state ?? {}) as { from?: unknown; fromIdx?: unknown }
@@ -54,7 +62,12 @@ export function MobileEventSearchHeader() {
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <NavbarSearchAutocomplete mobile autoFocus={focus.current} />
+        <NavbarSearchAutocomplete
+          mobile
+          autoFocus={focus.current}
+          editing={editing}
+          onEditingChange={setEditing}
+        />
       </div>
     </header>
   )

@@ -1,3 +1,4 @@
+import { notify } from '@/shared/lib/notify'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { resolveApiErrorMessage } from '@/shared/utils/apiError'
@@ -55,10 +56,6 @@ export function useAttendanceDraft(event: AdminEvent) {
     key: string
     session: 'START' | 'END'
   } | null>(null)
-  const [selectionEnabled, setSelectionEnabled] = useState<{ key: string; enabled: boolean }>({
-    key: eventKey,
-    enabled: true,
-  })
   const [closedKey, setClosedKey] = useState<string | null>(null)
   const [isClosing, setIsClosing] = useState(false)
   const effectiveStatus = closedKey === eventKey ? 'COMPLETED' : event.status
@@ -86,24 +83,27 @@ export function useAttendanceDraft(event: AdminEvent) {
   }, [query.isSuccess, eventKey, sessionState?.key, manualSession])
   const manualRows = manualSession === 'START' ? manualStartRows : manualEndRows
   const manualIds = new Set(manualRows.map((row) => row.id))
-  const targetStage: Stage = manualSession === 'START' ? 1 : 2
-  const defaultsEnabled =
-    (selectionEnabled.key !== eventKey || selectionEnabled.enabled) &&
-    !isPhotoAttendance(event, source)
   const drafts: Record<string, Stage> = {}
   if (!readOnly)
     source.forEach((row) => {
       if (isAttendancePending(row.status) && overrides[row.id] != null)
         drafts[row.id] = overrides[row.id]
       else if (manualIds.has(row.id)) {
-        const value =
-          overrides[`${manualSession}:${row.id}`] ?? (defaultsEnabled ? targetStage : stageOf(row))
+        const value = overrides[`${manualSession}:${row.id}`] ?? stageOf(row)
         drafts[row.id] = value
       }
     })
   const [isSaving, setIsSaving] = useState(false)
   const savingLock = useRef(false)
-  const [notice, setNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const [notice, setInlineNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(
+    null
+  )
+  const setNotice = (value: { type: 'success' | 'error'; message: string } | null) => {
+    if (value?.type === 'success') {
+      notify.success(value.message, `attendance:${eventKey}`)
+      setInlineNotice(null)
+    } else setInlineNotice(value)
+  }
   const changedRows = source.filter(
     (row) => canAttend(row) && drafts[row.id] != null && drafts[row.id] > stageOf(row)
   )
@@ -171,13 +171,11 @@ export function useAttendanceDraft(event: AdminEvent) {
   const setManualSession = (session: 'START' | 'END') => {
     if (isSaving || readOnly) return
     setSessionState({ key: eventKey, session })
-    setSelectionEnabled({ key: eventKey, enabled: true })
     setNotice(null)
   }
   const discard = () => {
     if (isSaving) return
     setDraftState({ key: eventKey, stages: {} })
-    setSelectionEnabled({ key: eventKey, enabled: false })
     setNotice(null)
   }
   const save = async (confirmationId?: string, mode?: 'PROOF' | 'MANUAL') => {

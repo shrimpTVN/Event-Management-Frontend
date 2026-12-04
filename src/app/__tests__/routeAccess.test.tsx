@@ -80,6 +80,21 @@ const studentPaths = [
 ]
 
 describe('access through actual application routes', () => {
+  it.each([student, staff])('opens the neutral Fanpage hub for $role', (user) => {
+    const router = open('/my-fanpages', user)
+    expect(router.state.location.pathname).toBe('/my-fanpages')
+    expect(screen.getByText('Staff hub')).toBeInTheDocument()
+  })
+  it.each([student, staff])(
+    'redirects the old Fanpage hub for $role and preserves query/hash',
+    async (user) => {
+      const router = open('/staff/fanpages?tab=invitations#pending', user)
+      await waitFor(() => expect(router.state.location.pathname).toBe('/my-fanpages'))
+      expect(router.state.location.search).toBe('?tab=invitations')
+      expect(router.state.location.hash).toBe('#pending')
+      expect(screen.getByText('Staff hub')).toBeInTheDocument()
+    }
+  )
   it.each(studentPaths)('requires login for %s', async (path) => {
     const router = open(path)
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
@@ -87,7 +102,7 @@ describe('access through actual application routes', () => {
   })
   it.each(studentPaths)('keeps staff outside the student route %s', async (path) => {
     const router = open(path, staff)
-    await waitFor(() => expect(router.state.location.pathname).toBe('/staff/fanpages'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/my-fanpages'))
     expect(screen.getByText('Staff hub')).toBeInTheDocument()
   })
   it('keeps the full local destination when requesting login', async () => {
@@ -113,7 +128,7 @@ describe('access through actual application routes', () => {
     const router = open('/history', { ...staff, role: 'ADMIN' })
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'))
   })
-  it.each(['/staff/fanpages', '/fanpage/admin', '/fanpage/workspace', '/register/fanpage'])(
+  it.each(['/my-fanpages', '/fanpage/admin', '/fanpage/workspace', '/register/fanpage'])(
     'redirects superadmin away from fanpage route %s to /admin',
     async (path) => {
       const router = open(path, { ...staff, role: 'ADMIN' })
@@ -129,7 +144,7 @@ describe('access through actual application routes', () => {
   it.each([
     '/onboarding/student',
     '/onboarding/staff',
-    '/staff/fanpages',
+    '/my-fanpages',
     '/register/fanpage',
     '/fanpage/admin',
     '/fanpage/workspace',
@@ -141,7 +156,7 @@ describe('access through actual application routes', () => {
   })
   it('blocks staff from student onboarding', async () => {
     const router = open('/onboarding/student', staff)
-    await waitFor(() => expect(router.state.location.pathname).toBe('/staff/fanpages'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/my-fanpages'))
   })
   it('blocks a student from staff onboarding', async () => {
     const router = open('/onboarding/staff', student)

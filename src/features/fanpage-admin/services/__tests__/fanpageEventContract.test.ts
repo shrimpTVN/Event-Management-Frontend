@@ -5,6 +5,15 @@ import { fanpageAdminService } from '../fanpageAdminService'
 afterEach(() => vi.restoreAllMocks())
 
 describe('event backend contract mapping', () => {
+  it('reads current BE gender counts for both management and fanpage feed cards', () => {
+    const raw = { id: 10, registeredCount: 30, maleRegisteredCount: 12, femaleRegisteredCount: 18 }
+    expect(fanpageAdminService.mapEventsToAdminEvents([raw], 7)[0]).toMatchObject({
+      registeredCount: 30, registeredMaleCount: 12, registeredFemaleCount: 18,
+    })
+    expect(fanpageAdminService.mapEventsToFeedPosts([raw], 7)[0]).toMatchObject({
+      registeredCount: 30, registeredMaleCount: 12, registeredFemaleCount: 18,
+    })
+  })
   it('preserves registration restrictions and the single backend criterion when editing', () => {
     const [event] = fanpageAdminService.mapEventsToAdminEvents(
       [

@@ -143,7 +143,10 @@ export function EventListItem({
             <span className="inline-flex items-center gap-1">
               <Users className="h-3.5 w-3.5" />
               {getGenderQuota(event) ? (
-                <GenderQuota source={event} />
+                <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>{formatEventQuotaBase(event, { compact: true })}</span>
+                  <GenderQuota source={event} />
+                </span>
               ) : (
                 formatEventQuotaBase(event, { compact: true })
               )}

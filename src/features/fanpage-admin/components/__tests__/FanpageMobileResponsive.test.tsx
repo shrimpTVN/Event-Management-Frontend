@@ -196,6 +196,8 @@ describe('Fanpage admin mobile responsive layouts (< 768px)', () => {
 
     const checkbox = screen.getByRole('checkbox', { name: 'Check-in Nguyễn Văn A' })
     expect(checkbox).toBeInTheDocument()
+    expect(checkbox).not.toBeChecked()
+    fireEvent.click(checkbox)
     expect(screen.getByRole('button', { name: /^Lưu check-in \(\d+\)$/ })).toBeInTheDocument()
     fireEvent.click(checkbox)
     expect(screen.queryByRole('button', { name: /^Lưu check-in \(\d+\)$/ })).not.toBeInTheDocument()

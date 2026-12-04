@@ -280,7 +280,7 @@ describe('EventFeedCard', () => {
       />
     )
     expect(screen.getAllByRole('img', { name: '12/40 nam, 18/60 nữ' }).length).toBeGreaterThan(0)
-    expect(screen.queryByText('30/100 sinh viên')).not.toBeInTheDocument()
+    expect(screen.getByText('30/100 sinh viên')).toBeInTheDocument()
     first.unmount()
 
     renderWithProviders(

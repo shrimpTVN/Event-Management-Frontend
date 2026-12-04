@@ -8,9 +8,13 @@ import {
   MobileSubpageHeader,
 } from '@/shared/components/layout/MobileSubpageHeader'
 import { eventService, type Event } from '@/features/events'
+import { fanpageSearchService } from '@/features/fanpage/services/fanpageSearchService'
 
 vi.mock('@/features/fanpage/services/fanpageSearchService', () => ({
-  fanpageSearchService: { search: vi.fn().mockResolvedValue([]) },
+  fanpageSearchService: {
+    search: vi.fn().mockResolvedValue([]),
+    following: vi.fn().mockResolvedValue([]),
+  },
 }))
 
 vi.mock('@/features/events/services/eventService', async (importOriginal) => ({
@@ -109,6 +113,7 @@ function show(path: string) {
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   window.history.replaceState({ idx: 0 }, '')
 })
 afterEach(() => {
@@ -250,7 +255,8 @@ describe('mobile event search', () => {
     show('/saved')
 
     fireEvent.click(screen.getByRole('button', { name: 'Mở tìm kiếm' }))
-    await screen.findByText('Workshop AI')
+    expect(await screen.findByRole('region', { name: 'Khám phá nhanh' })).toBeVisible()
+    expect(screen.queryByRole('main')).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'AI' } })
     fireEvent.submit(screen.getByRole('search'))
@@ -270,5 +276,58 @@ describe('mobile event search', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại trang trước' }))
     expect(await screen.findByText('Trang chủ')).toBeInTheDocument()
+  })
+
+  it('shows history only while editing and restores the previous results when closing', async () => {
+    localStorage.setItem('ctu_recent_searches', JSON.stringify(['Trí tuệ nhân tạo']))
+    vi.mocked(eventService.getEvents).mockResolvedValue([event()])
+    show('/search?keyword=AI&tab=events')
+    const result = await screen.findByRole('heading', { name: 'Workshop AI' })
+    fireEvent.focus(screen.getByRole('searchbox'))
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa từ khóa' }))
+    expect(screen.getByRole('button', { name: 'Trí tuệ nhân tạo' })).toBeVisible()
+    expect(result).not.toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Bộ lọc sự kiện' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa lịch sử' }))
+    expect(screen.getByRole('region', { name: 'Khám phá nhanh' })).toBeVisible()
+    expect(localStorage.getItem('ctu_recent_searches')).toBe('[]')
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng tìm kiếm' }))
+    expect(result).toBeVisible()
+    expect(screen.getByRole('searchbox')).toHaveValue('AI')
+    expect(screen.getByLabelText('URL')).toHaveTextContent('keyword=AI&tab=events')
+  })
+
+  it('opens registration discovery from the empty search without a fake keyword', async () => {
+    vi.mocked(eventService.getEvents).mockResolvedValue([event()])
+    show('/saved')
+    fireEvent.click(screen.getByRole('button', { name: 'Mở tìm kiếm' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Đang mở đăng ký' }))
+    expect(screen.getByLabelText('URL')).toHaveTextContent(
+      '/search?tab=events&status=OPEN_REGISTRATION'
+    )
+    expect(screen.queryByRole('region', { name: 'Khám phá nhanh' })).not.toBeInTheDocument()
+  })
+
+  it('keeps Fanpage filters as a draft until applied and discards cancelled changes', async () => {
+    vi.mocked(fanpageSearchService.search).mockResolvedValue([
+      { id: 'club', name: 'CLB AI', orgType: 'CLUB' },
+      { id: 'union', name: 'Đoàn trường', orgType: 'YOUTH_UNION' },
+    ])
+    show('/search?tab=fanpages')
+    await screen.findByRole('heading', { name: 'CLB AI' })
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc Fanpage' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Câu lạc bộ' }))
+    expect(screen.getByLabelText('URL')).not.toHaveTextContent('pageOrgType=')
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc Fanpage' }))
+    expect(screen.getByRole('button', { name: 'Câu lạc bộ' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Câu lạc bộ' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+    expect(screen.getByLabelText('URL')).toHaveTextContent('pageOrgType=CLUB')
+    expect(screen.getByRole('heading', { name: 'CLB AI' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Đoàn trường' })).not.toBeInTheDocument()
   })
 })

@@ -84,16 +84,14 @@ const StudentAttendanceForm: React.FC<StudentAttendanceModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (isSubmitting) return
-    if (!canStudentSelfCheck(event) || fileError) return
+    if (!canStudentSelfCheck(event) || !selectedFile || fileError) return
 
     setIsSubmitting(true)
     setError(null)
 
     try {
-      const uploadedProofUrl = selectedFile
-        ? await mediaService.uploadImage(selectedFile, 'EVIDENCE')
-        : undefined
-      if (selectedFile && !uploadedProofUrl)
+      const uploadedProofUrl = await mediaService.uploadImage(selectedFile, 'EVIDENCE')
+      if (!uploadedProofUrl)
         throw new Error('Chưa tải được ảnh minh chứng. Vui lòng thử lại.')
       await historyService.submitAttendance(eventId, sessionType, uploadedProofUrl)
 
@@ -164,7 +162,7 @@ const StudentAttendanceForm: React.FC<StudentAttendanceModalProps> = ({
 
           {/* Photo Upload Area */}
           <div className="flex flex-col gap-3">
-            <p className="text-xs text-muted-foreground">Ảnh minh chứng (không bắt buộc)</p>
+            <p className="text-xs text-muted-foreground">Ảnh minh chứng (bắt buộc)</p>
 
             {previewUrl && sanitizeImageSrc(previewUrl) ? (
               <div className="relative rounded-xl border border-border overflow-hidden bg-muted/20">
@@ -207,6 +205,7 @@ const StudentAttendanceForm: React.FC<StudentAttendanceModalProps> = ({
               type="submit"
               disabled={
                 isSubmitting ||
+                !selectedFile ||
                 Boolean(fileError) ||
                 (sessionType === 'check-in' ? Boolean(event.checkInAt) : Boolean(event.checkOutAt))
               }
@@ -218,7 +217,7 @@ const StudentAttendanceForm: React.FC<StudentAttendanceModalProps> = ({
                   <span>Đang gửi...</span>
                 </>
               ) : (
-                <span>{selectedFile ? 'Gửi ảnh' : 'Xác nhận điểm danh'}</span>
+                <span>Xác nhận điểm danh</span>
               )}
             </Button>
           </div>

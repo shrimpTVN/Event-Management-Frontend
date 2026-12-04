@@ -82,7 +82,7 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({
       if (isSuperAdminUser(user)) {
         return safeRedirect('/admin')
       }
-      const fallbackPath = isStaffUser(user) ? '/staff/fanpages' : '/'
+      const fallbackPath = isStaffUser(user) ? '/my-fanpages' : '/'
       return safeRedirect(roleRedirectPath || fallbackPath)
     }
   }
@@ -110,7 +110,7 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({
         return safeRedirect('/admin', requiredRole)
       }
       if (isStaffUser(user)) {
-        return safeRedirect('/staff/fanpages', requiredRole)
+        return safeRedirect('/my-fanpages', requiredRole)
       }
       return renderForbidden(requiredRole)
     }

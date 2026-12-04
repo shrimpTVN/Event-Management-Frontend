@@ -1,5 +1,10 @@
+import { notify } from '@/shared/lib/notify'
+import { useEventRegistrationCounts } from '@/features/events/hooks/useEventRegistrationCounts'
 import React, { useState, useMemo } from 'react'
-import { matchesPageSearch, useMobilePageSearch } from '@/shared/components/layout/MobileSubpageHeader'
+import {
+  matchesPageSearch,
+  useMobilePageSearch,
+} from '@/shared/components/layout/MobileSubpageHeader'
 import { useParams } from 'react-router-dom'
 import { resolveApiErrorMessage } from '@/shared/utils/apiError'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,7 +29,7 @@ import {
   eventFilterOptionsService,
   type EventFilterOptions,
 } from '@/features/events'
-import { CheckCircle, AlertCircle, CalendarDays, RotateCcw } from 'lucide-react'
+import { AlertCircle, CalendarDays, RotateCcw } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export const FanpageDetailPage: React.FC = () => {
@@ -88,22 +93,18 @@ export const FanpageDetailPage: React.FC = () => {
 
   const filteredEvents = useMemo(() => {
     const matchesFilters = createEventFilterMatcher(filterValues, filterOptions)
-    return eventsWithRegisteredState.filter((event) =>
-      matchesFilters(event) && matchesPageSearch(query, event.title, event.description, event.organizerName)
+    return eventsWithRegisteredState.filter(
+      (event) =>
+        matchesFilters(event) &&
+        matchesPageSearch(query, event.title, event.description, event.organizerName)
     )
   }, [eventsWithRegisteredState, filterValues, filterOptions, query])
 
-  const [notification, setNotification] = useState<{
-    type: 'success' | 'info'
-    message: string
-  } | null>(null)
-
   const showToast = (message: string, type: 'success' | 'info' = 'success') => {
-    setNotification({ message, type })
-    setTimeout(() => {
-      setNotification(null)
-    }, 3500)
+    notify[type](message)
   }
+
+  const countedEvents = useEventRegistrationCounts(filteredEvents)
 
   const handleRegisterSuccess = (eventId: string) => {
     queryClient.setQueryData(['fanpage', fanpageId, 'events'], (old: Event[] = []) =>
@@ -112,7 +113,6 @@ export const FanpageDetailPage: React.FC = () => {
           ? {
               ...e,
               isRegistered: true,
-              registeredCount: (e.registeredCount || 0) + 1,
             }
           : e
       )
@@ -126,7 +126,6 @@ export const FanpageDetailPage: React.FC = () => {
     )
     queryClient.invalidateQueries({ queryKey: ['events'], refetchType: 'none' })
     queryClient.invalidateQueries({ queryKey: ['registrations'] })
-    showToast('Đăng ký tham gia sự kiện thành công!', 'success')
   }
 
   const handleCancelRegister = (eventId: string) => {
@@ -136,7 +135,6 @@ export const FanpageDetailPage: React.FC = () => {
           ? {
               ...e,
               isRegistered: false,
-              registeredCount: Math.max(0, (e.registeredCount || 1) - 1),
             }
           : e
       )
@@ -152,7 +150,6 @@ export const FanpageDetailPage: React.FC = () => {
     )
     queryClient.invalidateQueries({ queryKey: ['events'], refetchType: 'none' })
     queryClient.invalidateQueries({ queryKey: ['registrations'] })
-    showToast('Đã hủy đăng ký sự kiện thành công.', 'info')
   }
 
   const handleToggleSave = async (eventId: string) => {
@@ -166,15 +163,16 @@ export const FanpageDetailPage: React.FC = () => {
     try {
       if (nextSavedState) {
         await eventService.storeEvent(eventId)
-        showToast('Đã lưu sự kiện vào danh sách đã lưu')
+        notify.success('Đã lưu sự kiện', `save-event:${eventId}`)
       } else {
         await eventService.unstoreEvent(eventId)
-        showToast('Đã bỏ lưu sự kiện')
+        notify.success('Đã bỏ lưu sự kiện', `save-event:${eventId}`)
       }
       queryClient.invalidateQueries({ queryKey: ['events', 'stored'] })
     } catch {
       queryClient.invalidateQueries({ queryKey: ['fanpage', fanpageId, 'events'] })
       queryClient.invalidateQueries({ queryKey: ['events', 'stored'] })
+      notify.error('Không thể thay đổi trạng thái lưu. Vui lòng thử lại.', `save-event:${eventId}`)
     }
   }
 
@@ -192,10 +190,18 @@ export const FanpageDetailPage: React.FC = () => {
       } else {
         await fanpageService.unfollowFanpage(organizerId)
       }
+      notify.success(
+        nextState ? 'Đã theo dõi Fanpage' : 'Đã bỏ theo dõi Fanpage',
+        `follow-fanpage:${organizerId}`
+      )
       queryClient.invalidateQueries({ queryKey: ['fanpages', 'sidebar'] })
       queryClient.invalidateQueries({ queryKey: ['fanpage', fanpageId] })
       queryClient.invalidateQueries({ queryKey: ['events'] })
     } catch {
+      notify.error(
+        'Không thể thay đổi theo dõi. Vui lòng thử lại.',
+        `follow-fanpage:${organizerId}`
+      )
       queryClient.invalidateQueries({ queryKey: ['fanpage', fanpageId, 'events'] })
     }
   }
@@ -224,7 +230,7 @@ export const FanpageDetailPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['events'] })
     } catch (err: any) {
       queryClient.invalidateQueries({ queryKey: ['fanpage', fanpageId] })
-      showToast(resolveApiErrorMessage(err, 'Có lỗi xảy ra khi thực hiện thao tác!'), 'info')
+      notify.error(resolveApiErrorMessage(err, 'Không thể thay đổi theo dõi. Vui lòng thử lại.'))
     }
   }
 
@@ -237,32 +243,6 @@ export const FanpageDetailPage: React.FC = () => {
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden bg-[#F0F2F5] dark:bg-background">
-      {/* Toast Notification */}
-      {notification && (
-        <div className="fixed top-20 right-6 z-50 animate-in fade-in slide-in-from-top-4 duration-200">
-          <div
-            className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs md:text-sm font-medium ${
-              notification.type === 'success'
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-200'
-                : 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-200'
-            }`}
-          >
-            {notification.type === 'success' ? (
-              <CheckCircle className="h-4 w-4 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertCircle className="h-4 w-4 text-blue-600 shrink-0" />
-            )}
-            <span>{notification.message}</span>
-            <button
-              onClick={() => setNotification(null)}
-              className="ml-2 text-muted-foreground hover:text-foreground text-xs"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Main Container Layout: Sidebar flush left, main content centered and scrollable */}
       <div className="w-full flex-1 min-h-0 flex items-start justify-between px-0 md:px-6 gap-4 xl:gap-6 overflow-hidden">
         {/* Left Column: Fixed Navigation Sidebar (Figma width: 240px) */}
@@ -434,7 +414,7 @@ export const FanpageDetailPage: React.FC = () => {
                       </div>
                     ) : filteredEvents.length > 0 ? (
                       <div className="student-post-feed flex flex-col gap-2">
-                        {filteredEvents.map((event) => (
+                        {countedEvents.map((event) => (
                           <EventFeedCard
                             key={event.id}
                             event={event}
