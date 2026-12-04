@@ -1,6 +1,7 @@
 import { EducationFields } from '@/shared/components/EducationFields'
 import React, { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2, AlertCircle } from 'lucide-react'
@@ -31,6 +32,7 @@ import { CTU_ACADEMIC_YEARS, extractStudentIdFromEmail } from '../utils/studentP
 
 export const StudentProfileForm: React.FC = () => {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
   const { user, updateUser } = useAuthStore()
 
@@ -98,16 +100,21 @@ export const StudentProfileForm: React.FC = () => {
       })
       updateUser({
         name: data.fullName || updatedUser.name,
-        studentId: data.studentId || updatedUser.studentId,
+        studentId: updatedUser.studentId || data.studentId.trim().toUpperCase(),
+        avatarUrl: updatedUser.avatarUrl,
         role: updatedUser.role || RoleEnum.STUDENT,
         isProfileComplete: true,
       })
+      void queryClient.invalidateQueries({ queryKey: ['profile', 'me'] })
+      void queryClient.invalidateQueries({ queryKey: ['student', 'profile', 'me'] })
       navigate(sanitizeRedirectPath(searchParams.get('redirect'), '/'), { replace: true })
     } catch (err: any) {
       const errCode = getApiErrorCode(err)
       const { fields: fieldErrors } = extractApiFieldErrors(err, {
         allowedFields: [
           'fullName',
+          'firstName',
+          'lastName',
           'studentId',
           'gender',
           'faculty',
@@ -115,6 +122,8 @@ export const StudentProfileForm: React.FC = () => {
           'schoolId',
           'majorId',
           'academicYear',
+          'kNumber',
+          'avatarUrl',
         ],
         aliases: {
           schoolId: 'faculty',

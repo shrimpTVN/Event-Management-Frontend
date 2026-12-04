@@ -2,7 +2,8 @@ import { PasswordSettings } from '@/features/auth/components/PasswordSettings'
 import React, { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, Check, X } from 'lucide-react'
+import { Loader2, Check, X, AlertCircle } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { resolveApiErrorMessage } from '@/shared/utils/apiError'
 import { StudentLeftSidebar } from '@/features/events'
 import { useAuthStore } from '@/features/auth/store/authStore'
@@ -107,6 +108,28 @@ export const ProfilePage: React.FC = () => {
               </div>
             ) : profile ? (
               <>
+                {!profile.studentId && (
+                  <div className="w-full rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 text-sm text-foreground">
+                      <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold">Hồ sơ sinh viên chưa được khởi tạo</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Vui lòng hoàn thiện mã số sinh viên, khóa học và ngành học trước khi đăng ký sự kiện.
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => navigate('/onboarding/student?redirect=/profile')}
+                      className="shrink-0 rounded-lg"
+                    >
+                      Hoàn thiện hồ sơ sinh viên
+                    </Button>
+                  </div>
+                )}
+
                 {/* 1. Header Overview Card */}
                 <ProfileHeaderCard
                   profile={profile}
