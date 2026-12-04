@@ -193,32 +193,51 @@ export const authService = {
     const majorId = payload.majorId ?? Number(payload.major)
     await educationCatalogService.validateSelection(schoolId, majorId)
     const parts = payload.fullName.trim().split(/\s+/)
-    const lastName = parts.length > 1 ? parts[0] : ''
-    const firstName = parts.length > 1 ? parts.slice(1).join(' ') : parts[0]
+    if (parts.length < 2) {
+      throw new Error('Vui lòng nhập đầy đủ họ và tên.')
+    }
+    const lastName = parts[0]
+    const firstName = parts.slice(1).join(' ')
+    const studentId = payload.studentId.trim().toUpperCase()
+    if (!studentId) {
+      throw new Error('Vui lòng nhập mã số sinh viên.')
+    }
     const kNumber = Number(payload.academicYear.match(/\d+/)?.[0])
-    if (!Number.isInteger(kNumber) || kNumber < 1) throw new Error('Vui lòng chọn khóa học hợp lệ.')
+    if (!Number.isInteger(kNumber) || kNumber < 1 || kNumber > 100) {
+      throw new Error('Vui lòng chọn khóa học hợp lệ.')
+    }
     const current = useAuthStore.getState().user
-    const response: any = await apiClient.put('/users/me/profile', {
+    const existingAvatar = current?.avatarUrl?.trim()
+    const requestBody = {
       firstName,
       lastName,
       gender: payload.gender,
+      studentId,
       kNumber,
       majorId,
       schoolId,
-      avatarUrl:
-        current?.avatarUrl ||
-        'https://api.dicebear.com/7.x/avataaars/svg?seed=' + encodeURIComponent(payload.studentId),
-    })
+      ...(existingAvatar ? { avatarUrl: existingAvatar } : {}),
+    }
+    const response: any = await apiClient.post('/users/me/student-profile', requestBody)
     const data = response?.data || response
-    if (!data?.email || Number(data.majorId) !== majorId || Number(data.schoolId) !== schoolId)
-      throw new Error('Máy chủ chưa xác nhận đúng ngành học đã chọn.')
+    if (
+      !data?.email ||
+      !data?.studentId ||
+      Number(data.majorId) !== majorId ||
+      Number(data.schoolId) !== schoolId
+    ) {
+      throw new Error('Máy chủ chưa xác nhận đúng thông tin hồ sơ sinh viên đã tạo.')
+    }
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('pending_registration')
+    }
     return {
       ...current,
       id: current?.id || String(data.userId || ''),
       email: data.email,
       name: [data.lastName, data.firstName].filter(Boolean).join(' '),
       studentId: data.studentId,
-      avatarUrl: data.avatarUrl,
+      avatarUrl: data.avatarUrl ?? current?.avatarUrl,
       role: normalizeRole(data.role) || RoleEnum.STUDENT,
       roles: data.roles || current?.roles || [RoleEnum.STUDENT],
       createdAt: current?.createdAt || new Date().toISOString(),

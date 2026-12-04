@@ -592,44 +592,6 @@ apiRouter.get('/auth/me', (req, res) => {
   return res.json(successEnvelope(profile))
 })
 
-apiRouter.post('/auth/student-profile', (req, res) => {
-  const userId = getCurrentUserIdFromRequest(req)
-  const db = getDb()
-  const { firstName, lastName, studentId, gender, kNumber, majorId, associationId, dateOfBirth, phoneNumber } = req.body || {}
-
-  db.get('users').find({ id: Number(userId) }).assign({
-    firstName: firstName || '',
-    lastName: lastName || '',
-    gender: gender || 'OTHER',
-    dateOfBirth: dateOfBirth || null,
-    phoneNumber: phoneNumber || '',
-  }).write()
-
-  const existingProfile = db.get('student_profiles').find({ userId: Number(userId) }).value()
-  if (existingProfile) {
-    db.get('student_profiles').find({ userId: Number(userId) }).assign({
-      studentId: studentId || existingProfile.studentId,
-      kNumber: kNumber || existingProfile.kNumber,
-      majorId: majorId || existingProfile.majorId,
-      associationId: associationId || existingProfile.associationId,
-    }).write()
-  } else {
-    db.get('student_profiles').push({
-      id: Date.now(),
-      userId: Number(userId),
-      studentId: studentId || '',
-      kNumber: kNumber || 49,
-      majorId: majorId || 1,
-      associationId: associationId || 1,
-      academicProgram: 'Đại trà (Chương trình chuẩn)',
-      status: 'Đang học',
-    }).write()
-  }
-
-  const profile = buildUserProfileDto(userId)
-  return res.json(successEnvelope(profile, 'Cập nhật hồ sơ sinh viên thành công'))
-})
-
 apiRouter.post('/auth/staff-profile', (req, res) => {
   const userId = getCurrentUserIdFromRequest(req)
   const db = getDb()
