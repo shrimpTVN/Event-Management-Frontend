@@ -389,4 +389,31 @@ describe('FanpageEventListView Redesign', () => {
     expect(screen.getByText('Hiển thị 1–1 trong 1 sự kiện')).toBeInTheDocument()
     expect(onChange).toHaveBeenLastCalledWith(1, 10)
   })
+  it('uses page scroll without inner overflow, offsets the sticky header under the navbar, and uses compact 88px rows with 8px gap', () => {
+    renderWithQueryClient(<FanpageEventListView events={mockEvents} onEventClick={vi.fn()} />)
+
+    const region = screen.getByRole('region', { name: 'Danh sách sự kiện' })
+    expect(region.className).not.toMatch(/overflow-auto|max-h-\[/)
+
+    const header = screen.getByText('Tên sự kiện').parentElement as HTMLElement
+    expect(header.className).toContain('sticky')
+    expect(header.className).toContain('top-16')
+
+    const listWrapper = header.nextElementSibling as HTMLElement
+    expect(listWrapper.className).toContain('gap-2')
+    expect(listWrapper.className).toContain('pt-2')
+
+    const titleLink = screen.getByRole('link', { name: mockEvents[0].name })
+    expect(titleLink.className).toContain('truncate')
+
+    const locationText = screen.getByText(mockEvents[0].location)
+    expect(locationText.className).toContain('truncate')
+
+    const firstRow = titleLink.closest('.grid') as HTMLElement
+    expect(firstRow.className).toContain('min-h-[88px]')
+    expect(firstRow.className).toContain('items-center')
+    expect(firstRow.className).toContain('py-4')
+    expect(firstRow).toHaveTextContent('Workshop')
+    expect(firstRow).not.toHaveTextContent('EVT-0004')
+  })
 })

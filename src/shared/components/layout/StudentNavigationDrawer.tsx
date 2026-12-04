@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import * as Dialog from '@radix-ui/react-dialog'
-import { CalendarDays, Menu, X, LogOut } from 'lucide-react'
+import { Menu, X, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { StudentLeftSidebar, StudentRightSidebar } from '@/features/events'
+import { StudentLeftSidebar } from '@/features/events'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import type { User } from '@/features/auth/types/auth.types'
 import { MobileAccountMenu } from './MobileAccountMenu'
@@ -18,44 +18,27 @@ export function StudentNavigationDrawer({
   onLogout?: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const [panel, setPanel] = useState<'navigation' | 'activity'>('navigation')
   const opener = useRef<HTMLButtonElement | null>(null)
   const location = useLocation()
   const isPhone = useMediaQuery('(max-width: 767px)')
   const onScroll = useScrollActivity(isPhone)
-  const activePanel = isPhone ? 'navigation' : panel
   useEffect(() => setOpen(false), [location.pathname, location.search])
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <div className="flex shrink-0 items-center 2xl:hidden">
+      <div className="flex shrink-0 items-center xl:hidden">
         <Button
           variant="ghost"
           size="icon"
-          className="h-11 w-11 xl:hidden"
+          className="h-11 w-11"
           aria-label="Mở menu sinh viên"
-          aria-expanded={open && panel === 'navigation'}
+          aria-expanded={open}
           onClick={(event) => {
             opener.current = event.currentTarget
-            setPanel('navigation')
             setOpen(true)
           }}
         >
           <Menu className="h-5 w-5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="hidden h-11 w-11 xl:inline-flex 2xl:hidden"
-          aria-label="Mở tiến độ và lịch"
-          aria-expanded={open && panel === 'activity'}
-          onClick={(event) => {
-            opener.current = event.currentTarget
-            setPanel('activity')
-            setOpen(true)
-          }}
-        >
-          <CalendarDays className="h-5 w-5" />
         </Button>
       </div>
       <Dialog.Portal>
@@ -87,24 +70,6 @@ export function StudentNavigationDrawer({
           <Dialog.Description className="sr-only">
             Tài khoản, fanpage và điều hướng các trang sinh viên.
           </Dialog.Description>
-          {!isPhone && (
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant={panel === 'navigation' ? 'secondary' : 'ghost'}
-                aria-pressed={panel === 'navigation'}
-                onClick={() => setPanel('navigation')}
-              >
-                Điều hướng
-              </Button>
-              <Button
-                variant={panel === 'activity' ? 'secondary' : 'ghost'}
-                aria-pressed={panel === 'activity'}
-                onClick={() => setPanel('activity')}
-              >
-                Tiến độ & lịch
-              </Button>
-            </div>
-          )}
           <div
             className="mobile-menu-scrollbar min-h-0 flex flex-1 flex-col gap-4 overflow-y-auto overscroll-contain"
             onScroll={onScroll}
@@ -117,11 +82,7 @@ export function StudentNavigationDrawer({
             {isPhone && user && (
               <MobileAccountMenu user={user} onCloseMenu={() => setOpen(false)} />
             )}
-            {activePanel === 'navigation' ? (
-              <StudentLeftSidebar showHomeLink={!isPhone} mobile={isPhone} />
-            ) : (
-              <StudentRightSidebar />
-            )}
+            <StudentLeftSidebar showHomeLink={!isPhone} mobile={isPhone} />
           </div>
           {isPhone && user && (
             <div className="shrink-0 border-t border-border pt-2">

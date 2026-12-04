@@ -1,4 +1,13 @@
-import React from 'react'
+import React, { useId } from 'react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import type { StudentProfile } from '../types/profile.types'
 
 interface PersonalInfoCardProps {
@@ -14,10 +23,13 @@ export const PersonalInfoCard: React.FC<PersonalInfoCardProps> = ({
   formData,
   onChange,
 }) => {
+  const fullNameId = useId()
+  const genderId = useId()
+
   return (
     <div
       data-editing={isEditing}
-      className="student-profile-section w-full max-w-[1112px] rounded-xl border border-border bg-card p-6 sm:p-7 shadow-sm flex flex-col gap-5 transition-all"
+      className="student-profile-section w-full max-w-[1112px] rounded-xl border border-border bg-white dark:bg-card p-6 sm:p-7 shadow-sm flex flex-col gap-5 transition-all"
     >
       {/* Card Section Header */}
       <div className="flex items-center justify-between">
@@ -35,16 +47,19 @@ export const PersonalInfoCard: React.FC<PersonalInfoCardProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         {/* Họ và tên */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5">
+          <Label
+            htmlFor={isEditing ? fullNameId : undefined}
+            className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5"
+          >
             Họ và tên
-          </label>
+          </Label>
           {isEditing ? (
-            <input
+            <Input
+              id={fullNameId}
               type="text"
               value={formData?.fullName ?? ''}
               onChange={(e) => onChange?.({ fullName: e.target.value })}
               placeholder="Nhập họ và tên đầy đủ"
-              className="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
             />
           ) : (
             <span className="text-base font-normal text-[#111827] dark:text-foreground leading-6">
@@ -55,19 +70,28 @@ export const PersonalInfoCard: React.FC<PersonalInfoCardProps> = ({
 
         {/* Giới tính */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5">
+          <Label
+            htmlFor={isEditing ? genderId : undefined}
+            className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5"
+          >
             Giới tính
-          </label>
+          </Label>
           {isEditing ? (
-            <select
-              value={formData?.gender ?? 'Nam'}
-              onChange={(e) => onChange?.({ gender: e.target.value as 'Nam' | 'Nữ' | 'Khác' })}
-              className="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer transition-all"
+            <Select
+              value={formData?.gender || ''}
+              onValueChange={(value) =>
+                onChange?.({ gender: value as StudentProfile['gender'] })
+              }
             >
-              <option value="Nam">Nam</option>
-              <option value="Nữ">Nữ</option>
-              <option value="Khác">Khác</option>
-            </select>
+              <SelectTrigger id={genderId} aria-label="Giới tính">
+                <SelectValue placeholder="Chọn giới tính" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Nam">Nam</SelectItem>
+                <SelectItem value="Nữ">Nữ</SelectItem>
+                <SelectItem value="Khác">Khác</SelectItem>
+              </SelectContent>
+            </Select>
           ) : (
             <span className="text-base font-normal text-[#111827] dark:text-foreground leading-6">
               {profile.gender || 'Chưa cập nhật'}

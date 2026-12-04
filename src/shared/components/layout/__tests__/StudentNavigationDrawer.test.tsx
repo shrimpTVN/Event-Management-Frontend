@@ -55,12 +55,14 @@ it('places the personal account and logout inside the phone menu', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 })
 
-it('keeps phone navigation free of the activity and calendar panel', () => {
-  vi.mocked(useMediaQuery).mockReturnValue(true)
+it('keeps navigation free of the activity and calendar button and panel on phone and tablet', () => {
+  vi.mocked(useMediaQuery).mockReturnValue(false)
   show()
+  expect(screen.queryByRole('button', { name: 'Mở tiến độ và lịch' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Mở menu sinh viên' }))
   expect(screen.getByRole('link', { name: 'Điểm rèn luyện' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Tiến độ & lịch' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Điều hướng' })).not.toBeInTheDocument()
   expect(screen.queryByText('Lịch hoạt động của bạn')).not.toBeInTheDocument()
 })
 
@@ -117,11 +119,11 @@ it('provides navigation from any student page and closes after navigating', asyn
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 })
 
-it('opens activity without changing route and returns focus to the opener on close', async () => {
+it('returns focus to the menu opener on close without changing route', async () => {
   show()
-  const opener = screen.getByRole('button', { name: 'Mở tiến độ và lịch' })
+  const opener = screen.getByRole('button', { name: 'Mở menu sinh viên' })
   fireEvent.click(opener)
-  expect(screen.getByText('Lịch hoạt động của bạn')).toBeInTheDocument()
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Đóng menu sinh viên' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   await waitFor(() => expect(opener).toHaveFocus())
