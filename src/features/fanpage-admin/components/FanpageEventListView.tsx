@@ -110,8 +110,8 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
   const [drawerFilterValues, setDrawerFilterValues] = useState<FanpageEventFilterValues>({})
   const desktopColumns =
     activeStatusTab === 'COMPLETED'
-      ? 'grid-cols-[minmax(180px,1.25fr)_minmax(185px,1fr)_145px_76px] gap-x-3 xl:grid-cols-[minmax(260px,1.3fr)_minmax(260px,1fr)_185px_84px] xl:gap-x-4'
-      : 'grid-cols-[minmax(160px,1.25fr)_minmax(170px,1fr)_136px_116px_76px] gap-x-3 xl:grid-cols-[minmax(240px,1.3fr)_minmax(240px,1fr)_175px_145px_84px] xl:gap-x-4'
+      ? 'grid-cols-[minmax(0,1.3fr)_minmax(0,1.25fr)_116px_68px] gap-x-2.5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_165px_80px] xl:gap-x-4'
+      : 'grid-cols-[minmax(0,1.15fr)_minmax(0,1.35fr)_104px_104px_68px] gap-x-2 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1.15fr)_150px_132px_80px] xl:gap-x-4'
 
   const openEventLink = (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     event.stopPropagation()
@@ -301,7 +301,7 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
       {/* 2. Thanh Tab Folder (Desktop) / MobileFilterSheet (Mobile) + Khung nội dung */}
       <div className="flex flex-col mt-2">
         {!isMobile && (
-          <div className="flex items-end gap-1.5 -mb-px relative z-10 overflow-x-auto no-scrollbar">
+          <div className="flex items-end gap-1 lg:gap-1.5 -mb-px relative z-10 overflow-x-auto no-scrollbar">
             {statusTabItems.map((tab) => {
               const isActive = activeStatusTab === tab.id
               return (
@@ -311,7 +311,7 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                   onClick={() => setActiveStatusTab(tab.id)}
                   aria-pressed={isActive}
                   className={cn(
-                    'px-4 sm:px-5 py-2.5 text-xs sm:text-sm transition-all duration-150 cursor-pointer whitespace-nowrap select-none flex items-center gap-1.5',
+                    'px-2.5 py-2.5 text-xs lg:px-4 lg:text-sm transition-all duration-150 cursor-pointer whitespace-nowrap select-none flex items-center gap-1 lg:gap-1.5',
                     isActive
                       ? 'bg-white dark:bg-card text-foreground font-semibold rounded-t-xl border-t border-x border-[#E5E7EB] dark:border-border shadow-2xs pb-3'
                       : 'text-muted-foreground hover:text-foreground font-medium bg-transparent hover:bg-black/5 dark:hover:bg-white/5 rounded-t-lg'
@@ -480,7 +480,7 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="-ml-2 h-8 gap-1.5 px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
+                        className="-ml-1.5 h-8 max-w-full gap-1 px-1.5 text-xs font-normal text-muted-foreground hover:text-foreground"
                         aria-label={`Thời gian & Địa điểm: ${dateSort === 'desc' ? 'mới nhất trước' : dateSort === 'asc' ? 'cũ nhất trước' : 'chưa sắp xếp'}`}
                         onClick={() =>
                           setDateSort((previous) => (previous === 'desc' ? 'asc' : 'desc'))
@@ -695,8 +695,10 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                         aria-label={`Xem sự kiện ${displayName}`}
                         className="h-auto w-full flex-col items-stretch justify-start gap-3 whitespace-normal rounded-xl p-3.5 text-left hover:bg-muted/30"
                       >
-                        <span className="min-h-11 pr-12 font-semibold text-foreground text-sm line-clamp-2 break-words leading-snug">
-                          {displayName}
+                        <span className="flex min-h-11 items-start pr-12">
+                          <span className="line-clamp-2 break-words font-semibold text-foreground text-sm leading-snug">
+                            {displayName}
+                          </span>
                         </span>
                         <span className="flex items-start gap-1.5 text-sm text-foreground">
                           <Clock className="mt-0.5 h-4 w-4 text-primary shrink-0" />

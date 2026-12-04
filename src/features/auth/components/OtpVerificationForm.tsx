@@ -238,7 +238,7 @@ export const OtpVerificationForm: React.FC = () => {
       <form onSubmit={handleSubmit} className="space-y-6 text-center" noValidate>
         {/* Email highlight */}
         {email ? (
-          <div className="inline-block px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary font-medium text-sm">
+          <div className="inline-block max-w-full break-all px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary font-medium text-sm">
             {email}
           </div>
         ) : (

@@ -155,8 +155,8 @@ export const Sv5tSectionAccordion: React.FC<Sv5tSectionAccordionProps> = ({
       >
         <div className="min-h-0 overflow-hidden">
           <div className="w-full overflow-x-auto custom-scrollbar border-t border-border">
-            <div className="student-score-content min-w-[822px] flex flex-col">
-              <div className="student-score-heading flex items-stretch bg-muted/40 text-muted-foreground text-xs font-semibold min-h-10 border-b border-border">
+            <div className="student-score-content min-w-0 lg:min-w-[822px] flex flex-col">
+              <div className="student-score-heading sv5t-columns flex items-stretch bg-muted/40 text-muted-foreground text-xs font-semibold min-h-10 border-b border-border">
                 <div className="w-[86px] shrink-0 px-1 py-2 flex items-center justify-center border-r border-border text-center">
                   Mã TC
                 </div>

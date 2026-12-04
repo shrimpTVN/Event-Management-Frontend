@@ -39,12 +39,12 @@ export const FanpageAdminProfileCard: React.FC<FanpageAdminProfileCardProps> = (
       data-editing={isEditing}
       className="student-profile-section w-full max-w-[1112px] rounded-xl border border-border bg-white dark:bg-card p-6 sm:p-7 shadow-sm flex flex-col gap-5 transition-all"
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-medium text-[#1B4B8A] dark:text-primary tracking-normal uppercase">
           HỒ SƠ FANPAGE ADMIN
         </h2>
         {isEditing && (
-          <span className="text-xs font-normal text-muted-foreground bg-muted/60 px-2.5 py-0.5 rounded-full">
+          <span className="whitespace-nowrap shrink-0 text-xs font-normal text-muted-foreground bg-muted/60 px-2.5 py-0.5 rounded-full">
             Đang chỉnh sửa
           </span>
         )}

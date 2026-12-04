@@ -178,11 +178,11 @@ export const CertificateCard: React.FC = () => {
     <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-sm space-y-6 text-left">
       {/* Top Header Badge */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 shrink-0">
             <Award className="h-6 w-6" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-bold font-k2d text-foreground">
               GIẤY CHỨNG NHẬN ĐIỆN TỬ
             </h2>
@@ -227,7 +227,7 @@ export const CertificateCard: React.FC = () => {
         </div>
         <div>
           <span className="text-muted-foreground">Mã định danh chứng thực:</span>
-          <p className="font-mono text-primary font-bold mt-0.5">{cert.verificationCode}</p>
+          <p className="font-mono text-primary font-bold mt-0.5 break-all">{cert.verificationCode}</p>
         </div>
       </div>
 

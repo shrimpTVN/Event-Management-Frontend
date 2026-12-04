@@ -163,7 +163,7 @@
   .student-profile-header > div:last-child {
     justify-content: flex-end;
   }
-  .student-profile-header button {
+  .student-profile-header > div:last-child button {
     min-height: 2.75rem;
   }
   .student-profile-section {
