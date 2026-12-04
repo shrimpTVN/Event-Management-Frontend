@@ -13,6 +13,7 @@ import {
   PersonalInfoCard,
   ContactInfoCard,
   AcademicYouthUnionCard,
+  FanpageAdminProfileCard,
   profileService,
   type StudentProfile,
 } from '@/features/profile'
@@ -48,7 +49,51 @@ export const ProfilePage: React.FC = () => {
     if (!formData) return
     setIsSaving(true)
     try {
-      const saved = await profileService.updateMyProfile(formData)
+      const hasStudentProfile = Boolean(profile?.studentId || profile?.majorId)
+      const hasStaffProfile = Boolean(profile?.hasStaffProfile)
+      const staffFieldsChanged =
+        hasStaffProfile &&
+        profile != null &&
+        (['title', 'phoneNumber', 'dateOfBirth'] as const).some(
+          (key) => (formData[key] ?? '') !== (profile[key] ?? '')
+        )
+
+      let saved: StudentProfile
+      if (hasStudentProfile) {
+        const studentFieldsChanged =
+          !hasStaffProfile ||
+          !staffFieldsChanged ||
+          profile?.fullName !== formData.fullName ||
+          profile?.gender !== formData.gender ||
+          profile?.avatarUrl !== formData.avatarUrl ||
+          profile?.schoolId !== formData.schoolId ||
+          profile?.majorId !== formData.majorId
+
+        saved = studentFieldsChanged ? await profileService.updateMyProfile(formData) : profile!
+
+        if (staffFieldsChanged) {
+          await profileService.updateMyStaffProfile(
+            {
+              title: formData.title,
+              phoneNumber: formData.phoneNumber,
+              dateOfBirth: formData.dateOfBirth,
+            },
+            {
+              ...profile!,
+              fullName: saved.fullName,
+              gender: saved.gender,
+              avatarUrl: saved.avatarUrl,
+            }
+          )
+          saved = await profileService.getMyProfile()
+        }
+      } else if (hasStaffProfile) {
+        await profileService.updateMyStaffProfile(formData, profile!)
+        saved = await profileService.getMyProfile()
+      } else {
+        saved = await profileService.updateMyProfile(formData)
+      }
+
       queryClient.setQueryData(['profile', 'me'], saved)
       useAuthStore.getState().updateUser({
         avatarUrl: saved.avatarUrl,
@@ -57,6 +102,8 @@ export const ProfilePage: React.FC = () => {
         gender: saved.gender === 'Nam' ? 'MALE' : saved.gender === 'Nữ' ? 'FEMALE' : 'OTHER',
       })
       void queryClient.invalidateQueries({ queryKey: ['events', 'recommendations'] })
+      void queryClient.invalidateQueries({ queryKey: ['my-profile'] })
+      void queryClient.invalidateQueries({ queryKey: ['fanpage-members'] })
       notify.success('Đã lưu thông tin hồ sơ sinh viên thành công!')
       setIsEditing(false)
       setFormData(null)
@@ -83,7 +130,7 @@ export const ProfilePage: React.FC = () => {
         >
           <div className="w-full max-w-[1112px] flex flex-col gap-3">
             {isLoading ? (
-              <div className="w-full rounded-2xl border border-border bg-card p-12 flex flex-col items-center justify-center gap-3">
+              <div className="w-full rounded-2xl border border-border bg-white dark:bg-card p-12 flex flex-col items-center justify-center gap-3 shadow-sm">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 <p className="text-sm text-muted-foreground">Đang tải hồ sơ sinh viên...</p>
               </div>
@@ -148,15 +195,25 @@ export const ProfilePage: React.FC = () => {
                   onChange={handleFieldChange}
                 />
 
+                {/* 5. Fanpage Admin Profile Card (shown when student also has staff profile) */}
+                {profile.hasStaffProfile && (
+                  <FanpageAdminProfileCard
+                    profile={profile}
+                    isEditing={isEditing}
+                    formData={formData}
+                    onChange={handleFieldChange}
+                  />
+                )}
+
                 <PasswordSettings />
                 {/* Bottom Action Bar in Edit Mode */}
                 {isEditing && (
-                  <div className="w-full flex items-center justify-end gap-3 p-4 bg-card border border-border rounded-xl shadow-xs mt-1 animate-in fade-in">
+                  <div className="w-full flex items-center justify-end gap-3 p-4 bg-white dark:bg-card border border-border rounded-xl shadow-xs mt-1 animate-in fade-in">
                     <button
                       type="button"
                       onClick={handleCancelEdit}
                       disabled={isSaving}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-sm font-semibold transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-border bg-white dark:bg-card hover:bg-muted text-foreground text-sm font-semibold transition-colors cursor-pointer"
                     >
                       <X className="h-4 w-4" />
                       <span>Hủy bỏ</span>
@@ -178,7 +235,7 @@ export const ProfilePage: React.FC = () => {
                 )}
               </>
             ) : (
-              <div className="w-full rounded-2xl border border-dashed border-border bg-card p-12 text-center flex flex-col items-center justify-center gap-3">
+              <div className="w-full rounded-2xl border border-dashed border-border bg-white dark:bg-card p-12 text-center flex flex-col items-center justify-center gap-3 shadow-sm">
                 <h3 className="font-semibold text-foreground text-base">Chưa có thông tin hồ sơ</h3>
                 <p className="text-xs sm:text-sm text-muted-foreground max-w-sm">
                   Vui lòng cập nhật thông tin sinh viên để đăng ký tham gia sự kiện và tích lũy điểm

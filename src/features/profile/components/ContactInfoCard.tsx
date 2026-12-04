@@ -1,4 +1,6 @@
-import React from 'react'
+import React, { useId } from 'react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import type { StudentProfile } from '../types/profile.types'
 
 interface ContactInfoCardProps {
@@ -16,10 +18,13 @@ export const ContactInfoCard: React.FC<ContactInfoCardProps> = ({
   onChange,
   onAddPhone,
 }) => {
+  const phoneId = useId()
+  const emailId = useId()
+
   return (
     <div
       data-editing={isEditing}
-      className="student-profile-section w-full max-w-[1112px] rounded-xl border border-border bg-card p-6 sm:p-7 shadow-sm flex flex-col gap-5 transition-all"
+      className="student-profile-section w-full max-w-[1112px] rounded-xl border border-border bg-white dark:bg-card p-6 sm:p-7 shadow-sm flex flex-col gap-5 transition-all"
     >
       {/* Card Section Header */}
       <div className="flex items-center justify-between">
@@ -37,16 +42,19 @@ export const ContactInfoCard: React.FC<ContactInfoCardProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         {/* Số điện thoại cá nhân */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5">
+          <Label
+            htmlFor={isEditing ? phoneId : undefined}
+            className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5"
+          >
             Số điện thoại cá nhân
-          </label>
+          </Label>
           {isEditing ? (
-            <input
+            <Input
+              id={phoneId}
               type="tel"
               value={formData?.phoneNumber ?? ''}
               onChange={(e) => onChange?.({ phoneNumber: e.target.value })}
               placeholder="VD: 0912345678"
-              className="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
             />
           ) : profile.phoneNumber ? (
             <span className="text-base font-normal text-[#111827] dark:text-foreground leading-6">
@@ -70,16 +78,20 @@ export const ContactInfoCard: React.FC<ContactInfoCardProps> = ({
 
         {/* Email sinh viên */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5">
+          <Label
+            htmlFor={isEditing ? emailId : undefined}
+            className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5"
+          >
             Email sinh viên
-          </label>
+          </Label>
           {isEditing ? (
             <div className="flex flex-col gap-1">
-              <input
+              <Input
+                id={emailId}
                 type="email"
                 value={profile.email}
                 disabled
-                className="w-full h-10 rounded-lg border border-border bg-muted/50 px-3 text-sm text-muted-foreground cursor-not-allowed select-none"
+                className="bg-muted/50 text-muted-foreground select-none"
               />
               <span className="text-[11px] text-muted-foreground">
                 Email trường cấp cố định, không thể chỉnh sửa.

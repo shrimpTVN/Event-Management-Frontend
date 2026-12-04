@@ -110,8 +110,8 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
   const [drawerFilterValues, setDrawerFilterValues] = useState<FanpageEventFilterValues>({})
   const desktopColumns =
     activeStatusTab === 'COMPLETED'
-      ? 'grid-cols-[minmax(240px,1fr)_280px_200px_90px]'
-      : 'grid-cols-[minmax(240px,1fr)_280px_200px_150px_90px]'
+      ? 'grid-cols-[minmax(180px,1.25fr)_minmax(185px,1fr)_145px_76px] gap-x-3 xl:grid-cols-[minmax(260px,1.3fr)_minmax(260px,1fr)_185px_84px] xl:gap-x-4'
+      : 'grid-cols-[minmax(160px,1.25fr)_minmax(170px,1fr)_136px_116px_76px] gap-x-3 xl:grid-cols-[minmax(240px,1.3fr)_minmax(240px,1fr)_175px_145px_84px] xl:gap-x-4'
 
   const openEventLink = (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     event.stopPropagation()
@@ -221,8 +221,7 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
     url: paginationUrl,
     scope: JSON.stringify([searchTerm, activeStatusTab, dateSort, drawerFilterValues]),
     onNavigate: () => {
-      tableRef.current?.scrollTo?.({ top: 0 })
-      if (isMobile) tableRef.current?.scrollIntoView?.({ block: 'start' })
+      tableRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
     },
   })
 
@@ -242,12 +241,12 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
     const state = eventStates.get(event.id)!
     return (
       <span className="inline-flex flex-col gap-1 text-xs">
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-foreground">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap leading-5 font-medium text-foreground">
           <span className={cn('h-2 w-2 shrink-0 rounded-full', state.color)} />
           {state.label}
         </span>
         {state.detail && (
-          <span className="pl-3.5 text-[11px] text-muted-foreground">{state.detail}</span>
+          <span className="pl-3.5 text-xs text-muted-foreground">{state.detail}</span>
         )}
       </span>
     )
@@ -453,20 +452,20 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
             </div>
           )}
 
-          {/* 3. Desktop: bảng card bo tròn / Mobile: thẻ dọc gọn đồng bộ Student */}
+          {/* 3. Desktop: bảng card bo tròn (trang cuộn chung) / Mobile: thẻ dọc gọn đồng bộ Student */}
           {!isMobile ? (
             <div
               ref={tableRef}
               role="region"
               aria-label="Danh sách sự kiện"
               tabIndex={0}
-              className="max-h-[calc(100dvh-18rem)] min-h-64 scroll-pt-16 overflow-auto overscroll-contain rounded-xl bg-[#F9FAFB] px-3 pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 sm:px-4 sm:pb-4 dark:bg-background"
+              className="scroll-mt-20 rounded-xl bg-[#F9FAFB] px-3 pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 sm:px-4 sm:pb-4 dark:bg-background"
             >
-              <div className="min-w-[1024px]">
-                {/* Header hàng cột phẳng, chữ xám nhẹ, không viền gồ ghề */}
+              <div className="w-full">
+                {/* Header cố định ngay dưới navbar (top-16), nền đặc để không lọt phần dòng phía dưới */}
                 <div
                   className={cn(
-                    'sticky top-0 z-20 grid items-center border-b border-border/60 bg-[#F9FAFB] px-5 py-2 text-xs font-normal text-muted-foreground dark:bg-background',
+                    'sticky top-16 z-20 grid items-center border-b border-border/70 bg-[#F9FAFB] px-4 py-2.5 text-xs font-normal text-muted-foreground sm:px-5 dark:bg-background',
                     desktopColumns
                   )}
                 >
@@ -503,22 +502,22 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                   <div className="text-right">Thao tác</div>
                 </div>
 
-                {/* Danh sách các card sự kiện bo tròn cách nhau (gap-2.5) */}
+                {/* Danh sách các card sự kiện bo tròn cách nhau 8px (gap-2) */}
                 <div
                   key={activeStatusTab}
-                  className="flex flex-col gap-3 mt-1 animate-in fade-in-50 duration-150"
+                  className="flex flex-col gap-2 pt-2 animate-in fade-in-50 duration-150"
                 >
                   {isLoading ? (
-                    <div className="flex flex-col gap-2.5 animate-pulse">
+                    <div className="flex flex-col gap-2 animate-pulse">
                       {[1, 2, 3, 4].map((i) => (
                         <div
                           key={i}
                           className={cn(
-                            'min-h-[104px] bg-white dark:bg-card border border-border/80 rounded-xl px-5 py-3.5 grid items-center shadow-2xs',
+                            'min-h-[88px] bg-white dark:bg-card border border-border/80 rounded-xl px-4 py-4 sm:px-5 grid items-center shadow-2xs',
                             desktopColumns
                           )}
                         >
-                          <div className="flex items-center gap-3 pr-4">
+                          <div className="flex items-center gap-3 pr-2">
                             <Skeleton className="h-10 w-10 rounded-xl shrink-0" />
                             <div className="space-y-1.5 flex-1 min-w-0">
                               <Skeleton className="h-4 w-3/4 rounded" />
@@ -526,14 +525,14 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                             </div>
                           </div>
                           <div className="space-y-1.5">
-                            <Skeleton className="h-3.5 w-40 rounded" />
-                            <Skeleton className="h-3 w-32 rounded" />
+                            <Skeleton className="h-4 w-40 rounded" />
+                            <Skeleton className="h-3.5 w-32 rounded" />
                           </div>
                           <div>
                             <Skeleton className="h-4 w-16 rounded" />
                           </div>
                           {activeStatusTab !== 'COMPLETED' && (
-                            <div className="flex justify-center">
+                            <div className="flex justify-start">
                               <Skeleton className="h-6 w-20 rounded-full" />
                             </div>
                           )}
@@ -559,38 +558,38 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                           key={evt.id}
                           onClick={() => onEventClick?.(evt.id)}
                           className={cn(
-                            'min-h-[104px] bg-white dark:bg-card border border-border/80 dark:border-border/60 rounded-xl shadow-2xs hover:shadow-xs hover:border-primary/40 transition-all px-5 py-3.5 grid items-center group cursor-pointer relative',
+                            'min-h-[88px] bg-white dark:bg-card border border-border/80 dark:border-border/60 rounded-xl shadow-2xs hover:shadow-xs hover:border-primary/40 transition-all px-4 py-4 sm:px-5 grid items-center group cursor-pointer relative',
                             desktopColumns
                           )}
                         >
-                          {/* Tên tối đa hai dòng; tooltip giữ đầy đủ tên sự kiện. */}
-                          <div className="min-w-0 pr-4">
+                          {/* Tên tối đa một hàng; nhấn để xem chi tiết, tooltip giữ đầy đủ tên sự kiện. */}
+                          <div className="min-w-0 pr-2">
                             <Tooltip content={displayName}>
                               <a
                                 href={managementEventUrl(evt)}
                                 onClick={(event) => openEventLink(event, evt.id)}
-                                className="line-clamp-2 break-words rounded-sm font-semibold text-foreground text-sm transition-colors leading-snug hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                className="block truncate rounded-sm font-semibold text-foreground text-sm transition-colors leading-5 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                               >
                                 {displayName}
                               </a>
                             </Tooltip>
-                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5">
-                              <span className="font-mono tracking-wide">{evt.code}</span>
-                              <span>·</span>
-                              <span className="truncate">{evt.eventTypeName}</span>
-                            </div>
+                            {evt.eventTypeName && (
+                              <div className="mt-1 truncate text-xs text-muted-foreground">
+                                {evt.eventTypeName}
+                              </div>
+                            )}
                           </div>
 
-                          {/* Cột 2: Thời gian & Địa điểm */}
-                          <div className="min-w-0 space-y-1 text-xs pr-4">
-                            <div className="flex items-center gap-1.5 text-foreground font-medium">
+                          {/* Cột 2: Ngày giờ (1 dòng) & Địa chỉ (tối đa 1 dòng) */}
+                          <div className="min-w-0 space-y-1 text-xs pr-2">
+                            <div className="flex items-center gap-1.5 leading-5 text-foreground font-medium">
                               <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                              <span>{eventTime}</span>
+                              <span className="truncate">{eventTime}</span>
                             </div>
-                            <div className="flex items-start gap-1.5 text-muted-foreground">
-                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            <div className="flex items-center gap-1.5 leading-5 text-muted-foreground">
+                              <MapPin className="h-3.5 w-3.5 shrink-0" />
                               <Tooltip content={evt.location}>
-                                <span className="line-clamp-2 break-words leading-snug">
+                                <span className="min-w-0 flex-1 truncate">
                                   {evt.location}
                                 </span>
                               </Tooltip>
@@ -598,13 +597,15 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
                           </div>
 
                           {/* Tổng số đăng ký và cơ cấu Nam/Nữ */}
-                          <div className="text-[11px] pr-2">
+                          <div className="text-xs leading-5 pr-1">
                             <EventRegistrationTotals event={evt} />
                           </div>
 
-                          {/* Cột 4: Trạng thái (chấm màu nhỏ + chữ; ẨN khi đang ở tab "Đã kết thúc") */}
+                          {/* Cột 4: Trạng thái (ẨN khi đang ở tab "Đã kết thúc") */}
                           {activeStatusTab !== 'COMPLETED' && (
-                            <div className="flex justify-start text-left">{renderStatus(evt)}</div>
+                            <div className="flex justify-start text-left">
+                              {renderStatus(evt)}
+                            </div>
                           )}
 
                           {/* Cột 5: Thao tác */}
@@ -653,10 +654,10 @@ export const FanpageEventListView: React.FC<FanpageEventListViewProps> = ({
             <div
               key={`mobile-${activeStatusTab}`}
               ref={tableRef}
-              className="flex flex-col gap-2.5 animate-in fade-in-50 duration-150"
+              className="flex flex-col gap-2 animate-in fade-in-50 duration-150"
             >
               {isLoading ? (
-                <div className="flex flex-col gap-2.5 animate-pulse">
+                <div className="flex flex-col gap-2 animate-pulse">
                   {[1, 2, 3].map((i) => (
                     <div
                       key={i}

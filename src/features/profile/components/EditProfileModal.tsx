@@ -1,11 +1,18 @@
 import { Tooltip } from '@/components/ui/tooltip'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   X,
   User,
   Phone,
-  Image as ImageIcon,
-  Upload,
   Loader2,
   AlertCircle,
   Camera,
@@ -101,7 +108,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       />
 
       {/* Modal Dialog */}
-      <div className="student-responsive-dialog relative w-full max-w-lg rounded-xl border border-border bg-card p-6 sm:p-7 shadow-2xl z-10 max-h-[calc(100dvh-1.5rem)] overflow-y-auto flex flex-col gap-5 custom-scrollbar">
+      <div className="student-responsive-dialog relative w-full max-w-lg rounded-xl border border-border bg-white dark:bg-card p-6 sm:p-7 shadow-2xl z-10 max-h-[calc(100dvh-1.5rem)] overflow-y-auto flex flex-col gap-5 custom-scrollbar">
         <div className="flex items-center justify-between pb-3 border-b border-border">
           <h2 className="text-lg font-semibold text-[#111827] dark:text-foreground">
             Cập nhật hồ sơ sinh viên
@@ -156,40 +163,15 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                   type="button"
                   onClick={triggerUpload}
                   disabled={isUploadingAvatar}
+                  aria-label="Đổi ảnh đại diện"
                   className="absolute -bottom-1 -right-1 h-6 w-6 rounded-full bg-[#1B365D] hover:bg-[#1B4B8A] dark:bg-primary dark:hover:bg-primary/90 text-white flex items-center justify-center shadow-sm cursor-pointer transition-colors border border-background"
                 >
                   <Camera className="h-3 w-3" />
                 </button>
               </div>
-
-              <div className="flex-1 min-w-0 flex flex-col gap-2">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={triggerUpload}
-                    disabled={isUploadingAvatar}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/20 transition-colors cursor-pointer"
-                  >
-                    {isUploadingAvatar ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Upload className="h-3.5 w-3.5" />
-                    )}
-                    <span>Tải ảnh từ máy (Cloudinary)</span>
-                  </button>
-                </div>
-
-                <div className="relative">
-                  <input
-                    type="url"
-                    placeholder="Hoặc nhập link URL ảnh..."
-                    value={formData.avatarUrl || ''}
-                    onChange={(e) => setFormData({ ...formData, avatarUrl: e.target.value })}
-                    className="w-full h-8 rounded-lg border border-border bg-background px-3 pl-8 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/20"
-                  />
-                  <ImageIcon className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
-                </div>
-              </div>
+              <span className="text-xs text-muted-foreground">
+                Nhấn vào ảnh hoặc biểu tượng máy ảnh để đổi ảnh đại diện.
+              </span>
             </div>
 
             {uploadError && (
@@ -202,14 +184,13 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
           {/* Họ và tên */}
           <div>
-            <label className="block text-xs font-medium text-[#6B7280] dark:text-muted-foreground mb-1">
+            <Label className="block text-xs font-medium text-[#6B7280] dark:text-muted-foreground mb-1">
               Họ và tên
-            </label>
-            <input
+            </Label>
+            <Input
               type="text"
               value={formData.fullName}
               onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-              className="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
               required
             />
           </div>
@@ -217,16 +198,16 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Số điện thoại */}
             <div>
-              <label className="block text-xs font-medium text-[#6B7280] dark:text-muted-foreground mb-1">
+              <Label className="block text-xs font-medium text-[#6B7280] dark:text-muted-foreground mb-1">
                 Số điện thoại cá nhân
-              </label>
+              </Label>
               <div className="relative">
-                <input
+                <Input
                   type="tel"
                   placeholder="VD: 0912345678"
                   value={formData.phoneNumber}
                   onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
-                  className="w-full h-10 rounded-lg border border-border bg-background px-3 pl-9 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="pl-9"
                 />
                 <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               </div>
@@ -234,20 +215,24 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
             {/* Giới tính */}
             <div>
-              <label className="block text-xs font-medium text-[#6B7280] dark:text-muted-foreground mb-1">
+              <Label className="block text-xs font-medium text-[#6B7280] dark:text-muted-foreground mb-1">
                 Giới tính
-              </label>
-              <select
-                value={formData.gender}
-                onChange={(e) =>
-                  setFormData({ ...formData, gender: e.target.value as 'Nam' | 'Nữ' | 'Khác' })
+              </Label>
+              <Select
+                value={formData.gender || ''}
+                onValueChange={(value) =>
+                  setFormData({ ...formData, gender: value as StudentProfile['gender'] })
                 }
-                className="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
               >
-                <option value="Nam">Nam</option>
-                <option value="Nữ">Nữ</option>
-                <option value="Khác">Khác</option>
-              </select>
+                <SelectTrigger aria-label="Giới tính">
+                  <SelectValue placeholder="Chọn giới tính" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Nam">Nam</SelectItem>
+                  <SelectItem value="Nữ">Nữ</SelectItem>
+                  <SelectItem value="Khác">Khác</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -255,8 +240,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
           <div className="rounded-lg bg-[#EFF5FC] dark:bg-[#162E4F]/60 border border-[#DBEAFE] dark:border-[#1E40AF]/40 p-3.5 text-xs text-[#1E40AF] dark:text-[#93C5FD] flex flex-col gap-1">
             <span className="font-semibold">Thông tin học vụ đồng bộ từ hệ thống:</span>
             <span>
-              MSSV: <strong>{profile.studentId || 'Chưa cập nhật'}</strong> — Lớp:{' '}
-              <strong>{profile.classId || 'Chưa cập nhật'}</strong> —{' '}
+              MSSV: <strong>{profile.studentId || 'Chưa cập nhật'}</strong> —{' '}
               {profile.major || 'Chưa cập nhật'}
             </span>
           </div>

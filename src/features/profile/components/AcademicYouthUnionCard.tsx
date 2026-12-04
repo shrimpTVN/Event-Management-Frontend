@@ -1,5 +1,7 @@
 import { EducationFields } from '@/shared/components/EducationFields'
-import React from 'react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import React, { useId } from 'react'
 import type { StudentProfile } from '../types/profile.types'
 
 interface AcademicYouthUnionCardProps {
@@ -15,10 +17,13 @@ export const AcademicYouthUnionCard: React.FC<AcademicYouthUnionCardProps> = ({
   formData,
   onChange,
 }) => {
+  const mssvId = useId()
+  const cohortId = useId()
+
   return (
     <div
       data-editing={isEditing}
-      className="student-profile-section w-full max-w-[1112px] rounded-xl border border-border bg-card p-6 sm:p-7 shadow-sm flex flex-col gap-5 transition-all"
+      className="student-profile-section w-full max-w-[1112px] rounded-xl border border-border bg-white dark:bg-card p-6 sm:p-7 shadow-sm flex flex-col gap-5 transition-all"
     >
       {/* Card Section Header */}
       <div className="flex items-center justify-between">
@@ -32,20 +37,24 @@ export const AcademicYouthUnionCard: React.FC<AcademicYouthUnionCardProps> = ({
         )}
       </div>
 
-      {/* Fields Stack: 3 Rows separated by 24px */}
+      {/* Fields Stack */}
       <div className="flex flex-col gap-6">
         {/* Row 1: MSSV & Khóa */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5">
+            <Label
+              htmlFor={isEditing ? mssvId : undefined}
+              className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5"
+            >
               MSSV
-            </label>
+            </Label>
             {isEditing ? (
-              <input
+              <Input
+                id={mssvId}
                 type="text"
                 value={profile.studentId}
                 disabled
-                className="w-full h-10 rounded-lg border border-border bg-muted/50 px-3 text-sm text-muted-foreground cursor-not-allowed select-none"
+                className="bg-muted/50 text-muted-foreground select-none"
               />
             ) : (
               <span className="text-base font-normal text-[#111827] dark:text-foreground leading-6">
@@ -55,15 +64,19 @@ export const AcademicYouthUnionCard: React.FC<AcademicYouthUnionCardProps> = ({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5">
+            <Label
+              htmlFor={isEditing ? cohortId : undefined}
+              className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5"
+            >
               Khóa
-            </label>
+            </Label>
             {isEditing ? (
-              <input
+              <Input
+                id={cohortId}
                 type="text"
                 value={formData?.cohort ?? profile.cohort}
                 disabled
-                className="w-full h-10 rounded-lg border border-border bg-muted/50 px-3 text-sm text-muted-foreground cursor-not-allowed select-none"
+                className="bg-muted/50 text-muted-foreground select-none"
               />
             ) : (
               <span className="text-base font-normal text-[#111827] dark:text-foreground leading-6">
@@ -71,26 +84,6 @@ export const AcademicYouthUnionCard: React.FC<AcademicYouthUnionCardProps> = ({
               </span>
             )}
           </div>
-        </div>
-
-        {/* Row 2: Lớp sinh hoạt (Full width) */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5">
-            Lớp sinh hoạt
-          </label>
-          {isEditing ? (
-            <input
-              type="text"
-              value={formData?.classId ?? ''}
-              onChange={(e) => onChange?.({ classId: e.target.value })}
-              placeholder="VD: DI2396A1"
-              className="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
-            />
-          ) : (
-            <span className="text-base font-normal text-[#111827] dark:text-foreground leading-6">
-              {profile.classId || 'Chưa cập nhật'}
-            </span>
-          )}
         </div>
 
         {isEditing && formData ? (
@@ -111,14 +104,22 @@ export const AcademicYouthUnionCard: React.FC<AcademicYouthUnionCardProps> = ({
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <div className="flex flex-col gap-2">
-              <span className="text-sm text-muted-foreground">Khoa / Trường</span>
-              <span>{profile.faculty || 'Chưa cập nhật'}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5">
+                Khoa / Trường
+              </span>
+              <span className="text-base font-normal text-[#111827] dark:text-foreground leading-6">
+                {profile.faculty || 'Chưa cập nhật'}
+              </span>
             </div>
-            <div className="flex flex-col gap-2">
-              <span className="text-sm text-muted-foreground">Ngành học</span>
-              <span>{profile.major || 'Chưa cập nhật'}</span>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-medium text-[#6B7280] dark:text-muted-foreground leading-5">
+                Ngành học
+              </span>
+              <span className="text-base font-normal text-[#111827] dark:text-foreground leading-6">
+                {profile.major || 'Chưa cập nhật'}
+              </span>
             </div>
           </div>
         )}

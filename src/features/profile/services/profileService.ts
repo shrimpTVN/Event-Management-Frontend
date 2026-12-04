@@ -8,12 +8,14 @@ export function mapBackendProfileToStudentProfile(rawDto: any): StudentProfile {
     rawDto.studentProfile && typeof rawDto.studentProfile === 'object'
       ? rawDto.studentProfile
       : {}
-  const staffPart =
+  const rawStaff =
     rawDto.fanpageAdminProfile && typeof rawDto.fanpageAdminProfile === 'object'
       ? rawDto.fanpageAdminProfile
       : rawDto.staffProfile && typeof rawDto.staffProfile === 'object'
         ? rawDto.staffProfile
-        : {}
+        : null
+  const staffPart = rawStaff || {}
+  const hasStaffProfile = Boolean(rawStaff || rawDto.staffId || rawDto.orgName || rawDto.title)
   const dto = {
     ...rawDto,
     ...staffPart,
@@ -43,6 +45,7 @@ export function mapBackendProfileToStudentProfile(rawDto: any): StudentProfile {
     schoolId: dto.schoolId ?? undefined,
     associationId: dto.associationId ?? undefined,
     roles: dto.roles || (dto.role ? [dto.role] : undefined),
+    hasStaffProfile,
     staffId: dto.staffId || '',
     orgName: dto.orgName || '',
     title: dto.title || '',

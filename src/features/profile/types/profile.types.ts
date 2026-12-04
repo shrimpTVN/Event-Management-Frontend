@@ -3,7 +3,7 @@ export interface StudentProfile {
   fullName: string
   status: 'Đang học' | 'Đã tốt nghiệp' | 'Tạm nghỉ'
   studentId: string // e.g. B2009234 or B2303827
-  classId: string // e.g. DI2096A1 or DI2496A1
+  classId?: string // optional legacy field
   cohort: string // e.g. K50 (2024 - 2028)
   dateOfBirth: string // e.g. 23 Tháng 9, 2002
   gender: 'Nam' | 'Nữ' | 'Khác' | ''
@@ -21,6 +21,7 @@ export interface StudentProfile {
   schoolId?: number
   associationId?: number
   roles?: string[]
+  hasStaffProfile?: boolean
   staffId?: string
   orgName?: string
   title?: string

@@ -36,6 +36,7 @@ describe('real personal profile data', () => {
       phoneNumber: '',
       studentId: '',
       faculty: '',
+      hasStaffProfile: false,
     })
   })
   it('maps staff fields independently from student identifiers and faculties', () => {
@@ -53,6 +54,7 @@ describe('real personal profile data', () => {
       orgName: 'Trường CTU',
       studentId: 'B2300000',
       faculty: 'Khoa A',
+      hasStaffProfile: true,
     })
   })
   it('preserves actual academic identifiers and existing name parts when updating', async () => {
@@ -156,6 +158,7 @@ describe('real personal profile data', () => {
       title: 'Chủ nhiệm',
       phoneNumber: '0901234567',
       roles: ['STUDENT', 'FANPAGE_ADMIN'],
+      hasStaffProfile: true,
     })
   })
 })

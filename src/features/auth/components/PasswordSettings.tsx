@@ -100,7 +100,7 @@ export function PasswordSettings() {
   }
   return (
     <section
-      className="flex flex-col gap-4 rounded-xl border border-border bg-background p-5 sm:p-6"
+      className="flex flex-col gap-4 rounded-xl border border-border bg-white dark:bg-card p-6 sm:p-7 shadow-sm"
       aria-label="Bảo mật tài khoản"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
