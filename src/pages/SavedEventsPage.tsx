@@ -1,3 +1,5 @@
+import { notify } from '@/shared/lib/notify'
+import { useEventRegistrationCounts } from '@/features/events/hooks/useEventRegistrationCounts'
 import React, { useEffect, useRef, useState } from 'react'
 import './SavedEventsPage.css'
 import { Link } from 'react-router-dom'
@@ -24,8 +26,6 @@ export const SavedEventsPage: React.FC = () => {
   const mobileSearch = useMobilePageSearch()
   const [desktopQuery, setDesktopQuery] = useState('')
   const query = mobileSearch.active ? mobileSearch.query : desktopQuery
-  const [notificationMessage, setNotificationMessage] = useState<string | null>(null)
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scrollTimers = useRef(new Map<HTMLElement, ReturnType<typeof setTimeout>>())
   const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const target = event.target
@@ -44,7 +44,6 @@ export const SavedEventsPage: React.FC = () => {
   useEffect(() => {
     const timers = scrollTimers.current
     return () => {
-      if (toastTimer.current) clearTimeout(toastTimer.current)
       timers.forEach((timer, target) => {
         clearTimeout(timer)
         delete target.dataset.scrolling
@@ -64,11 +63,6 @@ export const SavedEventsPage: React.FC = () => {
     enabled: isAuthenticated,
   })
 
-  const showToast = (message: string) => {
-    if (toastTimer.current) clearTimeout(toastTimer.current)
-    setNotificationMessage(message)
-    toastTimer.current = setTimeout(() => setNotificationMessage(null), 3000)
-  }
   const visibleEvents = savedEvents.filter((event) =>
     matchesPageSearch(
       query,
@@ -78,6 +72,7 @@ export const SavedEventsPage: React.FC = () => {
       event.location?.address
     )
   )
+  const countedEvents = useEventRegistrationCounts(visibleEvents)
   const clearSearch = () => {
     setDesktopQuery('')
     mobileSearch.setQuery?.('')
@@ -91,12 +86,12 @@ export const SavedEventsPage: React.FC = () => {
 
     try {
       await eventService.unstoreEvent(eventId)
-      showToast('Đã bỏ lưu sự kiện')
+      notify.success('Đã bỏ lưu sự kiện', `save-event:${eventId}`)
       queryClient.invalidateQueries({ queryKey: ['events', 'stored'] })
       queryClient.invalidateQueries({ queryKey: ['events', 'feed'] })
     } catch {
       queryClient.invalidateQueries({ queryKey: ['events', 'stored'] })
-      showToast('Có lỗi xảy ra khi cập nhật trạng thái lưu')
+      notify.error('Không thể bỏ lưu sự kiện. Vui lòng thử lại.', `save-event:${eventId}`)
     }
   }
 
@@ -107,14 +102,12 @@ export const SavedEventsPage: React.FC = () => {
           ? {
               ...evt,
               isRegistered: true,
-              registeredCount: (evt.registeredCount || 0) + 1,
             }
           : evt
       )
     )
     queryClient.invalidateQueries({ queryKey: ['events'] })
     queryClient.invalidateQueries({ queryKey: ['registrations'] })
-    showToast('Đăng ký tham gia sự kiện thành công!')
   }
 
   const handleCancelRegister = (eventId: string) => {
@@ -124,7 +117,6 @@ export const SavedEventsPage: React.FC = () => {
           ? {
               ...evt,
               isRegistered: false,
-              registeredCount: Math.max(0, (evt.registeredCount || 1) - 1),
             }
           : evt
       )
@@ -138,16 +130,6 @@ export const SavedEventsPage: React.FC = () => {
       onScrollCapture={handleScroll}
       className="saved-events-page flex h-full w-full flex-col overflow-hidden bg-muted/40 dark:bg-background"
     >
-      {/* Toast Notification */}
-      {notificationMessage && (
-        <div
-          role="status"
-          className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 rounded-lg bg-foreground px-4 py-3 text-sm text-background shadow-lg sm:inset-x-auto sm:right-6 sm:max-w-sm"
-        >
-          {notificationMessage}
-        </div>
-      )}
-
       {/* Main 3-Column Responsive Container (Matching HomePage & Student layout) */}
       <div className="flex min-h-0 w-full flex-1 justify-between gap-4 overflow-hidden px-0 md:px-6 xl:gap-6">
         {/* Left Column: Fixed Navigation Sidebar */}
@@ -237,7 +219,7 @@ export const SavedEventsPage: React.FC = () => {
               </div>
             ) : visibleEvents.length > 0 ? (
               <div className="student-post-feed flex min-w-0 flex-col gap-4">
-                {visibleEvents.map((event) => (
+                {countedEvents.map((event) => (
                   <EventFeedCard
                     key={event.id}
                     event={{ ...event, isSaved: true }}

@@ -67,7 +67,11 @@ export const studentProfileSchema = z.object({
     .refine((val) => val.split(/\s+/).length >= 2, {
       message: 'Vui lòng nhập đầy đủ họ và tên',
     }),
-  studentId: z.string().trim().min(3, 'Mã sinh viên không được để trống'),
+  studentId: z
+    .string()
+    .trim()
+    .min(3, 'Mã sinh viên không được để trống')
+    .max(50, 'Mã sinh viên không được vượt quá 50 ký tự'),
   gender: z.enum(['MALE', 'FEMALE'], {
     message: 'Vui lòng chọn giới tính',
   }),

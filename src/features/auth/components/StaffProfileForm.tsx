@@ -177,7 +177,7 @@ export const StaffProfileForm: React.FC<{ forFanpageRegistration?: boolean }> = 
   const canSubmit = !isCheckingProfile && !identityError && (!studentAccount || Boolean(studentId))
   const redirect = forFanpageRegistration
     ? '/register/fanpage'
-    : sanitizeRedirectPath(searchParams.get('redirect'), '/staff/fanpages')
+    : sanitizeRedirectPath(searchParams.get('redirect'), '/my-fanpages')
 
   const {
     register,

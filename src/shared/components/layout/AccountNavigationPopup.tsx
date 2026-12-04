@@ -324,13 +324,13 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
     if (onProfileClick) {
       onProfileClick()
     } else {
-      navigate(isSuperAdmin ? '/admin' : isStaff ? '/staff/fanpages' : '/profile')
+      navigate(isSuperAdmin ? '/admin' : isStaff ? '/my-fanpages' : '/profile')
     }
   }
 
   const handleViewAllPages = () => {
     onClose()
-    navigate('/staff/fanpages')
+    navigate('/my-fanpages')
   }
 
   if (accountPicker && isSuperAdmin) {
@@ -633,7 +633,7 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
           TRƯỜNG HỢP 1: ĐANG Ở TRONG KHÔNG GIAN FANPAGE WORKSPACE
           - Hiển thị thông tin Fanpage hiện tại đang dùng ở trên cùng
           - Nếu là sinh viên: Nút chuyển lại tài khoản sinh viên có avatar tròn và mũi tên chuyển đổi, click quay lại trang chủ sinh viên '/'
-          - Nếu là cán bộ: Nút quay lại Trung tâm quản lý Fanpage '/staff/fanpages'
+          - Nếu là cán bộ: Nút quay lại Trung tâm quản lý Fanpage '/my-fanpages'
           - Danh sách các fanpage khác có thể chuyển đổi
          ========================================================================= */}
       {isFanpageWorkspace ? (

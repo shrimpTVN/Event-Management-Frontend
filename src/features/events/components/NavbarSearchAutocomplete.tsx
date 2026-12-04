@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Calendar, Building2, Clock, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useAuthStore } from '@/features/auth/store/authStore'
 import { eventService } from '../services/eventService'
 import { fanpageSearchService } from '@/features/fanpage/services/fanpageSearchService'
 
@@ -36,9 +37,7 @@ function writeRecentSearches(items: string[]): void {
 function saveRecentSearch(term: string): string[] {
   const clean = term.trim()
   if (!clean) return readRecentSearches()
-  const existing = readRecentSearches().filter(
-    (item) => item.toLowerCase() !== clean.toLowerCase()
-  )
+  const existing = readRecentSearches().filter((item) => item.toLowerCase() !== clean.toLowerCase())
   const next = [clean, ...existing].slice(0, MAX_RECENT_SEARCHES)
   writeRecentSearches(next)
   return next
@@ -66,9 +65,13 @@ interface Suggestion {
 export function NavbarSearchAutocomplete({
   mobile = false,
   autoFocus = false,
+  editing,
+  onEditingChange,
 }: {
   mobile?: boolean
   autoFocus?: boolean
+  editing?: boolean
+  onEditingChange?: (editing: boolean) => void
 }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -79,7 +82,13 @@ export function NavbarSearchAutocomplete({
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [open, setOpen] = useState(false)
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = mobile && editing !== undefined ? editing : localOpen
+  const setOpen = (value: boolean) => {
+    setLocalOpen(value)
+    onEditingChange?.(value)
+  }
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
   const [active, setActive] = useState(-1)
   const [composing, setComposing] = useState(false)
   const container = useRef<HTMLDivElement>(null)
@@ -92,15 +101,26 @@ export function NavbarSearchAutocomplete({
     setActive(-1)
   }, [keyword])
   useEffect(() => {
-    if (autoFocus) input.current?.focus()
+    if (autoFocus) {
+      input.current?.focus()
+      setOpen(true)
+    }
   }, [autoFocus])
   useEffect(() => {
+    if (mobile && !open) {
+      setQuery(keyword)
+      setLoading(false)
+      setActive(-1)
+    }
+  }, [mobile, open, keyword])
+  useEffect(() => {
+    if (mobile) return
     const outside = (event: MouseEvent) => {
       if (!container.current?.contains(event.target as Node)) setOpen(false)
     }
     document.addEventListener('mousedown', outside)
     return () => document.removeEventListener('mousedown', outside)
-  }, [])
+  }, [mobile])
   useEffect(() => {
     if (!open || !query.trim() || composing) return
     let cancelled = false
@@ -187,7 +207,9 @@ export function NavbarSearchAutocomplete({
     const currentFromIdx =
       typeof window.history.state?.idx === 'number' ? window.history.state.idx : undefined
     const nextState = onSearchPage
-      ? location.state
+      ? mobile
+        ? { ...location.state, focusSearch: false }
+        : location.state
       : { from: `${location.pathname}${location.search}`, fromIdx: currentFromIdx }
     const shouldReplace = mobile && onSearchPage
     if (shouldReplace || nextState != null) {
@@ -197,12 +219,25 @@ export function NavbarSearchAutocomplete({
     }
   }
   const select = (item: Suggestion) => {
+    setRecentSearches(saveRecentSearch(query.trim()))
+    input.current?.blur()
     setOpen(false)
     navigate(`/${item.kind === 'event' ? 'events' : 'fanpage'}/${item.id}`)
   }
   const hasQuery = Boolean(query.trim())
   const expanded = open && hasQuery
-  const showRecentPanel = open && !hasQuery && recentSearches.length > 0
+  const showRecentPanel = open && !hasQuery && (mobile || recentSearches.length > 0)
+  const panelClass = mobile
+    ? 'fixed inset-x-0 bottom-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-50 overflow-y-auto overscroll-contain bg-background px-2 pb-[max(16px,env(safe-area-inset-bottom))] text-left'
+    : 'absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-border bg-background text-left shadow-lg'
+  const quickSearch = (search: string) => {
+    setOpen(false)
+    input.current?.blur()
+    navigate(`/search?${search}`, {
+      replace: true,
+      state: { ...location.state, focusSearch: false },
+    })
+  }
   return (
     <div
       ref={container}
@@ -248,7 +283,7 @@ export function NavbarSearchAutocomplete({
             if (query.trim()) {
               setOpen(true)
               setLoading(true)
-            } else if (readRecentSearches().length > 0) {
+            } else if (mobile || readRecentSearches().length > 0) {
               setOpen(true)
             }
           }}
@@ -257,6 +292,7 @@ export function NavbarSearchAutocomplete({
           onKeyDown={(event) => {
             if (event.key === 'Escape' || event.key === 'Tab') {
               setOpen(false)
+              if (event.key === 'Escape') input.current?.blur()
               setActive(-1)
             }
             if (composing || event.nativeEvent.isComposing) return
@@ -288,7 +324,7 @@ export function NavbarSearchAutocomplete({
             onClick={() => {
               setQuery('')
               setSuggestions([])
-              setOpen(readRecentSearches().length > 0)
+              setOpen(mobile || readRecentSearches().length > 0)
               setActive(-1)
               input.current?.focus()
             }}
@@ -308,52 +344,96 @@ export function NavbarSearchAutocomplete({
         )}
       </form>
       {showRecentPanel && (
-        <div className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-border bg-background text-left shadow-lg">
-          <div className="flex items-center justify-between px-3 pt-2.5 pb-1">
-            <span className="text-xs font-medium text-muted-foreground">Tìm kiếm gần đây</span>
-            <button
-              type="button"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                setRecentSearches(clearRecentSearches())
-                setOpen(false)
-              }}
-              className="text-xs font-medium text-primary hover:underline cursor-pointer"
-            >
-              Xóa lịch sử
-            </button>
-          </div>
-          <div className="p-1.5 flex flex-col gap-0.5">
-            {recentSearches.map((term) => (
-              <div
-                key={term}
-                className="group flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-muted/70 transition-colors"
-              >
-                <button
+        <div className={panelClass}>
+          {recentSearches.length > 0 && (
+            <>
+              <div className="flex items-center justify-between px-3 pt-2.5 pb-1">
+                <span className="text-xs font-medium text-muted-foreground">Tìm kiếm gần đây</span>
+                <Button
                   type="button"
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => submit(term)}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-sm text-foreground cursor-pointer"
+                  onClick={() => {
+                    setRecentSearches(clearRecentSearches())
+                    if (!mobile) setOpen(false)
+                  }}
+                  variant="ghost"
+                  className="h-10 px-2 text-xs font-medium text-primary hover:underline cursor-pointer"
                 >
-                  <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{term}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Xóa từ khóa gần đây ${term}`}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => setRecentSearches(removeRecentSearch(term))}
-                  className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+                  Xóa lịch sử
+                </Button>
               </div>
-            ))}
-          </div>
+              <div className="p-1.5 flex flex-col gap-0.5">
+                {recentSearches.map((term) => (
+                  <div
+                    key={term}
+                    className="group flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-muted/70 transition-colors"
+                  >
+                    <Button
+                      variant="ghost"
+                      type="button"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => submit(term)}
+                      className="h-11 min-w-0 flex-1 justify-start gap-2.5 px-0 text-left text-sm text-foreground cursor-pointer"
+                    >
+                      <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{term}</span>
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      type="button"
+                      aria-label={`Xóa từ khóa gần đây ${term}`}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => setRecentSearches(removeRecentSearch(term))}
+                      className="h-11 w-11 shrink-0 p-0 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {mobile && (
+            <section className="flex flex-col gap-2 px-3 pt-4" aria-label="Khám phá nhanh">
+              <h2 className="text-sm font-semibold">Khám phá nhanh</h2>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  className="h-10 rounded-lg"
+                  onClick={() => quickSearch('tab=events&status=PUBLISHED&sort=UPCOMING_SOON')}
+                >
+                  Sắp diễn ra
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-10 rounded-lg"
+                  onClick={() => quickSearch('tab=events&status=OPEN_REGISTRATION')}
+                >
+                  Đang mở đăng ký
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-10 rounded-lg"
+                  onClick={() => quickSearch('tab=fanpages')}
+                >
+                  Khám phá Fanpage
+                </Button>
+                {isAuthenticated && (
+                  <Button
+                    variant="outline"
+                    className="h-10 rounded-lg"
+                    onClick={() => quickSearch('tab=fanpages&pageFollowing=yes')}
+                  >
+                    Fanpage đã theo dõi
+                  </Button>
+                )}
+              </div>
+            </section>
+          )}
         </div>
       )}
       {expanded && (
-        <div className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-border bg-background text-left shadow-lg">
+        <div className={panelClass}>
           {loading ? (
             <p role="status" className="p-4 text-sm text-muted-foreground">
               Đang tìm kiếm…
@@ -364,7 +444,7 @@ export function NavbarSearchAutocomplete({
                 id={listId}
                 role="listbox"
                 aria-label="Gợi ý tìm kiếm"
-                className="max-h-[min(60dvh,420px)] overflow-y-auto p-2"
+                className={mobile ? 'p-2' : 'max-h-[min(60dvh,420px)] overflow-y-auto p-2'}
               >
                 {(['event', 'fanpage'] as const).map((kind) => (
                   <div
@@ -439,7 +519,7 @@ export function NavbarSearchAutocomplete({
           <Button
             variant="ghost"
             className="h-auto min-h-11 w-full justify-start whitespace-normal rounded-none border-t border-border px-4 py-3 text-sm text-primary"
-            onClick={submit}
+            onClick={() => submit()}
           >
             Xem tất cả kết quả cho “{query.trim()}”
           </Button>

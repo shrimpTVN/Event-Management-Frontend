@@ -136,7 +136,7 @@ it('asks before leaving a changed draft and lets the user keep editing', async (
     <MemoryRouter>
       <Routes>
         <Route path="/" element={<FanpageRegistrationForm />} />
-        <Route path="/staff/fanpages" element={<h1>Trang fanpage của bạn</h1>} />
+        <Route path="/my-fanpages" element={<h1>Trang fanpage của bạn</h1>} />
       </Routes>
     </MemoryRouter>
   )
@@ -158,7 +158,7 @@ it('returns directly when the draft is untouched', () => {
     <MemoryRouter>
       <Routes>
         <Route path="/" element={<FanpageRegistrationForm />} />
-        <Route path="/staff/fanpages" element={<h1>Trang fanpage của bạn</h1>} />
+        <Route path="/my-fanpages" element={<h1>Trang fanpage của bạn</h1>} />
       </Routes>
     </MemoryRouter>
   )

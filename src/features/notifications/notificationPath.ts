@@ -11,6 +11,7 @@ const ADMIN_ROUTE_PREFIXES = [
   '/fanpage/admin',
   '/fanpage/manage',
   '/admin/fanpage',
+  '/my-fanpages',
   '/staff/fanpages',
 ]
 
@@ -41,16 +42,16 @@ export function notificationPath(
       type === 'FANPAGE_ADMIN_APPOINTED'
     ) {
       const target = numericId || resolvedFanpageId
-      return target ? `/fanpage/workspace?fanpageId=${target}&tab=members` : '/staff/fanpages'
+      return target ? `/fanpage/workspace?fanpageId=${target}&tab=members` : '/my-fanpages'
     }
 
     if (type === 'FANPAGE_APPROVED') {
       const target = numericId || resolvedFanpageId
-      return target ? `/fanpage/workspace?fanpageId=${target}` : '/staff/fanpages'
+      return target ? `/fanpage/workspace?fanpageId=${target}` : '/my-fanpages'
     }
 
     if (type === 'FANPAGE_REJECTED') {
-      return '/staff/fanpages'
+      return '/my-fanpages'
     }
 
     if (type === 'EVENT_CREATED' || type === 'EVENT_CHECKOUT_AWARDED') {
@@ -61,13 +62,13 @@ export function notificationPath(
       if (resolvedFanpageId) {
         return `/fanpage/workspace?fanpageId=${resolvedFanpageId}&tab=events`
       }
-      return '/staff/fanpages'
+      return '/my-fanpages'
     }
 
     if (type === 'EVENT_ABSENCE_ALERT') {
       return resolvedFanpageId
         ? `/fanpage/workspace?fanpageId=${resolvedFanpageId}&tab=overview`
-        : '/staff/fanpages'
+        : '/my-fanpages'
     }
 
     if (rawUrl) {
@@ -77,7 +78,7 @@ export function notificationPath(
       if (numericId || resolvedFanpageId) {
         return `/fanpage/workspace?fanpageId=${numericId || resolvedFanpageId}`
       }
-      return '/staff/fanpages'
+      return '/my-fanpages'
     }
 
     return null
@@ -103,7 +104,7 @@ export function notificationPath(
       case 'FANPAGE_INVITATION_REJECTED':
         return `/fanpage/workspace?fanpageId=${numericId}&tab=members`
       case 'FANPAGE_REJECTED':
-        return '/staff/fanpages'
+        return '/my-fanpages'
       default: {
         const text = `${item.title || ''} ${item.message || ''}`
         const isEvent =
@@ -127,16 +128,16 @@ export function notificationPath(
       return '/history'
     case 'FANPAGE_APPROVED':
     case 'FANPAGE_ADMIN_APPOINTED':
-      return resolvedFanpageId ? `/fanpage/workspace?fanpageId=${resolvedFanpageId}` : '/staff/fanpages'
+      return resolvedFanpageId ? `/fanpage/workspace?fanpageId=${resolvedFanpageId}` : '/my-fanpages'
     case 'FANPAGE_INVITATION_ACCEPTED':
     case 'FANPAGE_INVITATION_REJECTED':
       return resolvedFanpageId
         ? `/fanpage/workspace?fanpageId=${resolvedFanpageId}&tab=members`
-        : '/staff/fanpages'
+        : '/my-fanpages'
     case 'FANPAGE_MEMBER_INVITED':
       return resolvedFanpageId ? `/fanpage/${resolvedFanpageId}` : null
     case 'FANPAGE_REJECTED':
-      return '/staff/fanpages'
+      return '/my-fanpages'
     case 'EVENT_CREATED':
       return resolvedFanpageId ? `/fanpage/${resolvedFanpageId}` : '/'
     default: {

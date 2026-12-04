@@ -97,7 +97,7 @@ describe('AccountNavigationPopup', () => {
     expect(screen.queryByText('Đơn vị 4')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Xem tất cả fanpage' }))
     expect(onClose).toHaveBeenCalledOnce()
-    expect(screen.getByTestId('location')).toHaveTextContent('/staff/fanpages:')
+    expect(screen.getByTestId('location')).toHaveTextContent('/my-fanpages:')
   })
 
   it('correctly extracts standard MSSV (e.g. B2303827) even if user has prefix LOCB2303827', () => {

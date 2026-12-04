@@ -44,14 +44,25 @@ it('blocks direct-link self attendance when the event requires organizer attenda
   expect(screen.getByRole('button', { name: 'Điểm danh đầu buổi' })).toBeDisabled()
   expect(screen.queryByLabelText('Tải ảnh minh chứng')).not.toBeInTheDocument()
 })
-it('derives checkout from SELF_CHECKED_IN and allows submission without an optional photo', async () => {
+it('derives checkout from SELF_CHECKED_IN and requires an uploaded photo before confirming', async () => {
+  vi.mocked(mediaService.uploadImage).mockResolvedValue('https://example.com/proof.jpg')
   show(true, 'SELF_CHECKED_IN')
   fireEvent.click(await screen.findByRole('button', { name: 'Điểm danh cuối buổi' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận điểm danh' }))
+  const submitBtn = screen.getByRole('button', { name: 'Xác nhận điểm danh' })
+  expect(submitBtn).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Tải ảnh minh chứng'), {
+    target: { files: [new File(['x'], 'proof.jpg', { type: 'image/jpeg' })] },
+  })
+  expect(submitBtn).toBeEnabled()
+  fireEvent.click(submitBtn)
   await waitFor(() =>
-    expect(historyService.submitAttendance).toHaveBeenCalledWith('10', 'check-out', undefined)
+    expect(historyService.submitAttendance).toHaveBeenCalledWith(
+      '10',
+      'check-out',
+      'https://example.com/proof.jpg'
+    )
   )
-  expect(mediaService.uploadImage).not.toHaveBeenCalled()
+  expect(mediaService.uploadImage).toHaveBeenCalledOnce()
 })
 it('does not send a fake proof or attendance request if uploading a chosen image fails', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -61,7 +72,7 @@ it('does not send a fake proof or attendance request if uploading a chosen image
   fireEvent.change(screen.getByLabelText('Tải ảnh minh chứng'), {
     target: { files: [new File(['x'], 'proof.jpg', { type: 'image/jpeg' })] },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Gửi ảnh' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận điểm danh' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Tải ảnh thất bại')
   expect(historyService.submitAttendance).not.toHaveBeenCalled()
 })

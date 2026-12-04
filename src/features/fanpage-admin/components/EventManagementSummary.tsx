@@ -1,3 +1,4 @@
+import { EventRegistrationTotals } from './EventRegistrationTotals'
 import { ArrowLeft, CalendarDays, Check, ExternalLink, Link, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuthStore, isStudentUser, isSuperAdminUser } from '@/features/auth'
@@ -301,6 +302,10 @@ export function EventManagementSummary({
               <div className="flex flex-col gap-1">
                 <dt className="text-xs text-muted-foreground">Đóng đăng ký</dt>
                 <dd>{registrationDate(event.dateClose)}</dd>
+              </div>
+              <div className="flex flex-col gap-1 sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">Đã đăng ký</dt>
+                <dd><EventRegistrationTotals event={event} /></dd>
               </div>
               <div className="flex flex-col gap-1">
                 <dt className="text-xs text-muted-foreground">Hình thức điểm danh</dt>

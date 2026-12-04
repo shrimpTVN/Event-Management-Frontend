@@ -949,7 +949,7 @@ describe('event form smart defaults and quick chips', () => {
     const genderSwitch = screen.getByRole('switch', { name: 'Giới hạn số lượng nam/nữ' })
     fireEvent.click(genderSwitch)
     expect(livePreview.getAllByRole('img', { name: '100 nam, 100 nữ' }).length).toBeGreaterThan(0)
-    expect(livePreview.queryByText('0/200 sinh viên')).not.toBeInTheDocument()
+    expect(livePreview.getByText('0/200 sinh viên')).toBeInTheDocument()
 
     fireEvent.click(genderSwitch)
     expect(livePreview.getByText('0/200 sinh viên')).toBeInTheDocument()

@@ -243,7 +243,7 @@ describe('student home event views', () => {
       isRecommended: true,
     }
     client.setQueryData(['events', 'feed', 'PUBLISHED'], [regularEvent, recommendedEventA])
-    client.setQueryData(['events', 'recommendations', true], [recommendedEventA])
+    client.setQueryData(['events', 'recommendations', true, '1'], [recommendedEventA])
 
     render(
       <QueryClientProvider client={client}>
@@ -394,7 +394,7 @@ describe('student home event views', () => {
     }
     client.setQueryData(['events', 'feed', 'PUBLISHED'], [unseenRecommended, viewedRecommended])
     client.setQueryData(
-      ['events', 'recommendations', true],
+      ['events', 'recommendations', true, 'view-test-user'],
       [unseenRecommended, viewedRecommended]
     )
 

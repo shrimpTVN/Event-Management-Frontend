@@ -45,6 +45,7 @@ export interface User {
   createdAt: string
   isProfileComplete?: boolean
   studentId?: string
+  gender?: 'MALE' | 'FEMALE' | 'OTHER'
   staffId?: string
 }
 

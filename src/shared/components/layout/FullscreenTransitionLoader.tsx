@@ -19,7 +19,7 @@ const isFanpageWorkspacePath = (path: string): boolean => {
     path.startsWith('/fanpage/manage') ||
     path.startsWith('/admin/fanpage') ||
     path.startsWith('/fanpage-admin') ||
-    path.startsWith('/staff/fanpages') ||
+    path.startsWith('/my-fanpages') ||
     path.startsWith('/dang-ky-fanpage') ||
     path.startsWith('/register/fanpage')
   )

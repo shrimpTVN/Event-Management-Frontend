@@ -25,7 +25,8 @@ import {
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import type { Event } from '../types/event.types'
-import { formatEventQuota, formatEventQuotaBase, getGenderQuota } from '../utils/eventQuota'
+import { formatEventQuota, formatEventQuotaBase, getGenderQuota, isGenderQuotaFull } from '../utils/eventQuota'
+import { useAuthStore } from '@/features/auth/store/authStore'
 import { GenderQuota } from './GenderQuota'
 import { RegisterButton } from './RegisterButton'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
@@ -170,6 +171,7 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
   onToggleFollow,
 }) => {
   const navigate = useNavigate()
+  const studentGender = useAuthStore((state) => state.user?.gender)
   const location = useLocation()
   const isPhone = useMediaQuery('(max-width: 767px)')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -295,8 +297,8 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
     !isClosedRegistration &&
     !isFinished &&
     !isCancelled &&
-    event.capacity > 0 &&
-    (event.registeredCount || 0) >= event.capacity
+    ((event.capacity > 0 && (event.registeredCount || 0) >= event.capacity) ||
+      isGenderQuotaFull(event, studentGender))
 
   const mobileStatusBadge = useMemo(() => {
     if (isCancelled) {
@@ -456,9 +458,9 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
       dateClose={event.dateClose}
       isRegistered={isRegistered}
       registrationStatus={registrationStatus}
-      disabled={
-        closeInfo.isClosed || (event.capacity > 0 && event.registeredCount >= event.capacity)
-      }
+      disabled={closeInfo.isClosed ||
+        (event.capacity > 0 && event.registeredCount >= event.capacity) ||
+        isGenderQuotaFull(event, studentGender)}
       disabledReason={closeInfo.isClosed ? 'closed' : 'full'}
       onRegisterSuccess={() => {
         setIsRegistered(true)
@@ -717,7 +719,10 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <Users className="h-3.5 w-3.5 text-primary shrink-0" />
               {hasGenderQuota ? (
-                <GenderQuota source={event} className="font-medium text-muted-foreground" />
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-medium text-muted-foreground">{quotaBase}</span>
+                  <GenderQuota source={event} className="font-medium text-muted-foreground" />
+                </span>
               ) : (
                 <span className="truncate font-medium text-muted-foreground" title={quotaDisplay}>
                   {quotaBase}
@@ -1106,7 +1111,8 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
               <Users className="h-3.5 w-3.5 text-white shrink-0 stroke-[2.2]" />
               {hasGenderQuota ? (
                 <Tooltip content={quotaDisplay}>
-                  <span className="inline-flex items-center">
+                  <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="font-medium text-white/85">{quotaBase}</span>
                     <GenderQuota
                       source={event}
                       variant="onDark"
@@ -1166,7 +1172,8 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
               <Users className="h-3.5 w-3.5 text-[#0070A5] dark:text-blue-400 shrink-0" />
               {hasGenderQuota ? (
                 <Tooltip content={quotaDisplay}>
-                  <span className="inline-flex items-center">
+                  <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="font-medium text-muted-foreground">{quotaBase}</span>
                     <GenderQuota source={event} className="font-medium text-muted-foreground" />
                   </span>
                 </Tooltip>

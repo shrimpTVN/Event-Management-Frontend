@@ -1,3 +1,4 @@
+import { notify as toastNotify } from '@/shared/lib/notify'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -211,7 +212,6 @@ function MembersWorkspace({
   const invitations = invitationsQuery.data ?? EMPTY_INVITATIONS
   const [tab, setTab] = useState<'MEMBERS' | 'INVITATIONS'>('MEMBERS')
   const [search, setSearch] = useState('')
-  const [joinedSort, setJoinedSort] = useState<DateSortDirection>(null)
   const [invitedSort, setInvitedSort] = useState<DateSortDirection>(null)
   const [memberActions, setMemberActions] = useState<FanpageMember | null>(null)
   const [invitationActions, setInvitationActions] = useState<FanpageInvitation | null>(null)
@@ -229,17 +229,11 @@ function MembersWorkspace({
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   )
-  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(
-    () => () => {
-      if (feedbackTimer.current) clearTimeout(feedbackTimer.current)
-    },
-    []
-  )
   const notify = (type: 'success' | 'error', message: string) => {
-    if (feedbackTimer.current) clearTimeout(feedbackTimer.current)
-    setFeedback({ type, message })
-    if (type === 'success') feedbackTimer.current = setTimeout(() => setFeedback(null), 4500)
+    if (type === 'success') {
+      setFeedback(null)
+      toastNotify.success(message, `fanpage-members:${currentFanpage?.id}`)
+    } else setFeedback({ type, message })
   }
   const reportError = (error: unknown) => notify('error', errorMessage(error)!)
   const refreshMembership = () => {
@@ -373,7 +367,6 @@ function MembersWorkspace({
       normalizeSearch(value).includes(needle)
     )
   )
-  const sortedMembers = sortByDate(filteredMembers, joinedSort, (member) => member.joinedAt)
   const sortedInvitations = sortByDate(
     filteredInvitations,
     invitedSort,
@@ -587,29 +580,24 @@ function MembersWorkspace({
           errorState('members')
         ) : membersQuery.isLoading && !propMembers ? (
           loadingState
-        ) : sortedMembers.length === 0 ? (
+        ) : filteredMembers.length === 0 ? (
           emptyState('members')
         ) : (
           <div className="flex min-w-0 flex-col gap-2.5 md:overflow-x-auto">
             {!isMobile && (
-              <div className="grid min-w-[760px] grid-cols-[2fr_2fr_1.2fr_1fr_44px] items-center gap-3 px-4 text-xs text-muted-foreground">
+              <div className="grid min-w-[760px] grid-cols-[2fr_2fr_1.2fr_44px] items-center gap-3 px-4 text-xs text-muted-foreground">
                 <span>Thành viên</span>
                 <span>Liên hệ</span>
                 <span>Vai trò</span>
-                <DateSortButton
-                  label="Ngày tham gia"
-                  direction={joinedSort}
-                  onChange={setJoinedSort}
-                />
                 <span />
               </div>
             )}
-            {sortedMembers.map((member) => (
+            {filteredMembers.map((member) => (
               <article
                 key={member.id}
                 className={cn(
                   'flex items-center gap-2 rounded-xl border border-border bg-card p-3.5',
-                  !isMobile && 'grid min-w-[760px] grid-cols-[2fr_2fr_1.2fr_1fr_44px] gap-3 px-4'
+                  !isMobile && 'grid min-w-[760px] grid-cols-[2fr_2fr_1.2fr_44px] gap-3 px-4'
                 )}
               >
                 <Button
@@ -657,9 +645,6 @@ function MembersWorkspace({
                         <span className="text-destructive">Bị khóa</span>
                       )}
                     </div>
-                    <span className="text-xs text-muted-foreground">
-                      {formatDate(member.joinedAt)}
-                    </span>
                   </>
                 )}
                 {member.role !== 'ADMIN' ? (
@@ -913,8 +898,6 @@ function MembersWorkspace({
             <dd className="text-right">
               {viewingMember.isActive === false ? 'Bị khóa' : 'Đang hoạt động'}
             </dd>
-            <dt className="text-muted-foreground">Ngày tham gia</dt>
-            <dd className="text-right">{formatDate(viewingMember.joinedAt)}</dd>
           </dl>
           {viewingMember.email && (
             <a

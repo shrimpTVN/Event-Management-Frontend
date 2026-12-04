@@ -27,12 +27,12 @@ describe('account navigation', () => {
   it('chooses separate account home pages', () => {
     expect(getAccountHomePath(null)).toBe('/login')
     expect(getAccountHomePath(student)).toBe('/')
-    expect(getAccountHomePath(staff)).toBe('/staff/fanpages')
+    expect(getAccountHomePath(staff)).toBe('/my-fanpages')
     expect(getAccountHomePath({ ...staff, role: RoleEnum.ADMIN })).toBe('/admin')
   })
   it('does not return staff to a student URL after login', () => {
-    expect(getLoginDestination(staff, '/events/19')).toBe('/staff/fanpages')
-    expect(getLoginDestination(staff, '/training-points')).toBe('/staff/fanpages')
+    expect(getLoginDestination(staff, '/events/19')).toBe('/my-fanpages')
+    expect(getLoginDestination(staff, '/training-points')).toBe('/my-fanpages')
   })
   it('keeps the student deep link and onboarding behavior', () => {
     expect(getLoginDestination(student, '/events/19?tab=details')).toBe('/events/19?tab=details')
@@ -183,7 +183,7 @@ describe('authUtils with Spring Security ROLE_ prefix', () => {
         })
       ).toBe('/')
       expect(sanitizeRedirectPath('/events/1?tab=1')).toBe('/events/1?tab=1')
-      expect(sanitizeRedirectPath('//evil.com', '/staff/fanpages')).toBe('/staff/fanpages')
+      expect(sanitizeRedirectPath('//evil.com', '/my-fanpages')).toBe('/my-fanpages')
       expect(sanitizeRedirectPath('https://evil.com')).toBe('/')
     })
   })

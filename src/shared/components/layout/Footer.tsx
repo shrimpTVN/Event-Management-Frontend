@@ -1,4 +1,5 @@
 import React from 'react'
+import { FlaticonCredit } from '../FlaticonCredit'
 
 export const Footer: React.FC = () => {
   return (
@@ -8,6 +9,7 @@ export const Footer: React.FC = () => {
         <p className="mt-1 text-xs text-muted-foreground/80">
           Smart check-in with facial verification & instant e-certificates.
         </p>
+        <FlaticonCredit />
       </div>
     </footer>
   )

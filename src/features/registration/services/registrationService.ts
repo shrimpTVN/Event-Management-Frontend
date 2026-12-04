@@ -6,12 +6,7 @@ export const registrationService = {
    * Registers attendee for an event using canonical endpoint or alias
    */
   async registerForEvent(eventId: string, data?: Partial<RegistrationFormData>): Promise<any> {
-    try {
-      return await apiClient.post(`/registrations/me/events/${eventId}`, data)
-    } catch {
-      // Fallback for prototype endpoint
-      return await apiClient.post(`/events/${eventId}/register`, data)
-    }
+    return apiClient.post(`/registrations/me/events/${eventId}`, data)
   },
 
   /**

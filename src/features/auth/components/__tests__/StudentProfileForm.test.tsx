@@ -19,6 +19,16 @@ vi.mock('react-router-dom', async () => {
   }
 })
 
+vi.mock('@/shared', async () => ({
+  ...(await vi.importActual<typeof import('@/shared')>('@/shared')),
+  apiClient: {
+    get: vi.fn().mockResolvedValue({
+      email: 'locb2303827@student.ctu.edu.vn',
+      studentProfile: null,
+    }),
+  },
+}))
+
 vi.mock('../../services/authService', () => ({
   authService: {
     completeStudentProfile: vi.fn(),
@@ -66,7 +76,9 @@ vi.mock('@/components/ui/select', () => ({
         value={value || ''}
         onChange={(e) => onValueChange(e.target.value)}
       >
-        <option value="">-- Chọn Khóa học --</option>
+        <option value="">-- Chọn --</option>
+        <option value="MALE">Nam</option>
+        <option value="FEMALE">Nữ</option>
         <option value="Khóa 49 (2023 - 2027)">Khóa 49 (2023 - 2027)</option>
       </select>
       {children}
@@ -133,12 +145,13 @@ describe('StudentProfileForm UI & Submission', () => {
     fireEvent.change(screen.getByPlaceholderText('Ví dụ: Nguyễn Văn A'), {
       target: { value: 'Nguyễn Văn A' },
     })
+    const selects = screen.getAllByLabelText('Khóa học')
+    fireEvent.change(selects[0], {
+      target: { value: 'MALE' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Chọn Khoa Mock' }))
     fireEvent.click(screen.getByRole('button', { name: 'Chọn Ngành Mock' }))
-    fireEvent.change(screen.getByPlaceholderText('Ví dụ: DI2396A1'), {
-      target: { value: 'DI2396A1' },
-    })
-    fireEvent.change(screen.getByLabelText('Khóa học'), {
+    fireEvent.change(selects[1], {
       target: { value: 'Khóa 49 (2023 - 2027)' },
     })
   }
@@ -146,7 +159,7 @@ describe('StudentProfileForm UI & Submission', () => {
   it('renders skip buttons allowing student to skip profile completion', () => {
     renderForm()
 
-    const skipButtons = screen.getAllByRole('button', { name: /Bỏ qua/i })
+    const skipButtons = screen.getAllByRole('button', { name: /Cập nhật sau/i })
     expect(skipButtons.length).toBeGreaterThanOrEqual(1)
 
     fireEvent.click(skipButtons[skipButtons.length - 1])
@@ -168,7 +181,7 @@ describe('StudentProfileForm UI & Submission', () => {
     renderForm()
     fillValidForm()
 
-    fireEvent.click(screen.getByRole('button', { name: /Lưu & Chuyển tới website sự kiện/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lưu hồ sơ/i }))
 
     await waitFor(() => {
       expect(authService.completeStudentProfile).toHaveBeenCalledWith(
@@ -197,14 +210,14 @@ describe('StudentProfileForm UI & Submission', () => {
     renderForm()
     fillValidForm()
 
-    fireEvent.click(screen.getByRole('button', { name: /Lưu & Chuyển tới website sự kiện/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lưu hồ sơ/i }))
     await waitFor(() => {
       expect(
         screen.getByText(/Mã số sinh viên này đã tồn tại trên hệ thống/i)
       ).toBeInTheDocument()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: /Lưu & Chuyển tới website sự kiện/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lưu hồ sơ/i }))
     await waitFor(() => {
       expect(
         screen.getByText(/Tài khoản này đã được liên kết với một hồ sơ sinh viên khác/i)

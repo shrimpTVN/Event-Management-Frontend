@@ -17,6 +17,7 @@ import { normalizeRole } from '../utils/authUtils'
 import { normalizeOrgName } from '../utils/staffProfileUtils'
 import { addRegisteredEmail } from './accountVerificationService'
 import { useAuthStore } from '../store/authStore'
+import { isStudentProfileComplete, readStudentProfile } from '../utils/studentProfileContract'
 
 async function formatAuthUser(response: any, fallbackEmail: string): Promise<AuthResponse> {
   const data = response?.data || response
@@ -62,12 +63,7 @@ async function formatAuthUser(response: any, fallbackEmail: string): Promise<Aut
     const profileRes: any = await apiClient.get('/users/me/profile')
     const pData = profileRes?.data || profileRes
     if (pData) {
-      const studentProfile =
-        pData.studentProfile && typeof pData.studentProfile === 'object'
-          ? pData.studentProfile
-          : pData.studentId
-            ? pData
-            : null
+      const studentProfile = readStudentProfile(pData)
       if (pData.userId && (!user.id || user.id === 'usr-1')) {
         user.id = String(pData.userId)
       }
@@ -78,8 +74,9 @@ async function formatAuthUser(response: any, fallbackEmail: string): Promise<Aut
       const realName = `${pData.lastName || ''} ${pData.firstName || ''}`.trim()
       if (realName) user.name = realName
       if (pData.avatarUrl) user.avatarUrl = pData.avatarUrl
+      if (pData.gender) user.gender = pData.gender
       if (normalizedRole === RoleEnum.STUDENT) {
-        user.isProfileComplete = Boolean(studentProfile?.studentId)
+        user.isProfileComplete = isStudentProfileComplete(studentProfile)
       } else {
         user.isProfileComplete = true
       }
@@ -206,27 +203,47 @@ export const authService = {
     if (!Number.isInteger(kNumber) || kNumber < 1 || kNumber > 100) {
       throw new Error('Vui lòng chọn khóa học hợp lệ.')
     }
+    if (studentId.length > 50) {
+      throw new Error('Mã số sinh viên không hợp lệ.')
+    }
+    if (!firstName || !lastName || firstName.length > 100 || lastName.length > 100) {
+      throw new Error('Vui lòng nhập đầy đủ họ và tên, tối đa 100 ký tự cho mỗi phần.')
+    }
     const current = useAuthStore.getState().user
+    const profileResponse: any = await apiClient.get('/users/me/profile')
+    const profileData = profileResponse?.data ?? profileResponse
+    if (!profileData?.email) {
+      throw new Error('Không thể xác định hồ sơ sinh viên hiện tại. Vui lòng thử lại.')
+    }
+    const existing = readStudentProfile(profileData)
+    // The update API cannot change MSSV. Do not silently create an incomplete
+    // profile through PUT or pretend that a different MSSV was saved.
+    if (existing && existing.studentId?.trim().toUpperCase() !== studentId) {
+      throw new Error('Hồ sơ đã tồn tại. Mã số sinh viên hiện tại không thể thay đổi qua chức năng này.')
+    }
     const existingAvatar = current?.avatarUrl?.trim()
-    const requestBody = {
+    const fields = {
       firstName,
       lastName,
       gender: payload.gender,
-      studentId,
       kNumber,
       majorId,
       schoolId,
       ...(existingAvatar ? { avatarUrl: existingAvatar } : {}),
     }
-    const response: any = await apiClient.post('/users/me/student-profile', requestBody)
+    const response: any = existing
+      ? await apiClient.put('/users/me/profile', fields)
+      : await apiClient.post('/users/me/student-profile', { ...fields, studentId })
     const data = response?.data || response
     if (
       !data?.email ||
-      !data?.studentId ||
+      !isStudentProfileComplete(data) ||
+      data.studentId.trim().toUpperCase() !== studentId ||
+      Number(data.kNumber) !== kNumber ||
       Number(data.majorId) !== majorId ||
       Number(data.schoolId) !== schoolId
     ) {
-      throw new Error('Máy chủ chưa xác nhận đúng thông tin hồ sơ sinh viên đã tạo.')
+      throw new Error('Máy chủ chưa xác nhận đúng thông tin hồ sơ sinh viên đã lưu.')
     }
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('pending_registration')
@@ -238,6 +255,7 @@ export const authService = {
       name: [data.lastName, data.firstName].filter(Boolean).join(' '),
       studentId: data.studentId,
       avatarUrl: data.avatarUrl ?? current?.avatarUrl,
+      gender: data.gender ?? payload.gender,
       role: normalizeRole(data.role) || RoleEnum.STUDENT,
       roles: data.roles || current?.roles || [RoleEnum.STUDENT],
       createdAt: current?.createdAt || new Date().toISOString(),

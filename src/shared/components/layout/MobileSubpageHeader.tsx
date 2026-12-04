@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { MobileEventSearchHeader } from './MobileEventSearchHeader'
+import { MobileSearchProvider } from './MobileSearchMode'
 
 type SearchScope = 'local' | 'events'
 export function mobileSubpageConfig(pathname: string): { title: string; search: SearchScope; placeholder: string; fallback?: string } | null {
@@ -41,7 +42,7 @@ export function MobilePageProvider({ children }: { children: ReactNode }) {
     setQuery: (query) => setState((previous) => ({ pathname, query, isOpen: previous.pathname === pathname && previous.isOpen })),
     setIsOpen: (isOpen) => setState((previous) => ({ pathname, query: previous.pathname === pathname ? previous.query : '', isOpen })),
   }), [state, pathname])
-  return <MobilePageContext.Provider value={value}>{children}</MobilePageContext.Provider>
+  return <MobilePageContext.Provider value={value}><MobileSearchProvider>{children}</MobileSearchProvider></MobilePageContext.Provider>
 }
 
 export function useMobilePageSearch() {

@@ -1,3 +1,4 @@
+import { useEventRegistrationCounts } from '@/features/events/hooks/useEventRegistrationCounts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import React, { useState } from 'react'
@@ -17,6 +18,8 @@ import { eventService, type Event } from '@/features/events'
 import { profileService } from '@/features/profile'
 import { resolveApiErrorMessage } from '@/shared/utils/apiError'
 import { registrationService } from '../services/registrationService'
+import { useAuthStore } from '@/features/auth/store/authStore'
+import { formatEventQuota, isGenderQuotaFull } from '@/features/events/utils/eventQuota'
 
 interface RegistrationFormProps {
   eventId: string
@@ -25,6 +28,7 @@ interface RegistrationFormProps {
 
 export const RegistrationForm: React.FC<RegistrationFormProps> = ({ eventId, onSubmitSuccess }) => {
   const queryClient = useQueryClient()
+  const studentGender = useAuthStore((state) => state.user?.gender)
   const [submitted, setSubmitted] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -38,7 +42,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({ eventId, onS
 
   // 2. Fetch target event info using the same normalized shape and cache key as EventDetailPage
   const {
-    data: event,
+    data: eventData,
     isLoading: isLoadingEvent,
     isError: isEventError,
     refetch: refetchEvent,
@@ -48,8 +52,12 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({ eventId, onS
     enabled: Boolean(eventId),
   })
 
+  const [event] = useEventRegistrationCounts(eventData ? [eventData] : [], true)
   const isEventValid = Boolean(event?.id && (event?.title || (event as any)?.name))
-  const canSubmit = Boolean(eventId) && !isLoadingEvent && !isEventError && isEventValid
+  const isQuotaFull = Boolean(event && (
+    (event.capacity > 0 && event.registeredCount >= event.capacity) || isGenderQuotaFull(event, studentGender)
+  ))
+  const canSubmit = Boolean(eventId) && !isLoadingEvent && !isEventError && isEventValid && !isQuotaFull
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -75,7 +83,6 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({ eventId, onS
               ...old,
               isRegistered: true,
               registrationStatus: 'REGISTERED',
-              registeredCount: (old.registeredCount || 0) + 1,
             }
           : old
       )
@@ -87,10 +94,12 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({ eventId, onS
         })
       )
       void queryClient.invalidateQueries({ queryKey: ['registrations'] })
-      void queryClient.invalidateQueries({ queryKey: ['events'], refetchType: 'none' })
+      void queryClient.invalidateQueries({ queryKey: ['events'] })
+      void queryClient.invalidateQueries({ queryKey: ['fanpage'] })
       setSubmitted(true)
       onSubmitSuccess?.()
     } catch (err: any) {
+      void queryClient.invalidateQueries({ queryKey: ['events', 'registration-counts'] })
       setErrorMessage(
         resolveApiErrorMessage(
           err,
@@ -151,6 +160,11 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({ eventId, onS
           <span>{errorMessage}</span>
         </div>
       )}
+      {isQuotaFull && (
+        <p role="alert" className="text-sm text-destructive">
+          Chỉ tiêu tham gia dành cho bạn đã đủ. Vui lòng chọn sự kiện khác.
+        </p>
+      )}
 
       {/* Event Overview Box */}
       {!eventId || isEventError || (!isLoadingEvent && !isEventValid) ? (
@@ -192,6 +206,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({ eventId, onS
               ? 'Đang tải thông tin...'
               : event?.title || (event as any)?.name || '—'}
           </h3>
+          {event && <p className="text-xs text-muted-foreground">{formatEventQuota(event)}</p>}
           <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground pt-1">
             <span className="flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 text-primary" />

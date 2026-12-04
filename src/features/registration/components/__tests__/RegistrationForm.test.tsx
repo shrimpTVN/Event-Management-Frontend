@@ -143,7 +143,7 @@ describe('RegistrationForm', () => {
     client.setQueryData(['registrations', 'me', true, 'u1'], { '12': 'COMPLETED' })
     const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
 
-    // 1. Failed POST must NOT mark registered or invalidate
+    // 1. A failed POST refreshes quotas without marking the registration successful.
     vi.mocked(registrationService.registerForEvent).mockRejectedValueOnce({
       response: { data: { message: 'Hết chỗ' } },
     })
@@ -162,18 +162,20 @@ describe('RegistrationForm', () => {
     expect(await screen.findByText('Hết chỗ')).toBeInTheDocument()
     expect(client.getQueryData<any>(['events', '77'])?.isRegistered).toBeFalsy()
     expect(client.getQueryData<Record<string, string>>(['registrations', 'me', true, 'u1'])?.['77']).toBeUndefined()
-    expect(invalidateSpy).not.toHaveBeenCalled()
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['events', 'registration-counts'] })
 
     // 2. Successful POST updates caches and invalidates registrations + events
     vi.mocked(registrationService.registerForEvent).mockResolvedValueOnce({})
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận tham gia sự kiện/i }))
 
     expect(await screen.findByText('Đăng ký sự kiện thành công!')).toBeInTheDocument()
-    expect(client.getQueryData<any>(['events', '77'])?.isRegistered).toBe(true)
-    expect(client.getQueryData<any>(['events', '77'])?.registeredCount).toBe(11)
+    // Refetching event metadata may omit the personal flag. The scoped
+    // registration map remains the source of truth for personal participation.
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2))
+    expect(client.getQueryData<any>(['events', '77'])?.registeredCount).toBe(10)
     expect(client.getQueryData<Record<string, string>>(['registrations', 'me', true, 'u1'])?.['77']).toBe('REGISTERED')
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['registrations'] })
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['events'], refetchType: 'none' })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['events'] })
 
     spy.mockRestore()
   })

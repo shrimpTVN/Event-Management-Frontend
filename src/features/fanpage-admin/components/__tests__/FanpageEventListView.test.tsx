@@ -84,6 +84,17 @@ const mockEvents: AdminEvent[] = [
 
 describe('FanpageEventListView Redesign', () => {
   afterEach(() => vi.restoreAllMocks())
+  it('provides a management link that supports a new tab and opens the event once on a normal click', () => {
+    const onEventClick = vi.fn()
+    renderWithQueryClient(<FanpageEventListView events={mockEvents} onEventClick={onEventClick} />)
+    const title = screen.getByRole('link', { name: mockEvents[0].name })
+    expect(title).toHaveAttribute(
+      'href',
+      '/fanpage/workspace?fanpageId=1&tab=event-detail&eventId=4'
+    )
+    fireEvent.click(title)
+    expect(onEventClick).toHaveBeenCalledExactlyOnceWith('4')
+  })
   it('keeps the draft edit action and uses icon-only details for finished events', () => {
     const onEditClick = vi.fn()
     const onEventClick = vi.fn()
@@ -244,7 +255,7 @@ describe('FanpageEventListView Redesign', () => {
     // Column headers
     expect(screen.getByText('Tên sự kiện')).toBeInTheDocument()
     expect(screen.getByText('Thời gian & Địa điểm')).toBeInTheDocument()
-    expect(screen.getByText('Đăng ký')).toBeInTheDocument()
+    expect(screen.getByText('Đã đăng ký')).toBeInTheDocument()
     expect(screen.getByText('Trạng thái')).toBeInTheDocument()
     expect(screen.getByText('Thao tác')).toBeInTheDocument()
 
@@ -255,8 +266,10 @@ describe('FanpageEventListView Redesign', () => {
   it('renders event registration as pure text without progress bar percentage', () => {
     renderWithQueryClient(<FanpageEventListView events={mockEvents} />)
 
-    // Should display text "45 / 80"
-    expect(screen.getByText('45 / 80')).toBeInTheDocument()
+    // Management keeps the total visible alongside the gender breakdown.
+    expect(screen.getAllByRole('group', { name: 'Số lượng đăng ký' })[0]).toHaveTextContent(
+      '45 / 80'
+    )
     // Should NOT display percentage badge like "56%" or "60%"
     expect(screen.queryByText('56%')).toBeNull()
     expect(screen.queryByText('60%')).toBeNull()
@@ -284,19 +297,25 @@ describe('FanpageEventListView Redesign', () => {
     ).toBeGreaterThan(0)
   })
 
-  it('renders pagination bar with summary and page button', () => {
+  it('hides navigation for a single page and keeps its size selector', () => {
     renderWithQueryClient(<FanpageEventListView events={mockEvents} />)
 
     expect(screen.getByText(/Hiển thị/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Trước' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Sau' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Trước' })).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Số sự kiện mỗi trang' })).toBeInTheDocument()
   })
 
   it('opens FanpageEventFilterModal without duplicate status section and supports removable active filter chips', async () => {
     vi.spyOn(eventFilterOptionsService, 'getFilterOptions').mockResolvedValue({
       academicYears: [{ id: 1, label: '2026 - 2027', note: '2026-2027' }],
       semesters: [
-        { id: 1, number: 1, label: 'HK1 - NH 2026 - 2027', shortLabel: 'HK1', academicYear: '2026 - 2027' },
+        {
+          id: 1,
+          number: 1,
+          label: 'HK1 - NH 2026 - 2027',
+          shortLabel: 'HK1',
+          academicYear: '2026 - 2027',
+        },
       ],
       eventTypes: [
         { id: 1, label: 'Workshop' },
@@ -339,7 +358,9 @@ describe('FanpageEventListView Redesign', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Workshop' }))
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
 
-    expect(screen.getByText('Workshop: Kỹ năng viết CV và phỏng vấn thành công')).toBeInTheDocument()
+    expect(
+      screen.getByText('Workshop: Kỹ năng viết CV và phỏng vấn thành công')
+    ).toBeInTheDocument()
     expect(screen.queryByText('Sự kiện chiếu phim gây quỹ')).not.toBeInTheDocument()
 
     const removeWorkshopChip = screen.getByRole('button', { name: 'Xóa bộ lọc Workshop' })
@@ -347,5 +368,25 @@ describe('FanpageEventListView Redesign', () => {
     fireEvent.click(removeWorkshopChip)
 
     expect(screen.getByText('Sự kiện chiếu phim gây quỹ')).toBeInTheDocument()
+  })
+  it('paginates events after filtering and resets the page when searching', () => {
+    const events = Array.from({ length: 25 }, (_, i) => ({
+      ...mockEvents[0],
+      id: String(i + 1),
+      name: `Event ${String(i + 1).padStart(2, '0')}`,
+    }))
+    const onChange = vi.fn()
+    renderWithQueryClient(<FanpageEventListView events={events} paginationUrl={{ onChange }} />)
+    expect(screen.getByText('Hiển thị 1–10 trong 25 sự kiện')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Event 11' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }))
+    expect(screen.getByRole('link', { name: 'Event 11' })).toBeInTheDocument()
+    expect(onChange).toHaveBeenLastCalledWith(2, 10)
+    fireEvent.change(screen.getByPlaceholderText('Tìm theo tên sự kiện, địa điểm...'), {
+      target: { value: 'Event 25' },
+    })
+    expect(screen.getByRole('link', { name: 'Event 25' })).toBeInTheDocument()
+    expect(screen.getByText('Hiển thị 1–1 trong 1 sự kiện')).toBeInTheDocument()
+    expect(onChange).toHaveBeenLastCalledWith(1, 10)
   })
 })

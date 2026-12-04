@@ -286,9 +286,9 @@ export function normalizeEvent(raw: Partial<EventResponseDto> & Record<string, a
     capacity,
     registeredCount,
     registeredMaleCount:
-      raw.registeredMaleCount != null ? Number(raw.registeredMaleCount) : undefined,
+      raw.maleRegisteredCount != null ? Number(raw.maleRegisteredCount) : undefined,
     registeredFemaleCount:
-      raw.registeredFemaleCount != null ? Number(raw.registeredFemaleCount) : undefined,
+      raw.femaleRegisteredCount != null ? Number(raw.femaleRegisteredCount) : undefined,
     genderConstraint: Boolean(raw.genderConstraint),
     maleQuantity:
       raw.maleQuantity !== undefined && raw.maleQuantity !== null

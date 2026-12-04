@@ -1,14 +1,13 @@
+import { notify } from '@/shared/lib/notify'
+import { useEventRegistrationCounts } from '@/features/events/hooks/useEventRegistrationCounts'
 import { Button } from '@/components/ui/button'
-import React, { useState, useMemo } from 'react'
+import React, { useMemo } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { ArrowLeft, Loader2, CalendarDays } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fanpageService } from '@/features/fanpage'
 import { useAuthStore } from '@/features/auth'
-import {
-  followedFanpagesQueryKey,
-  fetchFollowedFanpages,
-} from '@/shared/services/followedFanpages'
+import { followedFanpagesQueryKey, fetchFollowedFanpages } from '@/shared/services/followedFanpages'
 import { userRegistrationsQueryOptions } from '@/shared/services/userRegistrations'
 import {
   EventFeedCard,
@@ -23,7 +22,6 @@ export const EventDetailPage: React.FC = () => {
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
-  const [notificationMessage, setNotificationMessage] = useState<string | null>(null)
   const { isAuthenticated, user } = useAuthStore()
 
   const handleGoBack = () => {
@@ -38,7 +36,7 @@ export const EventDetailPage: React.FC = () => {
   }
 
   const {
-    data: event,
+    data: eventData,
     isLoading,
     error,
   } = useQuery({
@@ -48,6 +46,7 @@ export const EventDetailPage: React.FC = () => {
   })
 
   // Fetch followed fanpages using shared normalized query key & shape across Home/Detail/Sidebar
+  const [event] = useEventRegistrationCounts(eventData ? [eventData] : [], true)
   const { data: followedFanpages = [] } = useQuery({
     queryKey: followedFanpagesQueryKey(isAuthenticated),
     queryFn: () => (isAuthenticated ? fetchFollowedFanpages() : Promise.resolve([])),
@@ -71,8 +70,7 @@ export const EventDetailPage: React.FC = () => {
     if (!event) return false
     const orgId = String(event.organizerId || event.fanpageId || '')
     return Boolean(
-      event.isFollowed ||
-        (orgId && followedFanpages.some((fp: any) => String(fp.id) === orgId))
+      event.isFollowed || (orgId && followedFanpages.some((fp: any) => String(fp.id) === orgId))
     )
   }, [event, followedFanpages])
 
@@ -97,7 +95,7 @@ export const EventDetailPage: React.FC = () => {
 
   const handleRegister = (_eventId: string) => {
     queryClient.setQueryData(['events', id], (old: Event | undefined) =>
-      old ? { ...old, isRegistered: true, registeredCount: (old.registeredCount || 0) + 1 } : old
+      old ? { ...old, isRegistered: true } : old
     )
     queryClient.setQueriesData<Record<string, string>>(
       { queryKey: ['registrations', 'me'] },
@@ -108,8 +106,6 @@ export const EventDetailPage: React.FC = () => {
     )
     queryClient.invalidateQueries({ queryKey: ['events'], refetchType: 'none' })
     queryClient.invalidateQueries({ queryKey: ['registrations'] })
-    setNotificationMessage('Đăng ký tham gia sự kiện thành công!')
-    setTimeout(() => setNotificationMessage(null), 3500)
   }
 
   const handleCancelRegister = (_eventId: string) => {
@@ -118,7 +114,6 @@ export const EventDetailPage: React.FC = () => {
         ? {
             ...old,
             isRegistered: false,
-            registeredCount: Math.max(0, (old.registeredCount || 1) - 1),
           }
         : old
     )
@@ -139,8 +134,7 @@ export const EventDetailPage: React.FC = () => {
     queryClient.setQueryData(['events', id], (old: Event | undefined) =>
       old ? { ...old, isSaved: !old.isSaved } : old
     )
-    setNotificationMessage('Đã cập nhật danh sách sự kiện lưu trữ')
-    setTimeout(() => setNotificationMessage(null), 3000)
+    notify.success('Đã cập nhật danh sách sự kiện lưu trữ')
   }
 
   const handleToggleFollow = async (organizerId: string) => {
@@ -156,23 +150,24 @@ export const EventDetailPage: React.FC = () => {
       } else {
         await fanpageService.unfollowFanpage(organizerId)
       }
+      notify.success(
+        nextState ? 'Đã theo dõi Fanpage' : 'Đã bỏ theo dõi Fanpage',
+        `follow-fanpage:${organizerId}`
+      )
       queryClient.invalidateQueries({ queryKey: ['fanpages', 'sidebar'] })
       queryClient.invalidateQueries({ queryKey: ['events'] })
       queryClient.invalidateQueries({ queryKey: ['fanpage', organizerId] })
     } catch {
+      notify.error(
+        'Không thể thay đổi theo dõi. Vui lòng thử lại.',
+        `follow-fanpage:${organizerId}`
+      )
       queryClient.invalidateQueries({ queryKey: ['events', id] })
     }
   }
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden bg-[#F0F2F5] dark:bg-background">
-      {/* Toast Notification */}
-      {notificationMessage && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-xl bg-foreground text-background px-4 py-2.5 text-xs font-semibold shadow-lg transition-all animate-in fade-in slide-in-from-bottom-2">
-          {notificationMessage}
-        </div>
-      )}
-
       <div className="w-full flex-1 min-h-0 flex items-start justify-between px-0 sm:px-6 gap-4 xl:gap-6 overflow-hidden">
         {/* Left Column: Fixed Navigation Sidebar (Figma width: 240px) */}
         <aside className="hidden xl:block w-[240px] min-w-[240px] max-w-[240px] shrink-0 h-full overflow-y-auto pt-4 pb-28 sm:pb-36 px-0 sidebar-scrollbar">
