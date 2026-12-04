@@ -130,6 +130,8 @@ export const StudentProfileForm: React.FC = () => {
       const { fields: fieldErrors } = extractApiFieldErrors(err, {
         allowedFields: [
           'fullName',
+          'firstName',
+          'lastName',
           'studentId',
           'gender',
           'faculty',
@@ -137,6 +139,8 @@ export const StudentProfileForm: React.FC = () => {
           'schoolId',
           'majorId',
           'academicYear',
+          'kNumber',
+          'avatarUrl',
         ],
         aliases: {
           schoolId: 'faculty',

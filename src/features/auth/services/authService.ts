@@ -190,25 +190,38 @@ export const authService = {
     const majorId = payload.majorId ?? Number(payload.major)
     await educationCatalogService.validateSelection(schoolId, majorId)
     const parts = payload.fullName.trim().split(/\s+/)
-    const lastName = parts.length > 1 ? parts[0] : ''
-    const firstName = parts.length > 1 ? parts.slice(1).join(' ') : parts[0]
-    const kNumber = Number(payload.academicYear.match(/\d+/)?.[0])
-    if (!Number.isInteger(kNumber) || kNumber < 1 || kNumber > 100) throw new Error('Vui lòng chọn khóa học hợp lệ.')
+    if (parts.length < 2) {
+      throw new Error('Vui lòng nhập đầy đủ họ và tên.')
+    }
+    const lastName = parts[0]
+    const firstName = parts.slice(1).join(' ')
     const studentId = payload.studentId.trim().toUpperCase()
-    if (!studentId || studentId.length > 50) throw new Error('Mã số sinh viên không hợp lệ.')
+    if (!studentId) {
+      throw new Error('Vui lòng nhập mã số sinh viên.')
+    }
+    const kNumber = Number(payload.academicYear.match(/\d+/)?.[0])
+    if (!Number.isInteger(kNumber) || kNumber < 1 || kNumber > 100) {
+      throw new Error('Vui lòng chọn khóa học hợp lệ.')
+    }
+    if (studentId.length > 50) {
+      throw new Error('Mã số sinh viên không hợp lệ.')
+    }
     if (!firstName || !lastName || firstName.length > 100 || lastName.length > 100) {
       throw new Error('Vui lòng nhập đầy đủ họ và tên, tối đa 100 ký tự cho mỗi phần.')
     }
     const current = useAuthStore.getState().user
     const profileResponse: any = await apiClient.get('/users/me/profile')
     const profileData = profileResponse?.data ?? profileResponse
-    if (!profileData?.email) throw new Error('Không thể xác định hồ sơ sinh viên hiện tại. Vui lòng thử lại.')
+    if (!profileData?.email) {
+      throw new Error('Không thể xác định hồ sơ sinh viên hiện tại. Vui lòng thử lại.')
+    }
     const existing = readStudentProfile(profileData)
     // The update API cannot change MSSV. Do not silently create an incomplete
     // profile through PUT or pretend that a different MSSV was saved.
     if (existing && existing.studentId?.trim().toUpperCase() !== studentId) {
       throw new Error('Hồ sơ đã tồn tại. Mã số sinh viên hiện tại không thể thay đổi qua chức năng này.')
     }
+    const existingAvatar = current?.avatarUrl?.trim()
     const fields = {
       firstName,
       lastName,
@@ -216,26 +229,33 @@ export const authService = {
       kNumber,
       majorId,
       schoolId,
-      avatarUrl:
-        current?.avatarUrl ||
-        'https://api.dicebear.com/7.x/avataaars/svg?seed=' + encodeURIComponent(payload.studentId),
+      ...(existingAvatar ? { avatarUrl: existingAvatar } : {}),
     }
     const response: any = existing
       ? await apiClient.put('/users/me/profile', fields)
       : await apiClient.post('/users/me/student-profile', { ...fields, studentId })
     const data = response?.data || response
-    if (!data?.email || !isStudentProfileComplete(data) ||
-        data.studentId.trim().toUpperCase() !== studentId || Number(data.kNumber) !== kNumber ||
-        Number(data.majorId) !== majorId || Number(data.schoolId) !== schoolId)
-      throw new Error('Máy chủ chưa xác nhận đúng ngành học đã chọn.')
+    if (
+      !data?.email ||
+      !isStudentProfileComplete(data) ||
+      data.studentId.trim().toUpperCase() !== studentId ||
+      Number(data.kNumber) !== kNumber ||
+      Number(data.majorId) !== majorId ||
+      Number(data.schoolId) !== schoolId
+    ) {
+      throw new Error('Máy chủ chưa xác nhận đúng thông tin hồ sơ sinh viên đã lưu.')
+    }
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('pending_registration')
+    }
     return {
       ...current,
       id: current?.id || String(data.userId || ''),
       email: data.email,
       name: [data.lastName, data.firstName].filter(Boolean).join(' '),
       studentId: data.studentId,
-      avatarUrl: data.avatarUrl,
-      gender: data.gender,
+      avatarUrl: data.avatarUrl ?? current?.avatarUrl,
+      gender: data.gender ?? payload.gender,
       role: normalizeRole(data.role) || RoleEnum.STUDENT,
       roles: data.roles || current?.roles || [RoleEnum.STUDENT],
       createdAt: current?.createdAt || new Date().toISOString(),

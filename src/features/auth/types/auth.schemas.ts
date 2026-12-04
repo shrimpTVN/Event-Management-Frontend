@@ -60,9 +60,17 @@ export const otpSchema = z.object({
 export type OtpInput = z.infer<typeof otpSchema>
 
 export const studentProfileSchema = z.object({
-  fullName: z.string().trim().min(2, 'Họ và tên không được để trống')
-    .refine((name) => name.split(/\s+/).length > 1, 'Vui lòng nhập đầy đủ họ và tên'),
-  studentId: z.string().trim().min(1, 'Mã sinh viên không được để trống')
+  fullName: z
+    .string()
+    .trim()
+    .min(2, 'Họ và tên không được để trống')
+    .refine((val) => val.split(/\s+/).length >= 2, {
+      message: 'Vui lòng nhập đầy đủ họ và tên',
+    }),
+  studentId: z
+    .string()
+    .trim()
+    .min(3, 'Mã sinh viên không được để trống')
     .max(50, 'Mã sinh viên không được vượt quá 50 ký tự'),
   gender: z.enum(['MALE', 'FEMALE'], {
     message: 'Vui lòng chọn giới tính',
