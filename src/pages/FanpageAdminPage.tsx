@@ -1,7 +1,8 @@
+import { adminEventActions, adminEventState } from '@/features/fanpage-admin/utils/adminEventState'
 import React, { lazy, Suspense, useState, useEffect, useMemo } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useAuthStore } from '@/features/auth'
+import { useAuthStore, getAccountHomePath, isStaffUser } from '@/features/auth'
 import { fanpageService } from '@/features/fanpage/services/fanpageService'
 import { useUserFanpagesStore } from '@/features/fanpage/store/userFanpagesStore'
 import {
@@ -32,16 +33,7 @@ export const FanpageAdminPage: React.FC = () => {
   const urlFanpageId = searchParams.get('fanpageId')
   const [profileOverrides, setProfileOverrides] = useState<Record<string, Partial<FanpageSummary>>>({})
 
-  // Các đường dẫn cũ truyền fanpageId qua navigation state. Chuyển ID sang URL
-  // để việc đổi tab, back/forward và tải lại trang vẫn giữ đúng fanpage.
-  useEffect(() => {
-    if (!locationFanpageId || urlFanpageId) return
-    setSearchParams((previous) => {
-      const next = new URLSearchParams(previous)
-      next.set('fanpageId', String(locationFanpageId))
-      return next
-    }, { replace: true, state: location.state })
-  }, [locationFanpageId, urlFanpageId, location.state, setSearchParams])
+  const requestedFanpageId = urlFanpageId || locationFanpageId || ''
 
   // Lấy danh sách Fanpage khả dụng mà người dùng có tham gia (Admin hoặc Thành viên/Cộng tác viên)
   const {
@@ -78,16 +70,32 @@ export const FanpageAdminPage: React.FC = () => {
 
       return result
     },
-    staleTime: 60 * 1000,
+    staleTime: 0,
+    refetchOnMount: 'always',
   })
 
-  // Xác định ID của fanpage đang hoạt động (active):
-  // URL là nguồn ID ổn định; navigation state chỉ dùng cho đường dẫn cũ.
-  const activeFanpageId =
-    urlFanpageId ||
-    locationFanpageId ||
-    availableFanpages[0]?.id ||
-    ''
+  // Chỉ chấp nhận fanpage mà backend xác nhận user là thành viên
+  const authorizedFanpage = useMemo(() => {
+    if (isLoadingFanpages || isFanpagesError) return null
+    if (requestedFanpageId) {
+      return availableFanpages.find((fp) => String(fp.id) === String(requestedFanpageId)) ?? null
+    }
+    return availableFanpages[0] ?? null
+  }, [availableFanpages, isLoadingFanpages, isFanpagesError, requestedFanpageId])
+
+  const activeFanpageId = authorizedFanpage ? String(authorizedFanpage.id) : ''
+  const hasFanpage = Boolean(authorizedFanpage)
+
+  // Các đường dẫn cũ truyền fanpageId qua navigation state. Chuyển ID sang URL
+  // sau khi xác nhận quyền thành viên để đổi tab, back/forward và tải lại trang vẫn giữ đúng fanpage.
+  useEffect(() => {
+    if (!authorizedFanpage || !locationFanpageId || urlFanpageId) return
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous)
+      next.set('fanpageId', String(locationFanpageId))
+      return next
+    }, { replace: true, state: location.state })
+  }, [authorizedFanpage, locationFanpageId, urlFanpageId, location.state, setSearchParams])
 
   // Luôn tải thông tin chi tiết đầy đủ (mô tả, email, phone, địa chỉ, tổ chức trực thuộc) cho activeFanpageId:
   const { data: activeFanpageDetail } = useQuery<FanpageSummary | null>({
@@ -118,37 +126,33 @@ export const FanpageAdminPage: React.FC = () => {
         orgType: fp.orgType || '',
       }
     },
-    enabled: Boolean(activeFanpageId),
+    enabled: hasFanpage && Boolean(activeFanpageId),
     staleTime: 30 * 1000,
   })
 
-  const fallbackFanpage: FanpageSummary = {
-    id: activeFanpageId, name: '', fullName: '', avatarUrl: '',
-    role: 'Cộng tác viên', isVerified: false, email: '', phone: '', address: '',
+  const emptyFanpage: FanpageSummary = {
+    id: '', name: '', fullName: '', avatarUrl: '',
+    role: '', isVerified: false, email: '', phone: '', address: '',
     followersCount: 0, eventsCount: 0, description: '', parentOrg: '', orgType: '',
   }
 
-  // Lấy dữ liệu tóm tắt từ availableFanpages để hiển thị ngay tức thì
-  const baseSummary =
-    availableFanpages.find((fp) => String(fp.id) === String(activeFanpageId)) ||
-    fallbackFanpage
-
   // Kết hợp với activeFanpageDetail để luôn có đủ description, email, phone, address, parentOrg
-  const currentFanpage: FanpageSummary = {
-    ...baseSummary,
-    ...(activeFanpageDetail || {}),
-    ...(profileOverrides[activeFanpageId] || {}),
-    role:
-      profileOverrides[activeFanpageId]?.role ||
-      baseSummary?.role ||
-      activeFanpageDetail?.role ||
-      'Quản trị viên',
-  }
+  const currentFanpage: FanpageSummary = authorizedFanpage
+    ? {
+        ...authorizedFanpage,
+        ...(activeFanpageDetail || {}),
+        ...(profileOverrides[activeFanpageId] || {}),
+        role:
+          profileOverrides[activeFanpageId]?.role ||
+          authorizedFanpage.role ||
+          activeFanpageDetail?.role ||
+          '',
+      }
+    : emptyFanpage
 
   const tabFromUrl = searchParams.get('tab') as AdminNavTab | null
   const [activeTab, setActiveTab] = useState<AdminNavTab | null>(tabFromUrl || null)
 
-  const hasFanpage = Boolean(currentFanpage?.id)
   const isHomeTab = activeTab === null
   const needsEventsQuery =
     hasFanpage &&
@@ -206,15 +210,18 @@ export const FanpageAdminPage: React.FC = () => {
   })
 
   const isCurrentUserAdmin =
-    currentFanpage?.role === 'Quản trị viên' ||
-    currentFanpage?.role === 'ADMIN' ||
-    (user?.role ? ['ADMIN', 'SUPER_ADMIN', 'ORGANIZER'].includes(user.role) : false)
+    Boolean(authorizedFanpage) &&
+    (currentFanpage.role === 'Quản trị viên' || currentFanpage.role === 'ADMIN')
 
-  // Tự động điều hướng URL phù hợp theo vai trò:
-  // - Nếu không phải Quản trị viên (là Sinh viên / Cộng tác viên) mà URL đang là /fanpage/admin:
+  // Tự động điều hướng URL phù hợp theo vai trò trong fanpage hiện tại:
+  // - Nếu không phải Quản trị viên (là Cộng tác viên / thành viên) mà URL đang ở route quản trị:
   //   chuyển ngay sang /fanpage/workspace để URL chính xác.
   useEffect(() => {
-    if (!isCurrentUserAdmin && location.pathname === '/fanpage/admin') {
+    if (
+      hasFanpage &&
+      !isCurrentUserAdmin &&
+      ['/fanpage/admin', '/fanpage/manage', '/admin/fanpage'].includes(location.pathname)
+    ) {
       navigate(
         {
           pathname: '/fanpage/workspace',
@@ -223,7 +230,7 @@ export const FanpageAdminPage: React.FC = () => {
         { replace: true, state: location.state }
       )
     }
-  }, [isCurrentUserAdmin, location.pathname, location.search, location.state, navigate])
+  }, [hasFanpage, isCurrentUserAdmin, location.pathname, location.search, location.state, navigate])
 
   // Synchronize state when tab query param in URL changes
   useEffect(() => {
@@ -239,6 +246,9 @@ export const FanpageAdminPage: React.FC = () => {
     setActiveTab(nextTab)
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
+      if (activeFanpageId && !next.get('fanpageId')) {
+        next.set('fanpageId', String(activeFanpageId))
+      }
       if (nextTab) {
         next.set('tab', nextTab)
       } else {
@@ -281,6 +291,7 @@ export const FanpageAdminPage: React.FC = () => {
   }
 
   const handleEditEventClick = (event: AdminEvent) => {
+    if (!adminEventActions(adminEventState(event).tab).canEdit) return
     setSelectedEventId(String(event.id))
     setActiveTab('create-event')
     setSearchParams((prev) => {
@@ -385,18 +396,61 @@ export const FanpageAdminPage: React.FC = () => {
     )
   }
 
-  if (!currentFanpage.id) {
+  if (!authorizedFanpage) {
+    const homePath = getAccountHomePath(user)
+    const staffUser = isStaffUser(user)
+    if (requestedFanpageId) {
+      const primaryFanpage = availableFanpages[0]
+      const primaryIsAdmin =
+        primaryFanpage?.role === 'Quản trị viên' || primaryFanpage?.role === 'ADMIN'
+      return (
+        <div role="alert" className="flex flex-col items-center justify-center p-12 text-center">
+          <h2 className="text-lg font-bold text-destructive">Truy cập bị giới hạn</h2>
+          <p className="text-sm text-muted-foreground mt-1 max-w-md">
+            Bạn không phải là thành viên của fanpage này nên không thể truy cập trang quản trị hoặc
+            không gian làm việc.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {primaryFanpage && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(
+                    {
+                      pathname: primaryIsAdmin ? '/fanpage/admin' : '/fanpage/workspace',
+                      search: `?fanpageId=${encodeURIComponent(String(primaryFanpage.id))}`,
+                    },
+                    { replace: true, state: { fanpageId: String(primaryFanpage.id) } }
+                  )
+                }
+                className="px-4 py-2 bg-primary text-primary-foreground text-xs font-semibold rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
+              >
+                Mở fanpage của bạn
+              </button>
+            )}
+            <Link
+              to={homePath}
+              className="px-4 py-2 border border-border bg-background text-foreground text-xs font-semibold rounded-lg hover:bg-muted transition-colors"
+            >
+              {staffUser ? 'Về danh sách fanpage' : 'Về trang chủ'}
+            </Link>
+          </div>
+        </div>
+      )
+    }
+
     return (
-      <div className="flex flex-col items-center justify-center p-12 text-center">
+      <div role="alert" className="flex flex-col items-center justify-center p-12 text-center">
         <h2 className="text-lg font-bold text-foreground">Chưa có Fanpage được chỉ định</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Bạn chưa có quyền quản trị fanpage nào hoặc chưa chọn fanpage làm việc.
+        <p className="text-sm text-muted-foreground mt-1 max-w-md">
+          Bạn chưa là thành viên hoặc quản trị viên của fanpage nào nên không thể truy cập trang
+          quản trị hoặc không gian làm việc.
         </p>
         <Link
-          to="/staff/fanpages"
+          to={homePath}
           className="mt-4 px-4 py-2 bg-primary text-primary-foreground text-xs font-semibold rounded-lg hover:bg-primary/90 transition-colors"
         >
-          Về Trung tâm Fanpage
+          {staffUser ? 'Về Trung tâm Fanpage' : 'Về trang chủ'}
         </Link>
       </div>
     )
@@ -409,10 +463,7 @@ export const FanpageAdminPage: React.FC = () => {
       onSelectFanpage={(fp) => {
         setActiveTab(null) // Return to home on fanpage change
         setSelectedEventId(null)
-        const isFpAdmin =
-          fp.role === 'Quản trị viên' ||
-          fp.role === 'ADMIN' ||
-          (user?.role ? ['ADMIN', 'SUPER_ADMIN', 'ORGANIZER'].includes(user.role) : false)
+        const isFpAdmin = fp.role === 'Quản trị viên' || fp.role === 'ADMIN'
         const targetPath = isFpAdmin ? '/fanpage/admin' : '/fanpage/workspace'
         navigate(
           { pathname: targetPath, search: `?fanpageId=${encodeURIComponent(String(fp.id))}` },

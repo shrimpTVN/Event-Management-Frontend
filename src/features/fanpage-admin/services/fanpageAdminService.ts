@@ -1,3 +1,4 @@
+import type { EventWriteRequest } from '../types/fanpageAdmin.types'
 import { apiClient } from '@/shared'
 import { fanpageStatisticsService } from './fanpageStatisticsService'
 import { normalizeAttendanceConfig } from '@/shared/utils/attendanceConfig'
@@ -344,6 +345,20 @@ export const fanpageAdminService = {
           : ev.location?.address || 'Khu II, Đại học Cần Thơ',
       pointsReward: formatEventPointsReward(ev),
       capacity: ev.capacity,
+      registeredCount: Number(ev.registeredCount ?? 0),
+      registeredMaleCount:
+        ev.registeredMaleCount != null ? Number(ev.registeredMaleCount) : undefined,
+      registeredFemaleCount:
+        ev.registeredFemaleCount != null ? Number(ev.registeredFemaleCount) : undefined,
+      genderConstraint: Boolean(ev.genderConstraint),
+      maleQuantity:
+        ev.maleQuantity !== undefined && ev.maleQuantity !== null
+          ? Number(ev.maleQuantity)
+          : undefined,
+      femaleQuantity:
+        ev.femaleQuantity !== undefined && ev.femaleQuantity !== null
+          ? Number(ev.femaleQuantity)
+          : undefined,
       quotaText: ev.capacityText || (ev.capacity ? `${ev.capacity} sinh viên` : 'Không giới hạn'),
       likesCount: ev.likesCount ?? 0,
       commentsCount: ev.commentsCount ?? 0,
@@ -451,9 +466,16 @@ export const fanpageAdminService = {
             ? ev.location
             : ev.location?.address || 'Hội trường Lớn Khu II ĐHCT',
         capacity: ev.capacity ?? 200,
+        genderConstraint: ev.genderConstraint ?? false,
+        schoolId: ev.schoolId == null ? null : Number(ev.schoolId),
+        schoolName: ev.schoolName,
         maleQuantity: ev.maleQuantity !== undefined ? ev.maleQuantity : 0,
         femaleQuantity: ev.femaleQuantity !== undefined ? ev.femaleQuantity : 0,
         registeredCount: ev.registeredCount || 0,
+        registeredMaleCount:
+          ev.registeredMaleCount != null ? Number(ev.registeredMaleCount) : undefined,
+        registeredFemaleCount:
+          ev.registeredFemaleCount != null ? Number(ev.registeredFemaleCount) : undefined,
         checkedInCount: ev.checkedInCount ?? 0,
         status: (ev.status as any) || 'PUBLISHED',
         bannerUrl: ev.bannerUrl || '',
@@ -467,23 +489,27 @@ export const fanpageAdminService = {
             : ev.trainingPoints !== undefined
               ? ev.trainingPoints
               : null,
+        trainingPointCategoryId:
+          ev.eventPoints?.[0]?.pointCategoryId != null
+            ? Number(ev.eventPoints[0].pointCategoryId)
+            : ev.pointCategoryId != null
+              ? Number(ev.pointCategoryId)
+              : undefined,
         trainingPointCategoryName:
           ev.eventPoints?.[0]?.pointCategoryName || ev.trainingPointCategoryName || '',
         trainingPointCategoryCode:
           ev.eventPoints?.[0]?.pointCategoryCode || ev.trainingPointCategoryCode || '',
-        sv5tCriteriaIds: ev.criteriaIds?.length
-          ? ev.criteriaIds
-          : ev.criteriaId
-            ? [Number(ev.criteriaId)]
-            : [],
+        sv5tCriteriaIds: ev.criteriaId ? [Number(ev.criteriaId)] : [],
         sv5tCriteriaId: ev.criteriaId ? Number(ev.criteriaId) : undefined,
         sv5tCriteriaName: ev.criteriaName || ev.sv5tCriteriaName || null,
-        semesterId: ev.semester?.id
-          ? Number(ev.semester.id)
-          : ev.semesterId
-            ? Number(ev.semesterId)
-            : 1,
+        semesterId:
+          ev.semester?.id != null
+            ? Number(ev.semester.id)
+            : ev.semesterId != null
+              ? Number(ev.semesterId)
+              : undefined,
         semesterName: ev.semester?.name || ev.semesterName,
+        academicYear: ev.semester?.academicYear || ev.academicYear || undefined,
         hasCertificate: Boolean(ev.hasCertificate),
         tags: Array.isArray(ev.tags) ? ev.tags : [],
         eventPoints: Array.isArray(ev.eventPoints)
@@ -720,7 +746,7 @@ export const fanpageAdminService = {
   /**
    * Publishes a new event to the backend API
    */
-  createAdminEvent: async (payload: any): Promise<any> => {
+  createAdminEvent: async (payload: EventWriteRequest & { fanpageId: number }): Promise<any> => {
     try {
       const res: any = await apiClient.post('/events/fanpage-member', payload)
       return res?.data || res
@@ -733,7 +759,7 @@ export const fanpageAdminService = {
   /**
    * Updates an existing event in the backend API
    */
-  updateAdminEvent: async (id: string | number, payload: any): Promise<any> => {
+  updateAdminEvent: async (id: string | number, payload: EventWriteRequest): Promise<any> => {
     try {
       const res: any = await apiClient.put(`/events/fanpage-member/${id}`, payload)
       return res?.data || res
@@ -766,9 +792,12 @@ export const fanpageAdminService = {
   /**
    * Retrieves all point categories (hierarchical tree)
    */
-  getPointCategories: async (): Promise<PointCategoryItem[]> => {
+  getPointCategories: async (semesterId?: number): Promise<PointCategoryItem[]> => {
     try {
-      const res: any = await apiClient.get('/point-categories')
+      const res: any = await apiClient.get(
+        '/point-categories',
+        semesterId ? { params: { semesterId } } : undefined
+      )
       const list = Array.isArray(res) ? res : res?.data || []
       return list
     } catch (err) {

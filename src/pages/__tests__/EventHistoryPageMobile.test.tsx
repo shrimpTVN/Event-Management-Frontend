@@ -109,7 +109,8 @@ describe('EventHistoryPage on Mobile (< 768px)', () => {
     // Status tabs should be present
     expect(screen.getByRole('button', { name: /^Tất cả/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Sắp diễn ra/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Đã điểm danh/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Đang xử lý/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Hoàn thành/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Vắng/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Đã hủy/ })).toBeInTheDocument()
 
@@ -217,6 +218,13 @@ describe('EventHistoryPage on Mobile (< 768px)', () => {
     expect(screen.queryByText('Đã bắt đầu')).not.toBeInTheDocument()
     expect(screen.queryByText('Đã check-in')).not.toBeInTheDocument()
     expect(screen.queryByText('Thiếu thời gian')).not.toBeInTheDocument()
+
+    // Remaining non-future / checked-in items are captured in "Đang xử lý" so none are dropped
+    fireEvent.click(screen.getByRole('button', { name: /^Đang xử lý/ }))
+    expect(screen.getByText('3 sự kiện')).toBeInTheDocument()
+    expect(screen.getByText('Đã bắt đầu')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Đã check-in' })).toBeInTheDocument()
+    expect(screen.getByText('Thiếu thời gian')).toBeInTheDocument()
   })
 
   it('renders error state with retry button on query failure', async () => {
@@ -308,6 +316,45 @@ describe('EventHistoryPage on Mobile (< 768px)', () => {
     fireEvent.click(clearButton)
 
     // Restores list
+    await waitFor(() => {
+      expect(screen.getByText('3 sự kiện')).toBeInTheDocument()
+    })
+  })
+
+  it('opens the history filter drawer on mobile, filters by organizer, and removes chip', async () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <MobilePageProvider>
+            <EventHistoryPage />
+          </MobilePageProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('3 sự kiện')).toBeInTheDocument()
+    })
+
+    const filterButtons = screen.getAllByRole('button', { name: 'Bộ lọc lịch sử tham gia' })
+    fireEvent.click(filterButtons[filterButtons.length - 1])
+    expect(
+      await screen.findByRole('heading', { name: 'Bộ lọc lịch sử tham gia' })
+    ).toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Nâng cao/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn fanpage' }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'CLB Tin học' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('1 sự kiện')).toBeInTheDocument()
+    })
+    expect(screen.getByText('Hội thảo Trí tuệ Nhân tạo AI 2026')).toBeInTheDocument()
+    expect(screen.queryByText('Giải chạy sinh viên CTU Marathon')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ lọc: CLB Tin học' }))
     await waitFor(() => {
       expect(screen.getByText('3 sự kiện')).toBeInTheDocument()
     })

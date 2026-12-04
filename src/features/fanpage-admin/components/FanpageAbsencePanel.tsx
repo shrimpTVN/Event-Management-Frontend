@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { EChartsReact } from '@/components/ui/EChartsReact'
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { fanpageStatisticsService } from '../services/fanpageStatisticsService'
 import { getAcademicYearAbsentRates } from '../services/academicStatistics'
 import type { Semester } from '@/features/training-points/types/trainingPoints.types'
@@ -29,6 +30,7 @@ export function FanpageAbsencePanel({
   periodLabel?: string
   academicSemesters?: Semester[]
 }) {
+  const isMobile = useMediaQuery('(max-width: 767px)')
   const [minimum, setMinimum] = useState('3')
   const validMinimum =
     /^[1-9]\d*$/.test(minimum) &&
@@ -238,33 +240,34 @@ export function FanpageAbsencePanel({
             </div>
           ) : rows.length ? (
             <>
-              <div className="max-h-96 overflow-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th className="p-2">
-                        <Input
-                          type="checkbox"
-                          className="h-4 w-4"
-                          aria-label="Chọn tất cả sinh viên"
-                          disabled={busy || students.isFetching}
-                          checked={rows.every((item) => selected.includes(item.userId))}
-                          onChange={(e) =>
-                            setSelected(e.target.checked ? rows.map((item) => item.userId) : [])
-                          }
-                        />
-                      </th>
-                      <th className="p-2">Sinh viên</th>
-                      <th className="p-2 text-right">Số lần vắng</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+              {isMobile ? (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-muted/40 border border-border/60">
+                    <label className="flex items-center gap-2.5 text-xs font-medium text-foreground cursor-pointer">
+                      <Input
+                        type="checkbox"
+                        className="h-4 w-4"
+                        aria-label="Chọn tất cả sinh viên"
+                        disabled={busy || students.isFetching}
+                        checked={rows.every((item) => selected.includes(item.userId))}
+                        onChange={(e) =>
+                          setSelected(e.target.checked ? rows.map((item) => item.userId) : [])
+                        }
+                      />
+                      <span>Chọn tất cả ({rows.length})</span>
+                    </label>
+                    <span className="text-[11px] text-muted-foreground">Số lần vắng</span>
+                  </div>
+                  <div className="max-h-96 overflow-y-auto space-y-2">
                     {rows.map((item) => (
-                      <tr key={item.userId} className="border-b border-border/50">
-                        <td className="p-2">
+                      <label
+                        key={item.userId}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-card p-3 cursor-pointer hover:bg-muted/30"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
                           <Input
                             type="checkbox"
-                            className="h-4 w-4"
+                            className="h-4 w-4 shrink-0"
                             aria-label={`Chọn ${item.fullName}`}
                             disabled={busy || students.isFetching}
                             checked={selected.includes(item.userId)}
@@ -276,19 +279,75 @@ export function FanpageAbsencePanel({
                               )
                             }
                           />
-                        </td>
-                        <td className="p-2">
-                          <p className="font-medium">{item.fullName}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {item.studentId || item.email}
-                          </p>
-                        </td>
-                        <td className="p-2 text-right tabular-nums">{item.absenceCount}</td>
-                      </tr>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-foreground truncate">
+                              {item.fullName}
+                            </p>
+                            <p className="text-xs text-muted-foreground truncate">
+                              {item.studentId || item.email}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-rose-50 dark:bg-rose-950/40 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-rose-700 dark:text-rose-300">
+                          {item.absenceCount}
+                        </span>
+                      </label>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="max-h-96 overflow-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border">
+                        <th className="p-2">
+                          <Input
+                            type="checkbox"
+                            className="h-4 w-4"
+                            aria-label="Chọn tất cả sinh viên"
+                            disabled={busy || students.isFetching}
+                            checked={rows.every((item) => selected.includes(item.userId))}
+                            onChange={(e) =>
+                              setSelected(e.target.checked ? rows.map((item) => item.userId) : [])
+                            }
+                          />
+                        </th>
+                        <th className="p-2">Sinh viên</th>
+                        <th className="p-2 text-right">Số lần vắng</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((item) => (
+                        <tr key={item.userId} className="border-b border-border/50">
+                          <td className="p-2">
+                            <Input
+                              type="checkbox"
+                              className="h-4 w-4"
+                              aria-label={`Chọn ${item.fullName}`}
+                              disabled={busy || students.isFetching}
+                              checked={selected.includes(item.userId)}
+                              onChange={(e) =>
+                                setSelected((old) =>
+                                  e.target.checked
+                                    ? [...old, item.userId]
+                                    : old.filter((id) => id !== item.userId)
+                                )
+                              }
+                            />
+                          </td>
+                          <td className="p-2">
+                            <p className="font-medium">{item.fullName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {item.studentId || item.email}
+                            </p>
+                          </td>
+                          <td className="p-2 text-right tabular-nums">{item.absenceCount}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p role="status" className="text-sm text-muted-foreground">
                   {rows.length} sinh viên phù hợp · Đã chọn {recipients.length}

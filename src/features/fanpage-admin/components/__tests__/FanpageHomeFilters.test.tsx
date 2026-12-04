@@ -19,7 +19,7 @@ vi.mock('../FanpageEventFeedCard', () => ({
 }))
 
 describe('fanpage home filtering', () => {
-  it('uses the posted events for preview and keeps the applied results consistent', () => {
+  it('filters the posted events only after applying', () => {
     useAuthStore.setState({ isAuthenticated: false, user: null })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(['event-filter-options'], {
@@ -57,7 +57,7 @@ describe('fanpage home filtering', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc sự kiện' }))
     fireEvent.click(screen.getByRole('button', { name: 'Đang mở đăng ký' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Xem 1 sự kiện' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
     expect(screen.getByText('Sự kiện đang tuyển')).toBeInTheDocument()
     expect(screen.queryByText('Sự kiện đã kết thúc')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Bỏ lọc: Đang mở đăng ký' }))

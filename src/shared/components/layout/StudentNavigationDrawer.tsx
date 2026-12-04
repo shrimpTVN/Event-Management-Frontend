@@ -68,7 +68,9 @@ export function StudentNavigationDrawer({
           className={`${isPhone ? 'student-mobile-drawer w-[min(20rem,calc(100vw-3rem))] pt-[max(1rem,env(safe-area-inset-top))]' : 'w-[min(22rem,calc(100vw-2rem))]'} fixed inset-y-0 left-0 z-[71] flex h-dvh flex-col gap-4 overflow-hidden border-r border-border bg-background p-4 shadow-xl pb-[max(1rem,env(safe-area-inset-bottom))]`}
         >
           <div className="flex shrink-0 items-center justify-between gap-3">
-            <Dialog.Title className="font-k2d text-lg font-semibold">
+            <Dialog.Title
+              className={`font-k2d font-semibold ${isPhone ? 'text-base' : 'text-lg'}`}
+            >
               {isPhone ? 'Menu' : 'Sinh viên'}
             </Dialog.Title>
             <Dialog.Close asChild>
@@ -125,13 +127,13 @@ export function StudentNavigationDrawer({
             <div className="shrink-0 border-t border-border pt-2">
               <Button
                 variant="ghost"
-                className="h-11 w-full justify-start gap-3 text-sm text-muted-foreground"
+                className="h-11 w-full justify-start gap-3 text-[13px] text-muted-foreground"
                 onClick={() => {
                   setOpen(false)
                   onLogout?.()
                 }}
               >
-                <LogOut className="h-5 w-5" />
+                <LogOut className="h-[18px] w-[18px]" />
                 Đăng xuất
               </Button>
             </div>

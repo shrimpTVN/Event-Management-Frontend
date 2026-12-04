@@ -24,12 +24,31 @@ import {
 } from '@/features/events'
 import { useAuthStore } from '@/features/auth'
 import { userRegistrationsQueryOptions } from '@/shared/services/userRegistrations'
-import { Search } from 'lucide-react'
+import { followedFanpagesQueryKey } from '@/shared/services/followedFanpages'
+import { ArrowUpDown, Building2, Search } from 'lucide-react'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { fanpageService } from '@/features/fanpage'
 import { fanpageSearchService } from '@/features/fanpage/services/fanpageSearchService'
 import {
-  FanpageSearchFilters,
+  FanpageActiveFilterChips,
+  FanpageInlineFilters,
   FanpageSearchResults,
 } from '@/features/fanpage/components/FanpageSearchResults'
+
+type SearchSortOrder = 'DEFAULT' | 'UPCOMING_SOON' | 'DEADLINE_SOON' | 'NEWEST'
+
+function parseTimestamp(value?: string): number | null {
+  if (!value) return null
+  const ts = Date.parse(value)
+  return Number.isNaN(ts) ? null : ts
+}
 
 export const SearchPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -66,7 +85,7 @@ export const SearchPage: React.FC = () => {
   const changeTab = (value: string) => {
     const next = new URLSearchParams(searchParams)
     next.set('tab', value)
-    setSearchParams(next)
+    setSearchParams(next, { replace: isPhone, state: location.state })
   }
   const pageOrgType = searchParams.get('pageOrgType') || ''
   const pageFollowing = isAuthenticated ? searchParams.get('pageFollowing') || '' : ''
@@ -88,6 +107,19 @@ export const SearchPage: React.FC = () => {
   const status = searchParams.get('status') || undefined
   const dateHappenFrom = searchParams.get('dateHappenFrom') || undefined
   const dateHappenTo = searchParams.get('dateHappenTo') || undefined
+  const rawSort = searchParams.get('sort')
+  const sortBy: SearchSortOrder =
+    rawSort === 'UPCOMING_SOON' || rawSort === 'DEADLINE_SOON' || rawSort === 'NEWEST'
+      ? rawSort
+      : 'DEFAULT'
+  const [pendingFollowId, setPendingFollowId] = useState<string | null>(null)
+
+  const changeSort = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (!value || value === 'DEFAULT') next.delete('sort')
+    else next.set('sort', value)
+    setSearchParams(next, { replace: isPhone, state: location.state })
+  }
 
   // Active filter payload for BE query:
   // Note: Backend /events specification performs exact matching on pointCategoryId and criteriaId,
@@ -173,7 +205,7 @@ export const SearchPage: React.FC = () => {
     else next.delete('pageOrgType')
     if (following) next.set('pageFollowing', following)
     else next.delete('pageFollowing')
-    setSearchParams(next)
+    setSearchParams(next, { replace: isPhone, state: location.state })
   }
 
   const eventsWithFollowState = useMemo(() => {
@@ -195,41 +227,66 @@ export const SearchPage: React.FC = () => {
     staleTime: 5 * 60 * 1000,
   })
 
-  const finalFilteredEvents = useMemo(
-    () =>
-      tab !== 'events'
-        ? eventsWithFollowState
-        : eventsWithFollowState.filter(
-            createEventFilterMatcher(
-              {
-                status,
-                academicYear,
-                semesterId: semesterId === undefined ? undefined : String(semesterId),
-                eventTypeId,
-                pointCategoryId,
-                criteriaId,
-                fanpageIds,
-                dateHappenFrom,
-                dateHappenTo,
-              },
-              filterOptions
-            )
-          ),
-    [
-      eventsWithFollowState,
-      status,
-      academicYear,
-      semesterId,
-      eventTypeId,
-      pointCategoryId,
-      criteriaId,
-      fanpageIds,
-      dateHappenFrom,
-      dateHappenTo,
-      filterOptions,
-      tab,
-    ]
-  )
+  const finalFilteredEvents = useMemo(() => {
+    if (tab !== 'events') return eventsWithFollowState
+    const matcher = createEventFilterMatcher(
+      {
+        status,
+        academicYear,
+        semesterId: semesterId === undefined ? undefined : String(semesterId),
+        eventTypeId,
+        pointCategoryId,
+        criteriaId,
+        fanpageIds,
+        dateHappenFrom,
+        dateHappenTo,
+      },
+      filterOptions
+    )
+    const filtered = eventsWithFollowState.filter(matcher)
+
+    if (sortBy === 'DEFAULT') return filtered
+
+    const nowMs = Date.now()
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'UPCOMING_SOON') {
+        const aTs = parseTimestamp(a.startTime || a.dateHappen)
+        const bTs = parseTimestamp(b.startTime || b.dateHappen)
+        if (aTs === null && bTs === null) return 0
+        if (aTs === null) return 1
+        if (bTs === null) return -1
+        return aTs - bTs
+      }
+      if (sortBy === 'DEADLINE_SOON') {
+        const aRaw = parseTimestamp(a.dateClose)
+        const bRaw = parseTimestamp(b.dateClose)
+        const aOpen = aRaw !== null && aRaw >= nowMs
+        const bOpen = bRaw !== null && bRaw >= nowMs
+        if (aOpen !== bOpen) return aOpen ? -1 : 1
+        if (aRaw === null && bRaw === null) return 0
+        if (aRaw === null) return 1
+        if (bRaw === null) return -1
+        return aRaw - bRaw
+      }
+      const aCreated = parseTimestamp(a.createdAt) ?? (Number(a.id) || 0)
+      const bCreated = parseTimestamp(b.createdAt) ?? (Number(b.id) || 0)
+      return bCreated - aCreated
+    })
+  }, [
+    eventsWithFollowState,
+    status,
+    academicYear,
+    semesterId,
+    eventTypeId,
+    pointCategoryId,
+    criteriaId,
+    fanpageIds,
+    dateHappenFrom,
+    dateHappenTo,
+    filterOptions,
+    tab,
+    sortBy,
+  ])
   const previousResults = useRef<Event[]>([])
   useEffect(() => {
     if (!isPlaceholderData && !isLoading && !isError) {
@@ -310,6 +367,29 @@ export const SearchPage: React.FC = () => {
     )
   }
 
+  const handleToggleFanpageFollow = async (fanpageId: string, currentlyFollowing: boolean) => {
+    if (!isAuthenticated || pendingFollowId) return
+    setPendingFollowId(fanpageId)
+    try {
+      if (currentlyFollowing) {
+        await fanpageService.unfollowFanpage(fanpageId)
+      } else {
+        await fanpageService.followFanpage(fanpageId)
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['fanpages', 'search-following'] }),
+        queryClient.invalidateQueries({ queryKey: followedFanpagesQueryKey(true) }),
+      ])
+      setNotificationMessage(currentlyFollowing ? 'Đã bỏ theo dõi fanpage' : 'Đã theo dõi fanpage')
+      setTimeout(() => setNotificationMessage(null), 3000)
+    } catch {
+      setNotificationMessage('Không thể cập nhật trạng thái theo dõi')
+      setTimeout(() => setNotificationMessage(null), 3000)
+    } finally {
+      setPendingFollowId(null)
+    }
+  }
+
   // Remove individual filter chip
   // Apply from modal
   const handleApplyFilterModal = (values: EventFilterFormValues) => {
@@ -323,7 +403,7 @@ export const SearchPage: React.FC = () => {
         next.set(k, String(v).trim())
       }
     })
-    setSearchParams(next, { replace: isPhone })
+    setSearchParams(next, { replace: isPhone, state: location.state })
   }
 
   const currentModalValues: EventFilterFormValues = {
@@ -340,7 +420,15 @@ export const SearchPage: React.FC = () => {
   }
 
   const hasFilters =
-    tab === 'events' && eventFilterChips(currentModalValues, filterOptions).length > 0
+    tab === 'events' &&
+    eventFilterChips(currentModalValues, filterOptions).length > 0
+
+  const clearAllEventFilters = () => {
+    const next = new URLSearchParams(searchParams)
+    eventFilterKeys.forEach((key) => next.delete(key))
+    next.delete('sort')
+    setSearchParams(next, { replace: isPhone, state: location.state })
+  }
 
   return (
     <div
@@ -365,63 +453,96 @@ export const SearchPage: React.FC = () => {
           ref={scroll.ref}
           onScroll={onScroll}
           data-student-scroll
-          className="search-results-scroll flex-1 min-w-0 h-full overflow-y-auto py-3 px-1 flex justify-center custom-scrollbar"
+          className="search-results-scroll flex-1 min-w-0 h-full overflow-y-auto pt-3 px-1 custom-scrollbar md:[scrollbar-gutter:stable]"
         >
-          <div className="w-full max-w-[680px] flex flex-col gap-3 pb-8 sm:pb-12">
-            <div className="flex flex-col gap-3 px-1 py-1 text-left">
-              <div className="flex min-w-0 items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <h1
-                    className={`${isPhone ? 'sr-only' : ''} truncate font-k2d text-lg font-semibold text-foreground`}
-                  >
-                    {keyword ? (
-                      <>
-                        Kết quả cho: <span className="text-primary">"{keyword}"</span>
-                      </>
-                    ) : (
-                      'Tìm kiếm sự kiện và fanpage'
-                    )}
-                  </h1>
-                  {tab !== 'fanpages' && (
-                    <span className="text-xs text-muted-foreground">
-                      {isLoading || (isPhone && isFetching)
-                        ? 'Đang tìm kiếm…'
-                        : isPhone && isError
-                          ? 'Chưa tải được kết quả'
-                          : `${finalFilteredEvents.length} sự kiện`}
-                    </span>
-                  )}
+          <div className="mx-auto w-full max-w-[680px] flex flex-col gap-3 pb-24 sm:pb-28">
+            <div className="flex flex-col gap-2.5 text-left">
+              <h1 className="sr-only">
+                {keyword ? `Kết quả cho: ${keyword}` : 'Tìm kiếm sự kiện và fanpage'}
+              </h1>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <div
+                  className="grid w-full grid-cols-3 items-center gap-1 rounded-xl bg-muted/60 p-1 sm:inline-flex sm:w-auto"
+                  role="group"
+                  aria-label="Loại kết quả tìm kiếm"
+                >
+                  {(
+                    [
+                      ['all', 'Tất cả'],
+                      ['events', 'Sự kiện'],
+                      ['fanpages', 'Fanpage'],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <Button
+                      key={value}
+                      variant="ghost"
+                      aria-pressed={tab === value}
+                      onClick={() => changeTab(value)}
+                      className={`${isPhone ? 'h-10 px-3 text-sm' : 'h-8 px-3 text-xs'} rounded-lg transition-all ${
+                        tab === value
+                          ? 'bg-white dark:bg-background text-primary font-semibold shadow-2xs hover:bg-white dark:hover:bg-background'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {label}
+                    </Button>
+                  ))}
                 </div>
-                {tab === 'events' && (
-                  <EventFilterButton
-                    values={currentModalValues}
-                    onChange={handleApplyFilterModal}
-                    options={filterOptions}
-                    events={rawEvents}
-                    showLabelOnMobile={isPhone}
-                    className={isPhone ? 'h-11 px-3 text-sm' : ''}
-                  />
+
+                {tab !== 'all' && (
+                  <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+                    {tab === 'events' && (
+                      <>
+                        <Select value={sortBy} onValueChange={changeSort}>
+                          <SelectTrigger
+                            aria-label="Sắp xếp sự kiện"
+                            className={`${isPhone ? 'h-10 px-2 text-sm' : 'h-8 px-2.5 py-1 text-xs'} w-auto rounded-lg border-transparent dark:border-transparent bg-transparent dark:bg-transparent font-medium text-foreground shadow-none hover:bg-muted/60 focus:ring-1 focus:ring-primary/20 focus:border-transparent cursor-pointer`}
+                          >
+                            <div className="inline-flex items-center gap-1.5">
+                              <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              <span className="text-muted-foreground font-normal">Sắp xếp:</span>
+                              <span className="font-semibold text-foreground">
+                                <SelectValue placeholder="Mặc định" />
+                              </span>
+                            </div>
+                          </SelectTrigger>
+                          <SelectContent align="end">
+                            <SelectItem value="DEFAULT">Mặc định</SelectItem>
+                            <SelectItem value="UPCOMING_SOON">Sắp diễn ra</SelectItem>
+                            <SelectItem value="DEADLINE_SOON">Sắp đóng đăng ký</SelectItem>
+                            <SelectItem value="NEWEST">Mới đăng</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <EventFilterButton
+                          values={currentModalValues}
+                          onChange={handleApplyFilterModal}
+                          options={filterOptions}
+                          showLabelOnMobile={isPhone}
+                          className={isPhone ? 'h-10 shrink-0 px-3 text-sm' : ''}
+                        />
+                      </>
+                    )}
+                    {tab === 'fanpages' && (
+                      <FanpageInlineFilters
+                        orgTypes={Array.from(
+                          new Set([
+                            ...fanpages
+                              .map((page) => page.orgType)
+                              .filter((value): value is string => Boolean(value)),
+                            ...(pageOrgType ? [pageOrgType] : []),
+                          ])
+                        )}
+                        orgType={pageOrgType}
+                        following={pageFollowing}
+                        authenticated={isAuthenticated && !followingError}
+                        onChange={changeFanpageFilters}
+                      />
+                    )}
+                  </div>
                 )}
               </div>
-              <div className="flex gap-2" role="group" aria-label="Loại kết quả tìm kiếm">
-                {(
-                  [
-                    ['all', 'Tất cả'],
-                    ['events', 'Sự kiện'],
-                    ['fanpages', 'Fanpage'],
-                  ] as const
-                ).map(([value, label]) => (
-                  <Button
-                    key={value}
-                    variant="ghost"
-                    aria-pressed={tab === value}
-                    onClick={() => changeTab(value)}
-                    className={`h-11 px-4 ${tab === value ? 'bg-primary/10 text-primary hover:bg-primary/10' : 'text-muted-foreground'}`}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
+
               {tab === 'events' && (
                 <EventFilterChips
                   values={currentModalValues}
@@ -430,19 +551,11 @@ export const SearchPage: React.FC = () => {
                   touchFriendly={isPhone}
                 />
               )}
+
               {tab === 'fanpages' && (
-                <FanpageSearchFilters
-                  orgTypes={Array.from(
-                    new Set([
-                      ...fanpages
-                        .map((page) => page.orgType)
-                        .filter((value): value is string => Boolean(value)),
-                      ...(pageOrgType ? [pageOrgType] : []),
-                    ])
-                  )}
+                <FanpageActiveFilterChips
                   orgType={pageOrgType}
                   following={pageFollowing}
-                  authenticated={isAuthenticated && !followingError}
                   onChange={changeFanpageFilters}
                 />
               )}
@@ -517,12 +630,17 @@ export const SearchPage: React.FC = () => {
                 ) : displayResults.length > 0 ? (
                   visibleResults.map((event) =>
                     isPhone ? (
-                      <MobileSearchResultCard key={event.id} event={event} />
+                      <MobileSearchResultCard
+                        key={event.id}
+                        event={event}
+                        highlightKeyword={keyword}
+                      />
                     ) : (
                       <EventFeedCard
                         key={event.id}
                         event={event}
                         variant="list"
+                        highlightKeyword={keyword}
                         onRegister={handleRegister}
                         onCancelRegister={handleCancelRegister}
                         onToggleSave={handleToggleSave}
@@ -554,7 +672,7 @@ export const SearchPage: React.FC = () => {
                         <Button
                           size="sm"
                           type="button"
-                          onClick={() => handleApplyFilterModal({})}
+                          onClick={clearAllEventFilters}
                           variant="outline"
                           className={isPhone ? 'h-11 rounded-lg text-sm' : 'h-9 rounded-lg text-xs'}
                         >
@@ -619,9 +737,24 @@ export const SearchPage: React.FC = () => {
                 )}
                 {pagesQuery.isLoading ||
                 (tab === 'fanpages' && pageFollowing && followingLoading) ? (
-                  <p role="status" className="py-4 text-sm text-muted-foreground">
-                    Đang tìm fanpage…
-                  </p>
+                  <div className="flex flex-col gap-2">
+                    <span role="status" className="sr-only">
+                      Đang tìm fanpage…
+                    </span>
+                    {[1, 2, 3].map((number) => (
+                      <div
+                        key={number}
+                        className="flex items-center gap-3 rounded-xl border border-border/70 bg-card p-3 sm:p-3.5"
+                      >
+                        <Skeleton className="h-11 w-11 rounded-full shrink-0" />
+                        <div className="flex-1 flex flex-col gap-2">
+                          <Skeleton className="h-4 w-48 rounded" />
+                          <Skeleton className="h-3 w-24 rounded" />
+                        </div>
+                        <Skeleton className="h-8 w-24 rounded-lg shrink-0" />
+                      </div>
+                    ))}
+                  </div>
                 ) : pagesQuery.isError ? (
                   <div role="alert" className="flex items-center justify-between gap-2 text-sm">
                     <p>Không thể tải fanpage.</p>
@@ -631,18 +764,40 @@ export const SearchPage: React.FC = () => {
                   </div>
                 ) : followingError && pageFollowing && tab === 'fanpages' ? null : (
                   <>
-                    <p className="text-xs text-muted-foreground">
-                      {filteredFanpages.length} fanpage
-                    </p>
+                    {tab === 'all' && (
+                      <p className="text-xs text-muted-foreground">
+                        {filteredFanpages.length} fanpage
+                      </p>
+                    )}
                     {filteredFanpages.length ? (
                       <FanpageSearchResults
                         items={tab === 'all' ? filteredFanpages.slice(0, 3) : filteredFanpages}
                         followedIds={followedFanpageIds}
+                        highlightKeyword={keyword}
+                        isAuthenticated={isAuthenticated}
+                        pendingFollowId={pendingFollowId}
+                        onToggleFollow={handleToggleFanpageFollow}
                       />
                     ) : (
-                      <p className="py-6 text-center text-sm text-muted-foreground">
-                        Không tìm thấy fanpage phù hợp
-                      </p>
+                      <div className="rounded-xl border border-border bg-card p-6 text-center flex flex-col items-center justify-center gap-2 shadow-2xs">
+                        <div className="h-10 w-10 rounded-lg bg-muted/60 text-muted-foreground flex items-center justify-center">
+                          <Building2 className="h-5 w-5" />
+                        </div>
+                        <p className="font-k2d text-sm font-semibold text-foreground">
+                          Không tìm thấy fanpage phù hợp
+                        </p>
+                        {(pageOrgType || pageFollowing) && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => changeFanpageFilters('', '')}
+                            className="mt-1 h-8 rounded-lg text-xs"
+                          >
+                            Xóa lọc fanpage
+                          </Button>
+                        )}
+                      </div>
                     )}
                   </>
                 )}
@@ -652,7 +807,7 @@ export const SearchPage: React.FC = () => {
         </main>
 
         {/* Right Column: Training Points Progress & Calendar Widget */}
-        <aside className="hidden 2xl:block w-[256px] min-w-[256px] max-w-[256px] shrink-0 h-full overflow-y-auto pt-4 pb-28 sm:pb-36 pl-3 pr-1 ml-3 sidebar-scrollbar">
+        <aside className="hidden 2xl:block w-[300px] min-w-[300px] max-w-[300px] shrink-0 h-full overflow-y-auto pt-4 pb-28 sm:pb-36 px-1 sidebar-scrollbar">
           <StudentRightSidebar />
         </aside>
       </div>

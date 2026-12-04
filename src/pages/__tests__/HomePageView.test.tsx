@@ -84,12 +84,11 @@ describe('student home event views', () => {
     localStorage.clear()
   })
 
-  it('applies the local filter with matching preview, keeps it across views, and clears its chip', () => {
+  it('applies the local filter, keeps it across views, and clears its chip', () => {
     renderHome()
     fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc sự kiện' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Tất cả loại hình' }))
     fireEvent.click(screen.getByRole('button', { name: 'Hội thảo' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Xem 1 sự kiện' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
     expect(screen.queryByText(event.title)).not.toBeInTheDocument()
     expect(screen.getByText('Sự kiện khác')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Danh sách' }))
@@ -443,5 +442,36 @@ describe('student home event views', () => {
       callOrder.indexOf('GET /events/recommendations')
     )
     expect(getPendingEventViewBatch('view-test-user')).toBeNull()
+  })
+
+  it('hides academic term selects and Còn chỗ / Chưa đăng ký options on HomePage filter', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } })
+    client.setQueryData(['event-filter-options'], {
+      academicYears: [],
+      semesters: [],
+      eventTypes: [],
+      fanpages: [],
+      criterias: [],
+      pointCategories: [],
+    })
+    client.setQueryData(
+      ['events', 'feed', 'PUBLISHED'],
+      [
+        { ...event, id: '1', title: 'Sự kiện CNTT' },
+      ]
+    )
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <HomePage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc sự kiện' }))
+    expect(screen.queryByText(/Năm học/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Học kỳ/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Còn chỗ' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Chưa đăng ký' })).not.toBeInTheDocument()
   })
 })

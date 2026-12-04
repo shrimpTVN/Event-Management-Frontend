@@ -187,6 +187,11 @@ export const getLoginDestination = (
       '/super-admin',
       '/dashboard',
       '/onboarding/staff',
+      '/fanpage/admin',
+      '/fanpage/workspace',
+      '/fanpage/manage',
+      '/admin/fanpage',
+      '/fanpage-admin',
     ].includes(pathname)
   )
     return home

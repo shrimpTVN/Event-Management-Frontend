@@ -98,20 +98,22 @@ describe('HomePage on Mobile (< 768px)', () => {
     localStorage.removeItem('student-home-view')
   })
 
-  it('hides feed tabs and view mode switcher, renders search bar and filter button next to each other', () => {
+  it('renders feed tabs (Khám phá / Đang theo dõi) and filter button next to each other without inline search bar or view switcher', () => {
     renderMobileHome()
 
-    // Feed tabs (Khám phá / Gợi ý / Đang theo dõi) should NOT exist in the DOM on mobile
-    expect(screen.queryByRole('group', { name: 'Nguồn bài viết' })).not.toBeInTheDocument()
+    const feedTabs = screen.getByRole('group', { name: 'Nguồn bài viết' })
+    expect(feedTabs).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Khám phá' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Đang theo dõi' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    )
 
-    // View mode switcher (Bài viết / Danh sách) should NOT exist on mobile
+    // Inline search bar and view mode switcher should NOT exist on mobile
+    expect(screen.queryByPlaceholderText('Tìm kiếm sự kiện, CLB...')).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Kiểu hiển thị sự kiện' })).not.toBeInTheDocument()
 
-    // Mobile search input should be visible with placeholder
-    const searchInput = screen.getByPlaceholderText('Tìm kiếm sự kiện, CLB...')
-    expect(searchInput).toBeInTheDocument()
-
-    // Filter button is right next to search input and shows label on mobile
+    // Filter button is right next to feed tabs and shows label on mobile
     const filterBtn = screen.getByRole('button', { name: 'Bộ lọc sự kiện' })
     expect(filterBtn).toBeInTheDocument()
     expect(filterBtn).toHaveTextContent('Bộ lọc')
@@ -128,39 +130,35 @@ describe('HomePage on Mobile (< 768px)', () => {
     expect(screen.getByText('Hoạt động thể thao thường niên')).toBeInTheDocument()
   })
 
-  it('filters events when searching query and clears query properly', () => {
+  it('switches between Khám phá and Đang theo dõi tabs on mobile', () => {
     renderMobileHome()
 
-    const searchInput = screen.getByPlaceholderText('Tìm kiếm sự kiện, CLB...')
-    fireEvent.change(searchInput, { target: { value: 'Bóng đá' } })
-
+    expect(screen.getByText('Hội thảo Công nghệ Web 2026')).toBeInTheDocument()
     expect(screen.getByText('Giải Bóng đá Sinh viên')).toBeInTheDocument()
-    expect(screen.queryByText('Hội thảo Công nghệ Web 2026')).not.toBeInTheDocument()
 
-    // Clear search with X button
-    const clearBtn = screen.getByLabelText('Xóa tìm kiếm')
-    fireEvent.click(clearBtn)
+    fireEvent.click(screen.getByRole('button', { name: 'Đang theo dõi' }))
+    expect(screen.getByText('Hội thảo Công nghệ Web 2026')).toBeInTheDocument()
+    expect(screen.queryByText('Giải Bóng đá Sinh viên')).not.toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Khám phá' }))
     expect(screen.getByText('Hội thảo Công nghệ Web 2026')).toBeInTheDocument()
     expect(screen.getByText('Giải Bóng đá Sinh viên')).toBeInTheDocument()
   })
 
-  it('opens bottom sheet filter and applies feedScope conditions (Gợi ý/Theo dõi) without losing functionality', () => {
+  it('opens the bottom sheet without source tabs and applies event types', () => {
     renderMobileHome()
 
     const filterBtn = screen.getByRole('button', { name: 'Bộ lọc sự kiện' })
     fireEvent.click(filterBtn)
 
-    // Check feedScope classification chip "Đang theo dõi"
-    const followingChip = screen.getByRole('button', { name: 'Đang theo dõi' })
-    expect(followingChip).toBeInTheDocument()
-    fireEvent.click(followingChip)
+    expect(screen.queryByText('Nguồn sự kiện & Phân loại')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Workshop' }))
 
-    // Click Apply button on mobile (shows "Áp dụng (1)")
+    // Apply the draft filters
     const applyBtn = screen.getByRole('button', { name: /Áp dụng/ })
     fireEvent.click(applyBtn)
 
-    // Only followed event should be visible
+    // Only the selected event type should be visible.
     expect(screen.getByText('Hội thảo Công nghệ Web 2026')).toBeInTheDocument()
     expect(screen.queryByText('Giải Bóng đá Sinh viên')).not.toBeInTheDocument()
 
@@ -168,17 +166,19 @@ describe('HomePage on Mobile (< 768px)', () => {
     expect(filterBtn).toHaveTextContent('1')
   })
 
-  it('combines search and filter conditions, displays empty state and clear buttons when nothing matches', () => {
+  it('combines tab and filter conditions, displays empty state and clear filters button when nothing matches', () => {
     renderMobileHome()
 
-    const searchInput = screen.getByPlaceholderText('Tìm kiếm sự kiện, CLB...')
-    fireEvent.change(searchInput, { target: { value: 'Từ khóa không tồn tại' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Đang theo dõi' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc sự kiện' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thể thao' }))
+    fireEvent.click(screen.getByRole('button', { name: /Áp dụng/ }))
 
     expect(screen.getByText('Không có sự kiện phù hợp')).toBeInTheDocument()
-    const clearQueryBtn = screen.getByRole('button', { name: 'Xóa từ khóa' })
-    expect(clearQueryBtn).toBeInTheDocument()
+    const clearFiltersBtn = screen.getByRole('button', { name: 'Xóa bộ lọc' })
+    expect(clearFiltersBtn).toBeInTheDocument()
 
-    fireEvent.click(clearQueryBtn)
+    fireEvent.click(clearFiltersBtn)
     expect(screen.getByText('Hội thảo Công nghệ Web 2026')).toBeInTheDocument()
   })
 })

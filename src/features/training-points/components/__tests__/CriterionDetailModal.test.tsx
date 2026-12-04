@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { CriterionDetailModal } from '../CriterionDetailModal'
 import type { PointTransaction } from '../../types/trainingPoints.types'
 afterEach(cleanup)
@@ -24,7 +24,6 @@ const props = {
   criteriaCode: 'III.a',
   maxPoints: 10,
   recordedTransactions: records,
-  selfScore: 0,
   totalPoints: 10,
 }
 describe('training point evidence details', () => {
@@ -73,11 +72,12 @@ describe('training point evidence details', () => {
       <CriterionDetailModal
         {...props}
         onClose={close}
-        selfScore={3}
         manualTransactions={[{ ...records[0], type: 'MANUAL', description: 'Ghi chú riêng' }]}
       />
     )
-    expect(screen.getByText(/Ghi chú riêng/)).toBeInTheDocument()
+    const selfEvaluation = screen.getByRole('region', { name: 'Sinh viên tự đánh giá' })
+    expect(within(selfEvaluation).getByText('Ghi chú riêng', { exact: true })).toBeInTheDocument()
+    expect(within(selfEvaluation).queryByText(/\d+ điểm/)).not.toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(close).toHaveBeenCalledOnce()
   })

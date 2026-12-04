@@ -12,6 +12,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { Sv5tCriteriaItem } from '../types/fanpageAdmin.types'
+import { SV5T_SCOPE_LABELS as SCOPE_LABELS } from '@/shared/utils/sv5tLabels'
+export { SV5T_SCOPE_LABELS as SCOPE_LABELS } from '@/shared/utils/sv5tLabels'
 
 export interface SelectedSv5tCriteria {
   id: number
@@ -23,22 +25,13 @@ export interface SelectedSv5tCriteria {
   note?: string | null
 }
 interface Props {
+  selectionMode?: 'single' | 'multiple'
   isOpen: boolean
   onClose: () => void
   onConfirm: (selected: SelectedSv5tCriteria[]) => void
   initialSelected?: SelectedSv5tCriteria[]
   criterias: Sv5tCriteriaItem[]
 }
-export const SCOPE_LABELS: Record<string, string> = {
-  UNIVERSITY: 'Cấp ĐHCT',
-  SCHOOL: 'Cấp cơ sở',
-  FACULTY: 'Cấp Trường CNTT&TT',
-  DEPARTMENT: 'Cấp Trường CNTT&TT',
-  PROVINCE: 'Cấp tỉnh',
-  CENTRAL: 'Cấp Trung ương',
-  NATIONAL: 'Cấp Trung ương',
-}
-
 // Accept both API shapes without inventing selectable IDs when the catalogue is unavailable.
 export function buildCriteriaTree(items: Sv5tCriteriaItem[]): Sv5tCriteriaItem[] {
   const map = new Map<number, Sv5tCriteriaItem>()
@@ -94,6 +87,7 @@ export function flattenCriteriaSelection(items: Sv5tCriteriaItem[]): SelectedSv5
 }
 
 export function SelectSv5tCriteriaModal({
+  selectionMode = 'multiple',
   isOpen,
   onClose,
   onConfirm,
@@ -109,16 +103,20 @@ export function SelectSv5tCriteriaModal({
   const scopes = [...new Set(standards.map((node) => node.scope).filter(Boolean))] as string[]
   useEffect(() => {
     if (!isOpen) return
-    setSelected(initialSelected || [])
+    setSelected(
+      selectionMode === 'single' ? (initialSelected || []).slice(0, 1) : initialSelected || []
+    )
     setScope('')
     setSearch('')
     setExpanded([])
-  }, [isOpen, initialSelected])
+  }, [isOpen, initialSelected, selectionMode])
   const toggle = (leaf: SelectedSv5tCriteria) =>
     setSelected((current) =>
       current.some((item) => item.id === leaf.id)
         ? current.filter((item) => item.id !== leaf.id)
-        : [...current, leaf]
+        : selectionMode === 'single'
+          ? [leaf]
+          : [...current, leaf]
     )
 
   return (
@@ -137,7 +135,9 @@ export function SelectSv5tCriteriaModal({
                 Tiêu chí Sinh viên 5 tốt
               </Dialog.Title>
               <Dialog.Description className="text-xs text-muted-foreground">
-                Chọn cấp xét, mở mục lớn và chọn các tiêu chí con phù hợp.
+                {selectionMode === 'single'
+                  ? 'Chọn một tiêu chí con phù hợp.'
+                  : 'Chọn cấp xét, mở mục lớn và chọn các tiêu chí con phù hợp.'}
               </Dialog.Description>
             </div>
             <Button variant="ghost" size="icon" aria-label="Đóng" onClick={onClose}>

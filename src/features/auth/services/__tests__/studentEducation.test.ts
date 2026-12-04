@@ -16,7 +16,6 @@ const payload = {
   major: '71',
   schoolId: 7,
   majorId: 71,
-  className: 'DI23',
   academicYear: 'Khóa 49',
 }
 

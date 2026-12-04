@@ -1,4 +1,10 @@
-export type HistoryStatus = 'ALL' | 'UPCOMING' | 'COMPLETED' | 'ABSENT' | 'CANCELLED'
+export type HistoryStatus =
+  | 'ALL'
+  | 'UPCOMING'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'ABSENT'
+  | 'CANCELLED'
 
 export type EventStatus =
   | 'UPCOMING'
@@ -46,6 +52,22 @@ export interface RegisteredEventItem {
   capacity?: number
   registeredCount?: number
   bannerUrl?: string
+  eventTypeId?: number
+  eventTypeName?: string
+  criteriaId?: number
+  fanpageId?: string | number
+  semesterId?: number
+  academicYear?: string
+  semester?: {
+    id?: number
+    number?: number
+    academicYear?: string
+  }
+  eventPoints?: {
+    pointCategoryId: number
+    pointCategoryName?: string
+    point: number
+  }[]
   registrationDate?: string
   attendanceSessions?: AttendanceSession[]
   canCancel?: boolean

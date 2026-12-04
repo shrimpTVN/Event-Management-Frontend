@@ -1,0 +1,59 @@
+.event-create {
+  container: event-create / inline-size;
+}
+
+.event-create-preview-summary {
+  display: none;
+}
+
+/* Use the available workspace width after the admin sidebar takes its share. */
+@container event-create (min-width: 900px) {
+  .event-create > * {
+    --event-preview-width: clamp(440px, 46%, 560px);
+  }
+
+  .event-create-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--event-preview-width);
+    align-items: start;
+  }
+
+  .event-create-fields > :not(.event-create-preview) {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  .event-create-preview {
+    grid-area: 1 / 2 / span 4;
+    align-self: stretch;
+  }
+
+  .event-create-preview-card {
+    position: sticky;
+    top: 5rem;
+    max-height: calc(100dvh - 6.5rem);
+    overflow-y: auto;
+  }
+
+  .event-create-preview-summary {
+    display: flex;
+  }
+
+  .event-create-fields .event-create-upload-mobile {
+    display: none;
+  }
+
+  .event-create-actions {
+    width: calc(100% - var(--event-preview-width) - 1.5rem);
+  }
+
+  .event-create-preview-trigger {
+    display: none;
+  }
+}
+
+@container event-create (min-width: 1180px) {
+  .event-create > * {
+    --event-preview-width: clamp(580px, 49%, 712px);
+  }
+}

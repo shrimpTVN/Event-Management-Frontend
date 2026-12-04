@@ -17,7 +17,7 @@ export const PageShell: React.FC = () => {
       data-mobile-subpage={isSubpage || undefined}
       className={`text-foreground flex flex-col ${
         isStudentPortal
-          ? 'student-portal h-dvh min-h-0 overflow-hidden bg-muted/40 dark:bg-background'
+          ? 'relative student-portal h-dvh min-h-0 overflow-hidden bg-muted/40 dark:bg-background'
           : 'min-h-screen bg-background'
       }`}
     >

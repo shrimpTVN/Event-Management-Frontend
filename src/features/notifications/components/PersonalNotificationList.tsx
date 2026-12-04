@@ -249,7 +249,10 @@ export function PersonalNotificationList({
                       <div className="flex flex-wrap gap-2 pt-1">
                         <Button
                           disabled={Boolean(feed.pendingInvitation)}
-                          onClick={() => feed.respond?.(invitation, true, onAccepted)}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            feed.respond?.(invitation, true, onAccepted)
+                          }}
                           className="h-10 bg-primary px-4 text-primary-foreground hover:bg-primary/90"
                         >
                           {busy ? 'Đang xử lý…' : 'Chấp nhận'}
@@ -257,7 +260,10 @@ export function PersonalNotificationList({
                         <Button
                           disabled={Boolean(feed.pendingInvitation)}
                           variant="outline"
-                          onClick={() => feed.respond?.(invitation, false)}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            feed.respond?.(invitation, false)
+                          }}
                           className="h-10 px-4"
                         >
                           Từ chối
@@ -286,15 +292,19 @@ export function PersonalNotificationList({
             return (
               <li key={entry.key}>
                 {invitation ? (
-                  <div className={rowClass}>
-                    <div
-                      className="flex w-full items-start gap-4"
-                      onClick={() => {
-                        if (entry.unread) entry.notificationIds.forEach((id) => feed.markAsRead(id))
-                      }}
-                    >
-                      {content}
-                    </div>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => onOpen(entry)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        onOpen(entry)
+                      }
+                    }}
+                    className={cn(rowClass, 'cursor-pointer')}
+                  >
+                    <div className="flex w-full items-start gap-4">{content}</div>
                   </div>
                 ) : (
                   <Button

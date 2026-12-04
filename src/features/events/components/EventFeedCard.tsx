@@ -25,6 +25,8 @@ import {
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import type { Event } from '../types/event.types'
+import { formatEventQuota, formatEventQuotaBase, getGenderQuota } from '../utils/eventQuota'
+import { GenderQuota } from './GenderQuota'
 import { RegisterButton } from './RegisterButton'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import { EventPhotoViewerModal } from './EventPhotoViewerModal'
@@ -144,6 +146,10 @@ const MobileEventDescription: React.FC<{ description?: string }> = ({ descriptio
 
 interface EventFeedCardProps {
   variant?: 'post' | 'list'
+  compactPreview?: boolean
+  dimPoster?: boolean
+  posterOverlay?: React.ReactNode
+  highlightKeyword?: string
   event: Event
   onRegister?: (eventId: string) => void
   onCancelRegister?: (eventId: string) => void
@@ -153,6 +159,10 @@ interface EventFeedCardProps {
 
 export const EventFeedCard: React.FC<EventFeedCardProps> = ({
   variant = 'post',
+  compactPreview = false,
+  dimPoster = false,
+  posterOverlay,
+  highlightKeyword,
   event,
   onRegister,
   onCancelRegister,
@@ -216,6 +226,9 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
     event.criteriaName,
     event.eventPoints
   )
+  const quotaDisplay = formatEventQuota(event)
+  const quotaBase = formatEventQuotaBase(event)
+  const hasGenderQuota = Boolean(getGenderQuota(event))
 
   const closeInfo = useRegistrationDeadline(
     event.dateClose || (event as Event & { registrationEndDate?: string }).registrationEndDate,
@@ -258,7 +271,12 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
         ? `${address}, ${city}`
         : address
 
+  const displayBannerUrl = event.bannerUrl || event.organizerAvatarUrl || ''
   const [imageError, setImageError] = useState(false)
+
+  useEffect(() => {
+    setImageError(false)
+  }, [displayBannerUrl])
 
   const isFinished =
     event.status === 'FINISHED' ||
@@ -384,6 +402,7 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
       <RegisterButton
         eventId={event.id}
         eventTitle={event.title}
+        schoolName={event.schoolName}
         dateClose={event.dateClose}
         isRegistered={isRegistered}
         registrationStatus={registrationStatus}
@@ -412,6 +431,7 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
     registrationStatus,
     event.id,
     event.title,
+    event.schoolName,
     onRegister,
     onCancelRegister,
   ])
@@ -432,6 +452,7 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
     <RegisterButton
       eventId={event.id}
       eventTitle={event.title}
+      schoolName={event.schoolName}
       dateClose={event.dateClose}
       isRegistered={isRegistered}
       registrationStatus={registrationStatus}
@@ -470,6 +491,7 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
         deadline={closeInfo}
         onSave={handleSaveClick}
         registrationAction={registrationAction}
+        highlightKeyword={highlightKeyword}
       />
     )
   }
@@ -628,25 +650,38 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
         <MobileEventDescription description={event.description} />
 
         {/* 3. Ảnh sự kiện: Trải hết chiều ngang card, max-h 4:5 ratio, click mở photo viewer */}
-        {event.bannerUrl && !imageError && (
-          <div className="relative w-full max-h-[500px] flex items-center justify-center overflow-hidden bg-muted/30 dark:bg-black/40 select-none">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                setIsPhotoViewerOpen(true)
-              }}
-              className="w-full h-full flex items-center justify-center cursor-pointer"
-              aria-label="Xem ảnh sự kiện to rõ"
-            >
-              <img
-                src={event.bannerUrl}
-                alt={event.title}
-                onError={() => setImageError(true)}
-                className="w-full max-h-[500px] object-contain"
-                loading="lazy"
-              />
-            </button>
+        {((displayBannerUrl && !imageError) || posterOverlay) && (
+          <div className="relative w-full min-h-[180px] max-h-[500px] flex items-center justify-center overflow-hidden bg-muted/30 dark:bg-black/40 select-none">
+            {displayBannerUrl && !imageError && (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setIsPhotoViewerOpen(true)
+                  }}
+                  className="w-full h-full flex items-center justify-center cursor-pointer"
+                  aria-label="Xem ảnh sự kiện to rõ"
+                >
+                  <img
+                    src={displayBannerUrl}
+                    alt={event.title}
+                    onError={() => setImageError(true)}
+                    className={`w-full max-h-[500px] object-contain ${dimPoster ? 'opacity-35 blur-[1px]' : ''}`}
+                    loading="lazy"
+                  />
+                </button>
+                {dimPoster && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-[2] bg-black/45"
+                  />
+                )}
+              </>
+            )}
+            {posterOverlay && (
+              <div className="pointer-events-none absolute inset-0 z-20">{posterOverlay}</div>
+            )}
           </div>
         )}
 
@@ -681,13 +716,13 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
 
             <div className="flex items-center gap-2 min-w-0">
               <Users className="h-3.5 w-3.5 text-primary shrink-0" />
-              <span className="truncate font-medium text-muted-foreground">
-                {event.capacity > 0
-                  ? `${event.registeredCount || 0}/${event.capacity} sinh viên`
-                  : (event.registeredCount || 0) > 0
-                    ? `${event.registeredCount} sinh viên`
-                    : event.quotaText || 'Không giới hạn'}
-              </span>
+              {hasGenderQuota ? (
+                <GenderQuota source={event} className="font-medium text-muted-foreground" />
+              ) : (
+                <span className="truncate font-medium text-muted-foreground" title={quotaDisplay}>
+                  {quotaBase}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -696,41 +731,44 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
         <div className="px-3.5 sm:px-4 pt-1">{mobilePrimaryButton}</div>
 
         {/* 6. Thống kê và các hành động tương tác */}
-        <div className="px-3.5 sm:px-4 pt-2 border-t border-border/60 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                if (event.bannerUrl) {
-                  setIsPhotoViewerOpen(true)
-                }
-              }}
-              className="flex h-10 items-center justify-center gap-1.5 px-2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              aria-label="Bình luận"
-            >
-              <MessageSquare className="h-4 w-4" />
-              <span>Bình luận</span>
-            </button>
-            <ShareEventButton eventId={String(event.id)} title={event.title || 'Sự kiện'} />
-          </div>
-
+        <div className="px-2 sm:px-3 pt-2 border-t border-border/60 grid grid-cols-3 gap-1 text-xs text-muted-foreground">
+          <button
+            type="button"
+            onClick={() => {
+              if (displayBannerUrl) {
+                setIsPhotoViewerOpen(true)
+              }
+            }}
+            className="flex w-full h-10 items-center justify-center gap-1.5 px-2 rounded-lg font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors cursor-pointer"
+            aria-label="Bình luận"
+          >
+            <MessageSquare className="h-4 w-4 shrink-0" />
+            <span>Bình luận</span>
+          </button>
+          <ShareEventButton
+            eventId={String(event.id)}
+            title={event.title || 'Sự kiện'}
+            className="w-full h-10 gap-1.5 px-2 rounded-lg text-xs font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground md:w-full md:px-2"
+            iconClassName="h-4 w-4 shrink-0 md:h-4 md:w-4"
+          />
           <button
             type="button"
             onClick={handleSaveClick}
             aria-label={isSaved ? 'Bỏ lưu sự kiện' : 'Lưu sự kiện'}
             aria-pressed={isSaved}
-            className={`flex h-10 items-center gap-1.5 px-2 transition-colors cursor-pointer ${isSaved ? 'text-amber-500' : 'text-muted-foreground hover:text-amber-500'
-              }`}
+            className={`flex w-full h-10 items-center justify-center gap-1.5 px-2 rounded-lg font-medium hover:bg-muted/60 transition-colors cursor-pointer ${
+              isSaved ? 'text-amber-500' : 'text-muted-foreground hover:text-amber-500'
+            }`}
           >
             <Bookmark
-              className={`h-4 w-4 ${isSaved ? 'fill-amber-500 text-amber-500' : ''}`}
+              className={`h-4 w-4 shrink-0 ${isSaved ? 'fill-amber-500 text-amber-500' : ''}`}
             />
             <span>{isSaved ? 'Đã lưu' : 'Lưu'}</span>
           </button>
         </div>
 
         {/* Modal xem ảnh */}
-        {event.bannerUrl && (
+        {displayBannerUrl && (
           <EventPhotoViewerModal
             isOpen={isPhotoViewerOpen}
             onClose={() => setIsPhotoViewerOpen(false)}
@@ -739,7 +777,7 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
               eventId: event.id,
               title: event.title,
               description: event.description,
-              bannerUrl: event.bannerUrl,
+              bannerUrl: displayBannerUrl,
               startTime: event.startTime,
               endTime: event.endTime,
               location: event.location,
@@ -749,10 +787,16 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
               dateClose: event.dateClose,
               capacity: event.capacity,
               registeredCount: event.registeredCount,
+              registeredMaleCount: event.registeredMaleCount,
+              registeredFemaleCount: event.registeredFemaleCount,
+              genderConstraint: event.genderConstraint,
+              maleQuantity: event.maleQuantity,
+              femaleQuantity: event.femaleQuantity,
               quotaText: event.quotaText,
               organizerName: organizerDisplayName,
               organizerAvatarUrl: event.organizerAvatarUrl,
               organizerId: event.organizerId,
+              schoolName: event.schoolName,
               timeAgo: event.timeAgo,
               isFollowed,
               isSaved,
@@ -936,7 +980,7 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
 
       {/* 2. Title & Description (Max 2 lines, collapses naturally for 1-line titles without blank gap) */}
       <div className="px-3 py-0 flex flex-col gap-1.5">
-        {!event.bannerUrl && eventTypeDisplay && (
+        {!displayBannerUrl && !posterOverlay && eventTypeDisplay && (
           <div className="inline-flex items-center gap-1.5 self-start px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold select-none">
             <Tag className="h-3 w-3" />
             <span>{eventTypeDisplay}</span>
@@ -985,9 +1029,12 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
       </div>
 
       {/* 3. Event Poster / Media with Ambient Blurred Background & Compact Information Badge */}
-      {event.bannerUrl && (
-        <div className="relative w-full min-h-[220px] md:min-h-[380px] max-h-[620px] flex items-center justify-center overflow-hidden bg-slate-900 select-none">
-          <PosterBackdrop src={event.bannerUrl} />
+      {(displayBannerUrl || posterOverlay) && (
+        <div className={`relative flex w-full max-h-[620px] items-center justify-center overflow-hidden bg-slate-900 select-none ${compactPreview ? 'min-h-[280px] md:min-h-[360px]' : 'min-h-[220px] md:min-h-[380px]'}`}>
+          {displayBannerUrl && <PosterBackdrop src={displayBannerUrl} />}
+          {dimPoster && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[2] bg-black/45" />
+          )}
 
           {/* Top-Left Badge: Event Type */}
           {eventTypeDisplay && (
@@ -998,23 +1045,29 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
           )}
 
           {/* Foreground Sharp Poster Image with true proportions - Click to open Photo Viewer Lightbox */}
-          <Tooltip content="Nhấn vào hình ảnh để phóng to và xem rõ chi tiết">
-            <button
-              type="button"
-              onClick={() => setIsPhotoViewerOpen(true)}
-              className="relative z-1 max-h-[70dvh] md:max-h-[580px] w-auto max-w-full flex items-center justify-center cursor-pointer"
-            >
-              <img
-                src={event.bannerUrl}
-                alt={event.title}
-                className="max-h-[70dvh] md:max-h-[580px] w-auto max-w-full object-contain rounded-sm shadow-md"
-                loading="lazy"
-              />
-            </button>
-          </Tooltip>
+          {displayBannerUrl && (
+            <Tooltip content="Nhấn vào hình ảnh để phóng to và xem rõ chi tiết">
+              <button
+                type="button"
+                onClick={() => setIsPhotoViewerOpen(true)}
+                className="relative z-1 max-h-[70dvh] md:max-h-[580px] w-auto max-w-full flex items-center justify-center cursor-pointer"
+              >
+                <img
+                  src={displayBannerUrl}
+                  alt={event.title}
+                  className={`w-auto max-w-full rounded-sm object-contain shadow-md ${compactPreview ? 'max-h-[400px]' : 'max-h-[70dvh] md:max-h-[580px]'} ${dimPoster ? 'opacity-35 blur-[1px]' : ''}`}
+                  loading="lazy"
+                />
+              </button>
+            </Tooltip>
+          )}
+
+          {posterOverlay && (
+            <div className="pointer-events-none absolute inset-0 z-20">{posterOverlay}</div>
+          )}
 
           {/* Compact Important Info Badge - Bottom Right over image (transparent frosted glass, 4 uniform rows) */}
-          <div className="absolute bottom-2.5 right-2.5 z-10 max-w-[280px] bg-black/70 backdrop-blur-md border border-white/20 rounded-lg px-2.5 py-2 text-white shadow-lg hidden md:flex flex-col gap-1.5 text-[11px] leading-tight select-none pointer-events-auto">
+          <div className="absolute bottom-2.5 right-2.5 z-10 max-w-[300px] bg-black/70 backdrop-blur-md border border-white/20 rounded-lg px-2.5 py-2 text-white shadow-lg hidden md:flex flex-col gap-1.5 text-[11px] leading-tight select-none pointer-events-auto">
             {/* Date & Time */}
             <div className="flex items-center gap-2 min-w-0">
               <CalendarIcon className="h-3.5 w-3.5 text-white shrink-0 stroke-[2.2]" />
@@ -1051,20 +1104,28 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
             {/* Quota */}
             <div className="flex items-center gap-2 min-w-0">
               <Users className="h-3.5 w-3.5 text-white shrink-0 stroke-[2.2]" />
-              <span className="truncate font-medium text-white/85">
-                {event.capacity > 0
-                  ? `${event.registeredCount || 0}/${event.capacity} sinh viên`
-                  : (event.registeredCount || 0) > 0
-                    ? `${event.registeredCount} sinh viên`
-                    : event.quotaText || 'Không giới hạn'}
-              </span>
+              {hasGenderQuota ? (
+                <Tooltip content={quotaDisplay}>
+                  <span className="inline-flex items-center">
+                    <GenderQuota
+                      source={event}
+                      variant="onDark"
+                      className="font-medium text-white/85"
+                    />
+                  </span>
+                </Tooltip>
+              ) : (
+                <Tooltip content={quotaDisplay}>
+                  <span className="truncate font-medium text-white/85">{quotaBase}</span>
+                </Tooltip>
+              )}
             </div>
           </div>
         </div>
       )}
 
       {/* Fallback metadata only if event has NO poster/banner */}
-      {(!event.bannerUrl || isPhone) && (
+      {((!displayBannerUrl && !posterOverlay) || isPhone) && (
         <div className="px-3 py-1">
           <div className="border-t border-[#E5E7EB] dark:border-border/60 pt-2 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-xs">
             {/* Date & Time */}
@@ -1103,13 +1164,17 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
             {/* Quota */}
             <div className="flex items-center gap-2 min-w-0">
               <Users className="h-3.5 w-3.5 text-[#0070A5] dark:text-blue-400 shrink-0" />
-              <span className="truncate text-muted-foreground font-medium">
-                {event.capacity > 0
-                  ? `${event.registeredCount || 0}/${event.capacity} sinh viên`
-                  : (event.registeredCount || 0) > 0
-                    ? `${event.registeredCount} sinh viên`
-                    : event.quotaText || 'Không giới hạn'}
-              </span>
+              {hasGenderQuota ? (
+                <Tooltip content={quotaDisplay}>
+                  <span className="inline-flex items-center">
+                    <GenderQuota source={event} className="font-medium text-muted-foreground" />
+                  </span>
+                </Tooltip>
+              ) : (
+                <Tooltip content={quotaDisplay}>
+                  <span className="truncate text-muted-foreground font-medium">{quotaBase}</span>
+                </Tooltip>
+              )}
             </div>
           </div>
         </div>
@@ -1128,7 +1193,7 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (event.bannerUrl) {
+                if (displayBannerUrl) {
                   setIsPhotoViewerOpen(true)
                 }
               }}
@@ -1168,7 +1233,7 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
       </div>
 
       {/* Lightbox xem ảnh to rõ chuẩn Facebook với thông tin quan trọng đặt dưới phần bình luận */}
-      {event.bannerUrl && (
+      {displayBannerUrl && (
         <EventPhotoViewerModal
           isOpen={isPhotoViewerOpen}
           onClose={() => setIsPhotoViewerOpen(false)}
@@ -1177,7 +1242,7 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
             eventId: event.id,
             title: event.title,
             description: event.description,
-            bannerUrl: event.bannerUrl,
+            bannerUrl: displayBannerUrl,
             startTime: event.startTime,
             endTime: event.endTime,
             location: event.location,
@@ -1187,10 +1252,16 @@ export const EventFeedCard: React.FC<EventFeedCardProps> = ({
             dateClose: event.dateClose,
             capacity: event.capacity,
             registeredCount: event.registeredCount,
+            registeredMaleCount: event.registeredMaleCount,
+            registeredFemaleCount: event.registeredFemaleCount,
+            genderConstraint: event.genderConstraint,
+            maleQuantity: event.maleQuantity,
+            femaleQuantity: event.femaleQuantity,
             quotaText: event.quotaText,
             organizerName: organizerDisplayName,
             organizerAvatarUrl: event.organizerAvatarUrl,
             organizerId: event.organizerId,
+            schoolName: event.schoolName,
             timeAgo: event.timeAgo,
             isFollowed,
             isSaved,

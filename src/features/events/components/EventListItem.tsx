@@ -4,7 +4,14 @@ import { Bookmark, CalendarDays, Gift, ImageIcon, MapPin, Sparkles, Users } from
 import { Button } from '@/components/ui/button'
 import { TextTooltip } from '@/components/ui/text-tooltip'
 import { Tooltip } from '@/components/ui/tooltip'
+import {
+  extractKeywordSnippet,
+  renderHighlightedText,
+  textContainsKeyword,
+} from '@/shared/utils/highlightText'
 import type { Event } from '../types/event.types'
+import { formatEventQuotaBase, getGenderQuota } from '../utils/eventQuota'
+import { GenderQuota } from './GenderQuota'
 import { RegistrationDeadline, type useRegistrationDeadline } from './RegistrationDeadline'
 
 interface EventListItemProps {
@@ -16,6 +23,7 @@ interface EventListItemProps {
   deadline: ReturnType<typeof useRegistrationDeadline>
   onSave: () => void
   registrationAction: ReactNode
+  highlightKeyword?: string
 }
 
 export function EventListItem({
@@ -27,10 +35,20 @@ export function EventListItem({
   deadline,
   onSave,
   registrationAction,
+  highlightKeyword,
 }: EventListItemProps) {
   const route = useLocation()
   const detailUrl = `/events/${event.id}`
   const from = { from: `${route.pathname}${route.search}` }
+  const hasVisibleKeywordMatch =
+    Boolean(highlightKeyword?.trim()) &&
+    (textContainsKeyword(event.title, highlightKeyword) ||
+      textContainsKeyword(location, highlightKeyword) ||
+      textContainsKeyword(organizerName, highlightKeyword))
+  const descriptionSnippet =
+    highlightKeyword && !hasVisibleKeywordMatch
+      ? extractKeywordSnippet(event.description, highlightKeyword, 50)
+      : null
   return (
     <article
       data-event-id={event.id}
@@ -43,11 +61,14 @@ export function EventListItem({
         aria-label={`Xem sự kiện ${event.title}`}
         className="flex h-28 items-center justify-center overflow-hidden rounded-lg bg-muted sm:row-span-2 sm:h-36"
       >
-        {event.bannerUrl ? (
-          <img src={event.bannerUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-        ) : (
-          <ImageIcon className="h-7 w-7 text-muted-foreground/60" aria-hidden="true" />
-        )}
+        {(() => {
+          const thumbnailUrl = event.bannerUrl || event.organizerAvatarUrl
+          return thumbnailUrl ? (
+            <img src={thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ) : (
+            <ImageIcon className="h-7 w-7 text-muted-foreground/60" aria-hidden="true" />
+          )
+        })()}
       </Link>
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
@@ -55,7 +76,7 @@ export function EventListItem({
             to={`/fanpage/${event.organizerId || '1'}`}
             className="min-w-0 truncate hover:text-primary"
           >
-            {organizerName}
+            {highlightKeyword ? renderHighlightedText(organizerName, highlightKeyword) : organizerName}
           </Link>
           {event.timeAgo && <span className="shrink-0 text-muted-foreground/80">· {event.timeAgo}</span>}
           {(event.recommendationExplain || event.isRecommended) && (
@@ -76,7 +97,7 @@ export function EventListItem({
         </div>
         <h2 className="line-clamp-3 sm:line-clamp-2 font-k2d text-base font-semibold leading-snug text-foreground">
           <Link to={detailUrl} state={from} className="hover:text-primary">
-            {event.title}
+            {highlightKeyword ? renderHighlightedText(event.title, highlightKeyword) : event.title}
           </Link>
         </h2>
         <div className="flex min-w-0 flex-col gap-1.5 text-xs text-muted-foreground">
@@ -90,8 +111,17 @@ export function EventListItem({
           </div>
           <div className="flex min-w-0 items-center gap-2">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
-            <TextTooltip label={location} content={location} className="truncate" />
+            <TextTooltip
+              label={highlightKeyword ? renderHighlightedText(location, highlightKeyword) : location}
+              content={location}
+              className="truncate"
+            />
           </div>
+          {descriptionSnippet && (
+            <p className="line-clamp-1 text-xs text-muted-foreground/90">
+              {renderHighlightedText(descriptionSnippet, highlightKeyword)}
+            </p>
+          )}
         </div>
       </div>
       <div className="col-span-2 flex min-w-0 flex-col gap-3 sm:col-span-1 sm:col-start-2">
@@ -112,7 +142,11 @@ export function EventListItem({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <Users className="h-3.5 w-3.5" />
-              {event.capacity > 0 ? `${event.registeredCount}/${event.capacity}` : 'Không giới hạn'}
+              {getGenderQuota(event) ? (
+                <GenderQuota source={event} />
+              ) : (
+                formatEventQuotaBase(event, { compact: true })
+              )}
             </span>
             <RegistrationDeadline info={deadline} isRegistered={event.isRegistered} />
           </div>

@@ -1,7 +1,7 @@
 import React from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
-import type { UserRole } from '../types/auth.types'
+import { RoleEnum, type UserRole } from '../types/auth.types'
 import {
   getAccountHomePath,
   getLoginDestination,
@@ -71,11 +71,13 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({
   }
 
   // Handle disallowed roles (e.g. staff disallowed on student home page)
-  if (disallowedRoles && userRoles.length > 0) {
+  if (disallowedRoles && (userRoles.length > 0 || isSuperAdminUser(user))) {
     const disallowedNormalized = disallowedRoles
       .map((r) => normalizeRole(r))
       .filter((r): r is NonNullable<typeof r> => Boolean(r))
-    const isDisallowed = userRoles.some((role) => disallowedNormalized.includes(role))
+    const isDisallowed =
+      userRoles.some((role) => disallowedNormalized.includes(role)) ||
+      (disallowedNormalized.includes(RoleEnum.ADMIN) && isSuperAdminUser(user))
     if (isDisallowed) {
       if (isSuperAdminUser(user)) {
         return safeRedirect('/admin')

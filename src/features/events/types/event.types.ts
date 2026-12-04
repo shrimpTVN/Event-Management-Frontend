@@ -61,6 +61,11 @@ export interface Event {
   location: EventLocation
   capacity: number
   registeredCount: number
+  registeredMaleCount?: number
+  registeredFemaleCount?: number
+  genderConstraint?: boolean
+  maleQuantity?: number
+  femaleQuantity?: number
   price: number
   organizerId: string
   organizerName: string
@@ -88,6 +93,8 @@ export interface Event {
   semester?: EventSemester | null
   criteriaId?: number
   fanpageId?: number
+  schoolId?: number
+  schoolName?: string
   recommendationExplain?: string
   recommendationScore?: number
   fulfillsCriteria?: boolean

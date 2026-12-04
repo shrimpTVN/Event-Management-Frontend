@@ -8,62 +8,74 @@ interface AuthLayoutWrapperProps {
   title: string
   subtitle?: string
   cardMaxWidth?: string
+  contentMaxWidth?: string
   centerText?: boolean
+  reserveLogoSpace?: boolean
+  beforeCard?: React.ReactNode
 }
 
 export const AuthLayoutWrapper: React.FC<AuthLayoutWrapperProps> = ({
   children,
   title,
   subtitle,
-  cardMaxWidth = 'max-w-[560px]',
+  cardMaxWidth = 'max-w-[480px]',
+  contentMaxWidth = '',
   centerText = false,
+  reserveLogoSpace = false,
+  beforeCard,
 }) => {
   return (
     <div
-      className="auth-layout notranslate relative min-h-screen w-full overflow-hidden bg-[#F8FAFC] dark:bg-background flex items-center justify-center px-4 pb-6 pt-24 sm:px-6 sm:pb-8 sm:pt-28 lg:p-8 select-none"
+      className={`auth-layout notranslate relative flex min-h-dvh w-full items-center justify-center overflow-x-clip bg-[#F8FAFC] px-4 pb-4 pt-20 dark:bg-background sm:px-6 ${reserveLogoSpace ? 'sm:pb-8 sm:pt-24' : 'sm:py-3 sm:[@media(max-height:620px)]:py-2'}`}
       translate="no"
     >
-      {/* 0. Ambient Aurora Mesh Glow (Đồng bộ chuẩn hệ màu Brand Blue, Sky & Cyan của hệ thống) */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden select-none">
-        <div className="absolute -top-[15%] -left-[10%] w-[550px] h-[550px] rounded-full bg-gradient-to-br from-blue-500/15 via-sky-300/12 to-transparent blur-3xl" />
-        <div className="absolute -bottom-[15%] -right-[10%] w-[600px] h-[600px] rounded-full bg-gradient-to-tl from-blue-600/15 via-cyan-400/12 to-transparent blur-3xl" />
-        <div className="absolute top-1/4 -right-[10%] w-[420px] h-[420px] rounded-full bg-gradient-to-l from-sky-400/10 via-blue-200/10 to-transparent blur-3xl" />
-        <div className="absolute -bottom-[10%] left-1/4 w-[480px] h-[480px] rounded-full bg-gradient-to-tr from-cyan-400/10 via-sky-100/10 to-transparent blur-3xl" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden select-none"
+      >
+        <div className="absolute -top-[15%] -left-[10%] h-[550px] w-[550px] rounded-full bg-gradient-to-br from-blue-500/15 via-sky-300/12 to-transparent blur-3xl" />
+        <div className="absolute -bottom-[15%] -right-[10%] h-[600px] w-[600px] rounded-full bg-gradient-to-tl from-blue-600/15 via-cyan-400/12 to-transparent blur-3xl" />
+        <div className="absolute top-1/4 -right-[10%] h-[420px] w-[420px] rounded-full bg-gradient-to-l from-sky-400/10 via-blue-200/10 to-transparent blur-3xl" />
+        <div className="absolute -bottom-[10%] left-1/4 h-[480px] w-[480px] rounded-full bg-gradient-to-tr from-cyan-400/10 via-sky-100/10 to-transparent blur-3xl" />
       </div>
-
-      {/* 0.1 Interactive Particle Background (Hình thoi kim cương chuẩn nhận diện logo CTU) */}
       <ParticleBackground />
 
-      {/* 1. Top-Left Brand Logo (Exact official logo loaded directly from src/assets/logo.png) */}
-      <div className="absolute top-6 left-6 sm:top-8 sm:left-10 z-20">
-        <Link to="/" className="flex items-center group transition-transform hover:opacity-90">
+      {/* Keep the original logo placement outside the centered form. */}
+      <div className="absolute left-6 top-4 z-20 sm:left-10 sm:top-8">
+        <Link
+          to="/"
+          className="inline-flex min-h-11 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        >
           <img
             src={logoImg}
             alt="CTU Event - Hệ thống quản lý sự kiện"
-            className="h-10 sm:h-12 w-auto object-contain drop-shadow-xs"
+            className="h-10 w-auto object-contain sm:h-12"
           />
         </Link>
       </div>
 
-      {/* 2. Center Form Card (Figma: form-card [560px] with elegant backdrop glass effect) */}
-      <div className="relative z-10 w-full flex items-center justify-center my-auto">
-        <div
-          className={`w-full ${cardMaxWidth} rounded-2xl border border-slate-200/90 dark:border-border/90 bg-white/95 dark:bg-card/95 backdrop-blur-md shadow-xl p-4 sm:p-8 md:p-10 transition-all`}
-        >
-          {/* Card Header (Left-aligned as in Figma wireframe) */}
-          <div className={`mb-6 ${centerText ? 'text-center' : 'text-left'}`}>
-            <h1 className="font-k2d font-bold text-2xl sm:text-3xl text-[#0B1626] dark:text-foreground tracking-tight">
-              {title}
-            </h1>
-            {subtitle && (
-              <p className="font-sans text-sm text-[#4B5563] dark:text-muted-foreground mt-2 leading-relaxed">
-                {subtitle}
-              </p>
-            )}
-          </div>
+      {/* Compact card, scrollable with the document when the keyboard opens. */}
+      <div className={`relative z-10 flex w-full flex-col gap-2 ${cardMaxWidth}`}>
+        {beforeCard}
+        <div className="w-full rounded-xl border border-border bg-white/95 p-5 shadow-sm backdrop-blur-md dark:bg-card/95 sm:p-6 sm:shadow-md [@media(max-height:700px)]:p-4">
+          <div className={`mx-auto w-full ${contentMaxWidth}`}>
+            {/* Card Header (Left-aligned as in Figma wireframe) */}
+            <div
+              className={`mb-4 [@media(max-height:700px)]:mb-3 ${centerText ? 'text-center' : 'text-left'}`}
+            >
+              <h1 className="font-k2d font-bold text-xl sm:text-2xl text-[#0B1626] dark:text-foreground tracking-tight">
+                {title}
+              </h1>
+              {subtitle && (
+                <p className="font-sans text-sm text-[#4B5563] dark:text-muted-foreground mt-1 leading-relaxed">
+                  {subtitle}
+                </p>
+              )}
+            </div>
 
-          {/* Form Content */}
-          {children}
+            {/* Form Content */}
+            {children}
+          </div>
         </div>
       </div>
     </div>

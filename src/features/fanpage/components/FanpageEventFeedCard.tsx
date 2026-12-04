@@ -15,6 +15,8 @@ import {
 } from 'lucide-react'
 import type { FanpagePublicEventPost } from '../types/fanpage.types'
 import { RegisterButton, EventPhotoViewerModal } from '@/features/events'
+import { GenderQuota } from '@/features/events/components/GenderQuota'
+import { formatEventQuotaBase, getGenderQuota } from '@/features/events/utils/eventQuota'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 
 interface FanpageEventFeedCardProps {
@@ -32,6 +34,8 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
   const [isPhotoViewerOpen, setIsPhotoViewerOpen] = useState(false)
   const [isFollowing, setIsFollowing] = useState(post.isFollowingAuthor || false)
   const [isSaved, setIsSaved] = useState(post.isSaved || false)
+  const quotaBase = formatEventQuotaBase({ ...post, quotaText: post.capacityText })
+  const hasGenderQuota = Boolean(getGenderQuota(post))
 
   const closeInfo = useMemo(() => {
     const rawDate = post.dateClose
@@ -229,8 +233,8 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
           </div>
           <div className="min-w-0">
             <div className="text-[11px] text-muted-foreground leading-tight">Số lượng</div>
-            <div className="text-xs sm:text-sm font-medium text-foreground mt-0.5">
-              {post.capacityText}
+            <div className="text-xs sm:text-sm font-medium text-foreground mt-0.5 flex flex-wrap items-center gap-x-2">
+              {hasGenderQuota ? <GenderQuota source={post} /> : <span>{quotaBase}</span>}
             </div>
           </div>
         </div>
@@ -325,6 +329,13 @@ export const FanpageEventFeedCard: React.FC<FanpageEventFeedCardProps> = ({
             formattedDateTime: post.dateHappen,
             location: post.location,
             pointsReward: post.benefits,
+            capacity: post.capacity,
+            registeredCount: post.registeredCount,
+            registeredMaleCount: post.registeredMaleCount,
+            registeredFemaleCount: post.registeredFemaleCount,
+            genderConstraint: post.genderConstraint,
+            maleQuantity: post.maleQuantity,
+            femaleQuantity: post.femaleQuantity,
             quotaText: post.capacityText,
             organizerName: post.authorName,
             organizerAvatarUrl: post.authorAvatarUrl,
