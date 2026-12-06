@@ -254,7 +254,9 @@ describe('fanpage identity', () => {
       {
         id: 7,
         name: 'Đoàn TN - Hội SV',
+        orgType: 'YOUTH_UNION',
         orgName: 'Đoàn Thanh niên - Hội Sinh viên Trường Đại học Cần Thơ',
+        parentOrg: 'Đại học Cần Thơ',
         helpContact: 'office@ctu.edu.vn',
         helpPhone: '0292 3830 309',
       },
@@ -269,6 +271,10 @@ describe('fanpage identity', () => {
     )
     expect(result).toMatchObject({
       name: 'Đoàn Thanh niên - Hội Sinh viên Trường Đại học Cần Thơ',
+      fanpageName: 'Đoàn TN - Hội SV',
+      orgType: 'YOUTH_UNION',
+      orgName: 'Đoàn Thanh niên - Hội Sinh viên Trường Đại học Cần Thơ',
+      parentOrg: 'Đại học Cần Thơ',
       representativeName: 'Nguyễn Văn An',
       representativeEmail: 'admin@ctu.edu.vn',
       representativeCode: 'B123',

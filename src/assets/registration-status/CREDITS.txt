@@ -4,6 +4,7 @@ success.png: https://www.flaticon.com/free-icon/check_3699516
 error.png: https://www.flaticon.com/free-icon/cross_3721940
 warning.png: https://www.flaticon.com/free-icon/warning_564619
 student.png: https://www.flaticon.com/free-icon/student_2972020
+achieved.png: https://www.flaticon.com/free-icon/checked_5290058
 
 License: Flaticon free license, personal and commercial use with attribution.
 https://www.flaticon.com/license/license.pdf

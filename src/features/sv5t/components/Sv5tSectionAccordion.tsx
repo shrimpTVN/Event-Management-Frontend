@@ -170,7 +170,7 @@ export const Sv5tSectionAccordion: React.FC<Sv5tSectionAccordionProps> = ({
                   SV đánh giá
                 </div>
                 <div className="w-[184px] shrink-0 px-2 py-2 flex items-center justify-center text-center">
-                  Chi tiết
+                  Kết quả / Chi tiết
                 </div>
               </div>
               {rows.map((r) => (

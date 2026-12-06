@@ -4,7 +4,7 @@ import React, { useState } from 'react'
 import { BadgeCheck, ChevronRight } from 'lucide-react'
 import '@/shared/styles/achievementAccordion.css'
 import { TrainingPointsRow } from './TrainingPointsRow'
-import { getRecordedPointsByCategory } from '../utils/scoreCalculator'
+import { getManualPointsByCategory, getRecordedPointsByCategory } from '../utils/scoreCalculator'
 import type {
   PointCategoryNode,
   PointTransaction,
@@ -64,12 +64,10 @@ export const TrainingPointsSectionAccordion: React.FC<TrainingPointsSectionAccor
     codes.set(item.id, code)
     return { item, code }
   })
-  const sectionIsLeaf = items.length === 0
-  const displaySelfScore = (points: number, maximum: number, isLeaf: boolean) =>
-    isLeaf ? points : Math.min(points, maximum)
   const recordedPoints = getRecordedPointsByCategory(server, items)
+  const manualPoints = getManualPointsByCategory(server, items)
   const totalRecorded = recordedPoints.get(section.id) ?? 0
-  const totalSelf = displaySelfScore(server.manualPointRecord ?? 0, section.maximum, sectionIsLeaf)
+  const totalSelf = manualPoints.get(section.id) ?? 0
   const finalSectionScore = Math.min(section.maximum, server.totalPoint ?? 0)
   const progressPercent = server.completionPercentage ?? 0
   const isMaximumReached = server.isAtMaximum ?? false
@@ -150,11 +148,7 @@ export const TrainingPointsSectionAccordion: React.FC<TrainingPointsSectionAccor
                 item={row.item}
                 criteriaCode={row.code}
                 recordedPoints={recordedPoints.get(row.item.id) ?? 0}
-                selfScore={displaySelfScore(
-                  row.item.manualPointRecord ?? 0,
-                  row.item.maximum,
-                  row.item.isLeaf
-                )}
+                selfScore={manualPoints.get(row.item.id) ?? 0}
                 isLeaf={row.item.isLeaf}
                 semesterId={semesterId}
                 supersededByMax={row.item.contributesToParent === false}

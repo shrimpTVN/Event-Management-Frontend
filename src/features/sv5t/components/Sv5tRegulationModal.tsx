@@ -1,5 +1,6 @@
 import React from 'react'
 import { Info, X, Calendar, CheckCircle2, Award, FileText } from 'lucide-react'
+import { useScrollActivity } from '@/shared/hooks/useScrollActivity'
 
 import type { EvaluationScope } from '../types/sv5t.types'
 
@@ -14,6 +15,7 @@ export const Sv5tRegulationModal: React.FC<Sv5tRegulationModalProps> = ({
   onClose,
   scope = 'UNIVERSITY',
 }) => {
+  const handleScroll = useScrollActivity()
   if (!isOpen) return null
 
   return (
@@ -44,7 +46,10 @@ export const Sv5tRegulationModal: React.FC<Sv5tRegulationModalProps> = ({
         </div>
 
         {/* Content */}
-        <div className="p-5 overflow-y-auto space-y-4 text-xs md:text-sm text-foreground/90 leading-relaxed custom-scrollbar">
+        <div
+          onScroll={handleScroll}
+          className="student-scrollbar p-5 overflow-y-auto overscroll-contain space-y-4 text-xs md:text-sm text-foreground/90 leading-relaxed"
+        >
           <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50 rounded-lg p-3 text-blue-900 dark:text-blue-200 text-xs">
             {scope === 'FACULTY' ? (
               <>

@@ -61,6 +61,8 @@ it('renders each manual record once with its own date and edit/delete controls',
   )
   await screen.findByText('Lần thứ nhất')
   const section = screen.getByRole('region', { name: 'Sinh viên tự đánh giá' })
+  expect(within(section).getByText('2 lần')).toBeInTheDocument()
+  expect(within(section).queryByText('Chưa đạt')).not.toBeInTheDocument()
   expect(within(section).getAllByRole('listitem')).toHaveLength(2)
   expect(screen.getAllByText('Lần thứ hai')).toHaveLength(1)
   expect(screen.getAllByText('Lần thứ nhất')).toHaveLength(1)
@@ -79,29 +81,55 @@ it('renders each manual record once with its own date and edit/delete controls',
   await waitFor(() => expect(remove).toHaveBeenCalledWith(46, 403))
 })
 
+it('opens manual-only modal listing all manual records when clicking the manual count button and full modal when clicking detail eye', async () => {
+  render(
+    <Sv5tRow
+      node={{ ...node, manualOccurrences: 2 }}
+      criteriaCode="4.3"
+      academicYearId={7}
+      isLeaf
+      onSaveProgress={vi.fn()}
+    />
+  )
+  fireEvent.click(screen.getByRole('button', { name: '2 lần' }))
+  expect(await screen.findByText('Lần thứ nhất')).toBeInTheDocument()
+  expect(screen.getByText('Lần thứ hai')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Thêm ghi nhận tay' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Tự đánh giá tiêu chí 4.3' })).toBeInTheDocument()
+  expect(screen.queryByText('Hoạt động ghi nhận')).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Tiến độ và điều kiện' })).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Đóng' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }))
+  expect(screen.getByRole('heading', { name: 'Chi tiết tiêu chí 4.3' })).toBeInTheDocument()
+  expect(screen.getByText('Hoạt động ghi nhận')).toBeInTheDocument()
+  expect(await screen.findByText('Lần thứ nhất')).toBeInTheDocument()
+})
+
 it.each([false, true])(
-  'shows unfinished manual progress using BE isCompleted on mobile=%s',
+  'shows manual occurrence count instead of failed on unfinished multi-occurrence progress on mobile=%s',
   (mobile) => {
     viewport.mobile = mobile
     render(<Sv5tRow node={node} criteriaCode="4.3" isLeaf onSaveProgress={vi.fn()} />)
-    expect(screen.getByText('Chưa đạt')).toBeInTheDocument()
-    expect(screen.queryByText('Đạt')).not.toBeInTheDocument()
-    expect(screen.getByText('2/3 lần')).toBeInTheDocument()
+    expect(screen.getByText('2 lần')).toBeInTheDocument()
+    expect(screen.getByTestId('sv5t-combined-result')).toHaveTextContent('2/3 lần')
+    expect(screen.queryByText('Chưa đạt')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Đạt/)).not.toBeInTheDocument()
   }
 )
 
 it('uses the BE status even when counters alone would suggest achievement', () => {
   render(
     <Sv5tRow
-      node={{ ...node, recordedOccurrences: 3, isCompleted: false }}
+      node={{ ...node, recordedOccurrences: 3, manualOccurrences: 3, isCompleted: false }}
       criteriaCode="4.3"
       isLeaf
       onSaveProgress={vi.fn()}
     />
   )
-  expect(screen.getByText('Chưa đạt')).toBeInTheDocument()
-  expect(screen.getByText('3/3 lần')).toBeInTheDocument()
-  expect(screen.queryByText('Đạt')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '3 lần' })).toBeInTheDocument()
+  expect(screen.getByTestId('sv5t-combined-result')).toHaveTextContent('3/3 lần')
+  expect(screen.queryByText(/Đạt/)).not.toBeInTheDocument()
 })
 
 it('saves a manual reason without asking the student to choose an achieved status', async () => {

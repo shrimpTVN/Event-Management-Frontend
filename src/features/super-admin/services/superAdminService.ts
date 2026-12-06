@@ -162,6 +162,10 @@ export function mapAdminFanpage(
   return {
     id: String(fanpage.id),
     name: fanpage.orgName?.trim() || fanpage.name?.trim() || '',
+    fanpageName: fanpage.name?.trim() || '',
+    orgType: fanpage.orgType?.trim() || '',
+    orgName: fanpage.orgName?.trim() || '',
+    parentOrg: fanpage.parentOrg?.trim() || '',
     representativeName: admin
       ? [admin.firstName, admin.lastName].filter(Boolean).join(' ') || admin.fullName || ''
       : '',

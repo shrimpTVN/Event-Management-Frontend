@@ -13,6 +13,12 @@ import {
 import type { SuperAdminFanpage } from '../../types/superAdmin.types'
 import { superAdminService } from '../../services/superAdminService'
 
+const ORG_TYPE_LABELS: Record<string, string> = {
+  YOUTH_UNION: 'Đoàn Thanh niên',
+  STUDENT_ASSOCIATION: 'Hội Sinh viên / LCHSV / CHSV',
+  CLUB: 'Câu lạc bộ / Đội / Nhóm',
+}
+
 interface FanpageReviewModalProps {
   fanpage: SuperAdminFanpage | null
   isOpen: boolean
@@ -166,8 +172,17 @@ export function FanpageReviewModal({
       </AdminDetailSection>
       <AdminDetailSection title="Thông tin đơn vị">
         <dl className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <AdminDetailField label="Khoa / Trường" wide>
-            {fanpage.schoolName}
+          {fanpage.fanpageName && fanpage.fanpageName !== fanpage.name && (
+            <AdminDetailField label="Tên fanpage" wide>
+              {fanpage.fanpageName}
+            </AdminDetailField>
+          )}
+          <AdminDetailField label="Loại hình tổ chức">
+            {fanpage.orgType ? ORG_TYPE_LABELS[fanpage.orgType] || fanpage.orgType : ''}
+          </AdminDetailField>
+          <AdminDetailField label="Tên đơn vị trực tiếp">{fanpage.orgName}</AdminDetailField>
+          <AdminDetailField label="Đơn vị chủ quản" wide>
+            {fanpage.parentOrg || fanpage.schoolName}
           </AdminDetailField>
           <AdminDetailField label="Email liên hệ fanpage" wide>
             {fanpage.contactEmail}

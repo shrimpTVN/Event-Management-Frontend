@@ -77,9 +77,18 @@ describe('training point evidence details', () => {
     )
     const selfEvaluation = screen.getByRole('region', { name: 'Sinh viên tự đánh giá' })
     expect(within(selfEvaluation).getByText('Ghi chú riêng', { exact: true })).toBeInTheDocument()
-    expect(within(selfEvaluation).queryByText(/\d+ điểm/)).not.toBeInTheDocument()
+    expect(within(selfEvaluation).getByText('+2 điểm')).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('reveals modal scrollbar only during scroll activity', () => {
+    render(<CriterionDetailModal {...props} />)
+    const scrollContainer = document.querySelector('.student-scrollbar') as HTMLElement
+    expect(scrollContainer).not.toBeNull()
+    expect(scrollContainer).not.toHaveAttribute('data-scrolling', 'true')
+    fireEvent.scroll(scrollContainer)
+    expect(scrollContainer).toHaveAttribute('data-scrolling', 'true')
   })
 })
 

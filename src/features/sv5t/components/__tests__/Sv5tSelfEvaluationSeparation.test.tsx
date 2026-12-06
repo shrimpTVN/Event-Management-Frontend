@@ -1,6 +1,6 @@
 import { sv5tService } from '../../services/sv5tService'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Sv5tRow } from '../Sv5tRow'
 import { Sv5tDetailModal } from '../Sv5tDetailModal'
 import type { CriteriaProgressNode } from '../../types/sv5t.types'
@@ -48,24 +48,105 @@ const recordedNode: CriteriaProgressNode = {
 }
 
 describe('system progress and manual evaluation UI', () => {
-  it('shows 2/2 recorded while keeping the manual column and initial form unevaluated', () => {
+  it('shows system occurrence count while keeping the manual column unevaluated', () => {
     render(<Sv5tRow node={recordedNode} criteriaCode="4.3" isLeaf onSaveProgress={vi.fn()} />)
-    expect(screen.getByText('2/2 lần · Đạt')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Chưa đánh giá' }))
+    expect(screen.getByText('2 lần')).toBeInTheDocument()
+    expect(screen.getByTestId('sv5t-combined-result')).toHaveTextContent('2/2 · Đạt')
+    fireEvent.click(screen.getByRole('button', { name: 'Đánh giá' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('Tự chấm chưa đạt')
   })
 
-  it('shows the student evaluation independently when both sources exist', () => {
+  it('shows system, manual, and combined occurrence counts independently when both sources exist', () => {
     render(
       <Sv5tRow
-        node={{ ...recordedNode, isSelfEvaluated: true, selfEvaluationNote: 'Ghi chú riêng' }}
+        node={{
+          ...recordedNode,
+          requiredOccurrences: 3,
+          recordedOccurrences: 3,
+          systemOccurrences: 1,
+          manualOccurrences: 2,
+          isSystemCompleted: false,
+          isSelfEvaluated: true,
+          selfEvaluationNote: 'Ghi chú riêng',
+        }}
         criteriaCode="4.3"
         isLeaf
         onSaveProgress={vi.fn()}
       />
     )
+    expect(screen.getByText('1 lần')).toBeInTheDocument()
+    expect(screen.getByTestId('sv5t-combined-result')).toHaveTextContent('3/3 · Đạt')
+    fireEvent.click(screen.getByRole('button', { name: '2 lần' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('Tự đánh giá tiêu chí 4.3')
+    expect(within(dialog).queryByText('Hoạt động ghi nhận')).not.toBeInTheDocument()
+  })
+
+  it('keeps Dữ liệu ghi nhận unrecorded when a single-occurrence criterion is only self-evaluated', () => {
+    const manualOnlyNode: CriteriaProgressNode = {
+      ...recordedNode,
+      requiredOccurrences: 1,
+      recordedOccurrences: 1,
+      isCompleted: true,
+      isSystemRecorded: false,
+      isSystemCompleted: false,
+      completionSource: 'MANUAL',
+      isSelfEvaluated: true,
+      selfEvaluationNote: 'Đạt 3.4/4.0',
+    }
+    render(<Sv5tRow node={manualOnlyNode} criteriaCode="2.1" isLeaf onSaveProgress={vi.fn()} />)
+    expect(screen.getAllByText('Đạt')).toHaveLength(2)
+    expect(screen.getByTestId('sv5t-combined-result')).toHaveTextContent('Đạt')
+    expect(screen.getByText('—')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Đạt' }))
-    expect(screen.getByRole('dialog')).toHaveTextContent('Tự chấm đạtGhi chú riêng')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Tự chấm đạtĐạt 3.4/4.0')
+  })
+
+  it('shows combined result from system completion or incomplete status independently of self-evaluation', () => {
+    render(<Sv5tRow node={recordedNode} criteriaCode="4.3" isLeaf onSaveProgress={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Đánh giá' })).toBeInTheDocument()
+    expect(screen.getByTestId('sv5t-combined-result')).toHaveTextContent('2/2 · Đạt')
+
+    cleanup()
+    render(
+      <Sv5tRow
+        node={{
+          ...recordedNode,
+          isCompleted: false,
+          isSystemCompleted: false,
+          isSystemRecorded: false,
+          systemOccurrences: 0,
+          manualOccurrences: 0,
+          recordedOccurrences: 0,
+        }}
+        criteriaCode="4.3"
+        isLeaf
+        onSaveProgress={vi.fn()}
+      />
+    )
+    expect(screen.getByTestId('sv5t-combined-result')).toHaveTextContent('Chưa đạt')
+
+    cleanup()
+    render(
+      <Sv5tRow
+        node={{
+          ...recordedNode,
+          requiredOccurrences: 3,
+          recordedOccurrences: 2,
+          systemOccurrences: 1,
+          manualOccurrences: 1,
+          isCompleted: false,
+          isSystemCompleted: false,
+          isSelfEvaluated: true,
+        }}
+        criteriaCode="4.3"
+        isLeaf
+        onSaveProgress={vi.fn()}
+      />
+    )
+    expect(screen.getAllByText('1 lần')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: '1 lần' })).toBeInTheDocument()
+    expect(screen.getByTestId('sv5t-combined-result')).toHaveTextContent('2/3 lần')
   })
 
   it('opens a fresh self-evaluation from system-completed details without preselecting achieved', () => {
@@ -156,8 +237,10 @@ it('labels the action as details and shows the requirement before activities', (
   render(<Sv5tRow node={recordedNode} criteriaCode="4.3" isLeaf onSaveProgress={vi.fn()} />)
   expect(screen.queryByRole('button', { name: 'Xem' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }))
-  expect(screen.getByRole('dialog', { name: 'Chi tiết tiêu chí 4.3' })).toBeInTheDocument()
-  expect(screen.getByText('Điều kiện cần đạt')).toBeInTheDocument()
+  const dialog = screen.getByRole('dialog', { name: 'Chi tiết tiêu chí 4.3' })
+  expect(dialog).toBeInTheDocument()
+  expect(dialog).toHaveAccessibleDescription('Hiến máu')
+  expect(screen.queryByText('Điều kiện cần đạt')).not.toBeInTheDocument()
   expect(screen.getByRole('progressbar', { name: 'Tiến độ ghi nhận' })).toHaveAttribute(
     'aria-valuenow',
     '2'

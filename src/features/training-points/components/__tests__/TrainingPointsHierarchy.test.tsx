@@ -178,11 +178,11 @@ describe('TrainingPoints isMaxChild rendering', () => {
       row3111.querySelector('[title="Không cộng dồn vì mục cha đang lấy mức điểm cao nhất"]')
     ).toBeTruthy()
 
-    // Dòng Cộng điểm mục III -> Dữ liệu ghi nhận = 3, SV đánh giá = 13, Tổng = 16
+    // Dòng Cộng điểm mục III -> Dữ liệu ghi nhận = 3, SV đánh giá = 13 (8 + 5, bỏ III.b.1.1 không cộng dồn), Tổng = 19
     const footer = screen.getByText('Cộng điểm mục III').parentElement!
     expect(footer.children[1]).toHaveTextContent(/20$/)
     expect(footer.children[2]).toHaveTextContent(/3$/)
-    expect(footer.children[3]).toHaveTextContent(/16$/)
+    expect(footer.children[3]).toHaveTextContent(/13$/)
     expect(footer.children[4]).toHaveTextContent(/19$/)
   })
 
@@ -274,12 +274,12 @@ describe('TrainingPoints isMaxChild rendering', () => {
     expect(row('I.a').children[3].lastElementChild).toHaveTextContent(/^2$/)
     expect(row('I.a.1').children[3].lastElementChild).toHaveTextContent(/^2$/)
     expect(row('I.b').children[4]).toHaveTextContent('8')
-    expect(row('I.b.1').children[4]).toHaveTextContent('16')
+    expect(row('I.b.1').children[4]).toHaveTextContent('8')
     expect(row('I.a.1').children[5]).toHaveTextContent('2')
     expect(row('I.b.1').children[5]).toHaveTextContent('8')
     const footer = screen.getByText('Cộng điểm mục I').parentElement!
     expect(footer.children[2]).toHaveTextContent(/2$/)
-    expect(footer.children[3]).toHaveTextContent('16')
+    expect(footer.children[3]).toHaveTextContent('8')
     expect(footer.children[4]).toHaveTextContent('10')
   })
 

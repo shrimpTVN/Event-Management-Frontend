@@ -1,6 +1,7 @@
 import { MobileCriterionCard } from '@/shared/components/MobileCriterionCard'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { getMeaningfulCriterionNote } from '@/shared/utils/criterionNote'
+import { capTrainingPoints } from '../utils/scoreCalculator'
 import { Tooltip } from '@/components/ui/tooltip'
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -56,9 +57,19 @@ export const TrainingPointsRow: React.FC<TrainingPointsRowProps> = ({
     setEditingTransaction(null)
     setIsSelfModalOpen(true)
   }
+  const hasManualEntry = selfScore > 0 || Boolean(selfDescription)
+  const handleOpenEvaluation = () => {
+    if (hasManualEntry) {
+      setDetailModalMode('manual-only')
+      setIsDetailModalOpen(true)
+      return
+    }
+    openNewEvaluation()
+  }
   const isMobile = useMediaQuery('(max-width: 767px)')
   const [isSelfModalOpen, setIsSelfModalOpen] = useState(false)
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
+  const [detailModalMode, setDetailModalMode] = useState<'full' | 'manual-only'>('full')
 
   const {
     data: lazyTransactions = [],
@@ -84,7 +95,8 @@ export const TrainingPointsRow: React.FC<TrainingPointsRowProps> = ({
   const meaningfulNote = getMeaningfulCriterionNote(item.name, item.note)
 
   const serverNode = item as StudentSemesterPointFlattenedItem
-  const rowTotal = Math.min(item.maximum, serverNode.totalPoint ?? 0)
+  const rowTotal = capTrainingPoints(serverNode.totalPoint ?? 0, item.maximum)
+  const displayedSelfScore = capTrainingPoints(selfScore, item.maximum)
   const isMaxReached = serverNode.isAtMaximum ?? false
   const isMaxChildGroup = !isLeaf && Boolean(item.isMaxChild)
   const maxChildExplanation = isMaxChildGroup
@@ -102,10 +114,13 @@ export const TrainingPointsRow: React.FC<TrainingPointsRowProps> = ({
           group={!isLeaf}
           result={isLeaf || rowTotal > 0 ? `${rowTotal}/${item.maximum}` : undefined}
           recorded={`${recordedPoints} điểm`}
-          evaluation={`${selfScore} điểm`}
+          evaluation={`${displayedSelfScore} điểm`}
           evaluated={Boolean(selfScore || effectiveDescription)}
-          onEvaluate={openNewEvaluation}
-          onDetail={() => setIsDetailModalOpen(true)}
+          onEvaluate={handleOpenEvaluation}
+          onDetail={() => {
+            setDetailModalMode('full')
+            setIsDetailModalOpen(true)
+          }}
         />
       ) : (
         <div
@@ -170,12 +185,18 @@ export const TrainingPointsRow: React.FC<TrainingPointsRowProps> = ({
           <div className="w-28 min-w-[112px] max-w-[112px] px-1 py-2 flex items-center justify-center border-r border-border/70 shrink-0">
             <span className="student-score-label">Tự đánh giá</span>
             {isLeaf ? (
-              <Tooltip content="Nhấp để tự chấm điểm và nhập minh chứng">
+              <Tooltip
+                content={
+                  hasManualEntry
+                    ? 'Nhấp để xem, sửa hoặc thêm ghi nhận tự đánh giá'
+                    : 'Nhấp để tự chấm điểm và nhập minh chứng'
+                }
+              >
                 <Button
                   variant="ghost"
                   size="sm"
                   type="button"
-                  onClick={openNewEvaluation}
+                  onClick={handleOpenEvaluation}
                   className="group relative flex w-full items-center justify-center px-7 py-1 rounded-md border border-transparent hover:border-border hover:bg-muted/60 transition-colors cursor-pointer"
                 >
                   <span
@@ -183,7 +204,7 @@ export const TrainingPointsRow: React.FC<TrainingPointsRowProps> = ({
                       selfScore > 0 ? 'text-foreground' : 'text-muted-foreground/45'
                     }`}
                   >
-                    {selfScore}
+                    {displayedSelfScore}
                     <Pencil
                       className={`absolute left-full ml-1.5 h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-opacity ${
                         selfScore > 0
@@ -194,8 +215,8 @@ export const TrainingPointsRow: React.FC<TrainingPointsRowProps> = ({
                   </span>
                 </Button>
               </Tooltip>
-            ) : selfScore > 0 ? (
-              <span className="font-medium text-xs text-foreground">{selfScore}</span>
+            ) : displayedSelfScore > 0 ? (
+              <span className="font-medium text-xs text-foreground">{displayedSelfScore}</span>
             ) : (
               <span className="text-muted-foreground/45">—</span>
             )}
@@ -229,7 +250,10 @@ export const TrainingPointsRow: React.FC<TrainingPointsRowProps> = ({
                 <Tooltip content="Xem chi tiết hoạt động được cộng và nội dung đánh giá">
                   <Button
                     type="button"
-                    onClick={() => setIsDetailModalOpen(true)}
+                    onClick={() => {
+                      setDetailModalMode('full')
+                      setIsDetailModalOpen(true)
+                    }}
                     variant="ghost"
                     size="icon"
                     aria-label="Chi tiết điểm và minh chứng"
@@ -285,6 +309,7 @@ export const TrainingPointsRow: React.FC<TrainingPointsRowProps> = ({
           criterionName={item.name}
           criteriaCode={criteriaCode}
           maxPoints={item.maximum}
+          mode={detailModalMode}
           recordedTransactions={effectiveRecordedTxs}
           selfDescription={effectiveDescription}
           totalPoints={rowTotal}

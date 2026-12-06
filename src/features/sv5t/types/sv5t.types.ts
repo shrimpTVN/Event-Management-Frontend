@@ -12,6 +12,8 @@ export interface CriteriaProgressNode {
   requiredChildren?: number | null
   requiredOccurrences?: number
   recordedOccurrences?: number
+  systemOccurrences?: number
+  manualOccurrences?: number
   isCompleted: boolean
   completedChildren: number
   totalChildren: number

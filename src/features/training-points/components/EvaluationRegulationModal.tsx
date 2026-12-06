@@ -1,5 +1,6 @@
 import React from 'react'
 import { Info, X, Calendar, Clock, CheckCircle2 } from 'lucide-react'
+import { useScrollActivity } from '@/shared/hooks/useScrollActivity'
 
 interface EvaluationRegulationModalProps {
   isOpen: boolean
@@ -10,6 +11,7 @@ export const EvaluationRegulationModal: React.FC<EvaluationRegulationModalProps>
   isOpen,
   onClose,
 }) => {
+  const handleScroll = useScrollActivity()
   if (!isOpen) return null
 
   return (
@@ -40,7 +42,10 @@ export const EvaluationRegulationModal: React.FC<EvaluationRegulationModalProps>
         </div>
 
         {/* Content */}
-        <div className="p-5 overflow-y-auto space-y-4 text-xs md:text-sm text-foreground/90 leading-relaxed custom-scrollbar">
+        <div
+          onScroll={handleScroll}
+          className="student-scrollbar p-5 overflow-y-auto overscroll-contain space-y-4 text-xs md:text-sm text-foreground/90 leading-relaxed"
+        >
           <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg p-3 text-amber-900 dark:text-amber-200 text-xs">
             Sinh viên thực hiện tự đánh giá kết quả rèn luyện của học kỳ theo đúng khung thời gian
             quy định của nhà trường.
