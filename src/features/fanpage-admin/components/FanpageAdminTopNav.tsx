@@ -13,6 +13,7 @@ import { AccountNavigationPopup } from '@/shared/components/layout/AccountNaviga
 import { FanpageNotificationDropdown } from './FanpageNotificationDropdown'
 import { Button } from '@/components/ui/button'
 import type { FanpageSummary } from '../types/fanpageAdmin.types'
+import { optimizeAvatarUrl } from '@/shared/utils/avatarUrl'
 
 interface FanpageAdminTopNavProps {
   onToggleSidebar?: () => void
@@ -188,9 +189,9 @@ export const FanpageAdminTopNav: React.FC<FanpageAdminTopNavProps> = ({
                 >
                   {user.avatarUrl ? (
                     <img
-                      src={user.avatarUrl}
+                      src={optimizeAvatarUrl(user.avatarUrl, 160)}
                       alt={user.name || 'Quản trị viên'}
-                      className="h-9 w-9 rounded-full object-cover border-2 border-primary/30"
+                      className="h-9 w-9 rounded-full object-cover ring-1 ring-border"
                     />
                   ) : (
                     <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1B4B8A] font-bold text-sm text-white shadow-sm">
@@ -201,7 +202,7 @@ export const FanpageAdminTopNav: React.FC<FanpageAdminTopNavProps> = ({
                   {/* Logo fanpage nhỏ ở góc dưới avatar */}
                   {currentFanpageAvatarUrl ? (
                     <img
-                      src={currentFanpageAvatarUrl}
+                      src={optimizeAvatarUrl(currentFanpageAvatarUrl, 80)}
                       alt={currentFanpageName || 'Fanpage'}
                       className="absolute -bottom-1 -right-1 w-[18px] h-[18px] min-w-[18px] max-w-[18px] min-h-[18px] max-h-[18px] rounded-full object-cover border-2 border-white dark:border-card shadow-xs"
                     />

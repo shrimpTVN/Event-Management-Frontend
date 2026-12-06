@@ -296,7 +296,7 @@ export function normalizeRegisteredEvent(
     startsAt: info.dateHappen || raw.startsAt || raw.dateHappen,
     dateOpen: info.dateOpen || raw.dateOpen,
     dateClose: info.dateClose || raw.dateClose,
-    regDate: raw.regDate,
+    regDate: raw.regDate || raw.createdAt,
     location: info.location || raw.location || 'Đang cập nhật',
     status: rawStatus || status,
     pointsCategory:
@@ -330,7 +330,7 @@ export function normalizeRegisteredEvent(
         }
       : undefined,
     eventPoints: normalizedEventPoints.length > 0 ? normalizedEventPoints : undefined,
-    registrationDate: raw.registrationDate || raw.regDate || '',
+    registrationDate: raw.registrationDate || raw.regDate || raw.createdAt || '',
     attendanceSessions,
     canCancel:
       rawStatus === 'REGISTERED' &&

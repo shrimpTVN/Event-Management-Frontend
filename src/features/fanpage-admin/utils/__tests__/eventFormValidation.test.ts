@@ -140,4 +140,50 @@ describe('event form dates and inline API errors', () => {
     })
     expect(unknownEnglish.message).toBe('Máy chủ đang gặp sự cố. Vui lòng thử lại sau.')
   })
+  it('skips male/female quota validation when genderConstraint is disabled or omitted', () => {
+    expect(
+      validateEventForm(
+        {
+          ...values,
+          capacity: 50,
+          genderConstraint: false,
+          maleQuantity: 40,
+          femaleQuantity: 40,
+        },
+        [1],
+        [1]
+      )
+    ).toEqual({})
+  })
+  it('validates male/female quantities and total against capacity when genderConstraint is enabled', () => {
+    const exceedErrors = validateEventForm(
+      {
+        ...values,
+        capacity: 60,
+        genderConstraint: true,
+        maleQuantity: 35,
+        femaleQuantity: 35,
+      },
+      [1],
+      [1]
+    )
+    expect(exceedErrors.maleQuantity).toBe(
+      'Tổng chỉ tiêu nam và nữ không được vượt quá số lượng tham gia.'
+    )
+    expect(exceedErrors.femaleQuantity).toBe(exceedErrors.maleQuantity)
+
+    const negativeErrors = validateEventForm(
+      {
+        ...values,
+        capacity: 60,
+        genderConstraint: true,
+        maleQuantity: -1,
+        femaleQuantity: -2,
+      },
+      [1],
+      [1]
+    )
+    expect(negativeErrors.maleQuantity).toBe('Số lượng phải là số nguyên không âm.')
+    expect(negativeErrors.femaleQuantity).toBe('Số lượng phải là số nguyên không âm.')
+  })
 })

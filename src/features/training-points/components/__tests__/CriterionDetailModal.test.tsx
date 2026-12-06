@@ -56,6 +56,9 @@ describe('training point evidence details', () => {
       />
     )
     expect(screen.getByText('Chưa xác định được hoạt động nguồn')).toBeInTheDocument()
+    expect(screen.queryByText('Ngày diễn ra')).not.toBeInTheDocument()
+    expect(screen.queryByText('Chưa có thông tin')).not.toBeInTheDocument()
+    expect(screen.getByText('17/11/2026')).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(screen.queryByText('Event completion')).not.toBeInTheDocument()
   })

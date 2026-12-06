@@ -12,6 +12,7 @@ export interface EventFormValues {
   semesterId: number
   eventTypeId: number
   capacity: number | ''
+  genderConstraint?: boolean
   maleQuantity: number | ''
   femaleQuantity: number | ''
   dateHappen: string
@@ -47,13 +48,19 @@ export function validateEventForm(
   const capacity = Number(values.capacity)
   if (!Number.isInteger(capacity) || capacity <= 0)
     errors.capacity = 'Số lượng tham gia phải là số nguyên lớn hơn 0.'
-  for (const field of ['maleQuantity', 'femaleQuantity'] as const) {
-    if (!Number.isInteger(Number(values[field])) || Number(values[field]) < 0)
-      errors[field] = 'Số lượng phải là số nguyên không âm.'
-  }
-  if (Number(values.maleQuantity) + Number(values.femaleQuantity) > capacity) {
-    errors.maleQuantity = 'Tổng chỉ tiêu nam và nữ không được vượt quá số lượng tham gia.'
-    errors.femaleQuantity = errors.maleQuantity
+  if (values.genderConstraint) {
+    for (const field of ['maleQuantity', 'femaleQuantity'] as const) {
+      if (!Number.isInteger(Number(values[field])) || Number(values[field]) < 0)
+        errors[field] = 'Số lượng phải là số nguyên không âm.'
+    }
+    if (
+      Number.isInteger(capacity) &&
+      capacity > 0 &&
+      Number(values.maleQuantity) + Number(values.femaleQuantity) > capacity
+    ) {
+      errors.maleQuantity = 'Tổng chỉ tiêu nam và nữ không được vượt quá số lượng tham gia.'
+      errors.femaleQuantity = errors.maleQuantity
+    }
   }
   const start = localDateTime(values.dateHappen, values.timeStart)
   const open = context.automaticOpenTime ?? localDateTime(values.dateOpen, values.timeOpen)

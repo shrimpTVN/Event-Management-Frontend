@@ -51,4 +51,27 @@ describe('event backend contract mapping', () => {
     await fanpageAdminService.getPointCategories()
     expect(get).toHaveBeenLastCalledWith('/point-categories', undefined)
   })
+
+  it('uses backend fanpageAvatarUrl or empty fallback in mapEventsToFeedPosts without stale hardcoded logos', () => {
+    const [withFanpageAvatar, withoutAvatar] = fanpageAdminService.mapEventsToFeedPosts(
+      [
+        {
+          id: 1,
+          name: 'Sự kiện CNTT',
+          fanpageName: 'Đoàn Trường CNTT&TT',
+          fanpageAvatarUrl: 'https://cdn.example.com/doan-cntt.jpg',
+        },
+        {
+          id: 2,
+          name: 'Sự kiện khác',
+          fanpageName: 'Đoàn Trường CNTT&TT',
+        },
+      ],
+      1
+    )
+
+    expect(withFanpageAvatar.authorAvatarUrl).toBe('https://cdn.example.com/doan-cntt.jpg')
+    expect(withoutAvatar.authorAvatarUrl).toBe('')
+    expect(withoutAvatar.authorAvatarUrl).not.toContain('u_2_14fdaacdf2da4081')
+  })
 })

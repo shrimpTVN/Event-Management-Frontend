@@ -4,15 +4,21 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Sv5tPage } from '../Sv5tPage'
 
-const api = vi.hoisted(() => ({ save: vi.fn(), remove: vi.fn(), store: vi.fn() }))
+const api = vi.hoisted(() => ({
+  save: vi.fn(),
+  remove: vi.fn(),
+  store: vi.fn(),
+  getAcademicYears: vi.fn(),
+  getProgress: vi.fn(),
+}))
 vi.mock('@/features/events', () => ({ StudentLeftSidebar: () => null }))
 vi.mock('@/features/auth', () => ({
   useAuthStore: (select: (value: unknown) => unknown) => select({ user: { id: 1 } }),
 }))
 vi.mock('@/features/sv5t', () => ({
   sv5tService: {
-    getAcademicYears: async () => [{ id: 1, code: '2026-2027', isActive: true }],
-    getStudentCriteriaProgress: async () => ({ criteria: [] }),
+    getAcademicYears: api.getAcademicYears,
+    getStudentCriteriaProgress: api.getProgress,
     getAllCriteriaTransactions: async () => [],
     toggleManualCriteriaProgress: api.save,
     deleteCriteriaTransaction: api.remove,
@@ -22,7 +28,9 @@ vi.mock('@/features/sv5t', () => ({
   setStoredEvaluations: api.store,
   Sv5tHeader: () => null,
   Sv5tNoticeBanner: () => null,
-  Sv5tSummary: () => null,
+  Sv5tSummary: ({ unavailable }: { unavailable?: boolean }) => (
+    <div data-testid="sv5t-summary" data-unavailable={String(Boolean(unavailable))} />
+  ),
   Sv5tRegulationModal: () => null,
   Sv5tTable: ({
     onSaveProgress,
@@ -44,7 +52,11 @@ vi.mock('@/features/sv5t', () => ({
   },
 }))
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  api.getAcademicYears.mockResolvedValue([{ id: 1, code: '2026-2027', isActive: true }])
+  api.getProgress.mockResolvedValue({ criteria: [] })
+})
 afterEach(cleanup)
 function mount() {
   const client = new QueryClient({
@@ -86,4 +98,21 @@ it('refetches server progress after saving without persisting local evaluation',
   await screen.findByText('Đã lưu')
   expect(api.store).not.toHaveBeenCalled()
   expect(client.getQueryData(['student-criteria-progress', 1, 1, 'UNIVERSITY'])).toBeDefined()
+})
+
+it('shows error and retries academic-years when initial academicYears query fails', async () => {
+  api.getAcademicYears
+    .mockRejectedValueOnce(new Error('network'))
+    .mockResolvedValueOnce([{ id: 2, code: '2026-2027', isActive: true }])
+
+  const client = mount()
+  expect(await screen.findByText(/Không tải được tiêu chuẩn\./)).toBeInTheDocument()
+  expect(screen.getByTestId('sv5t-summary')).toHaveAttribute('data-unavailable', 'true')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+  await waitFor(() => expect(api.getProgress).toHaveBeenCalledWith(2, 'UNIVERSITY'))
+  await waitFor(() =>
+    expect(screen.getByTestId('sv5t-summary')).toHaveAttribute('data-unavailable', 'false')
+  )
+  expect(client.getQueryData(['student-criteria-progress', 1, 2, 'UNIVERSITY'])).toBeDefined()
 })

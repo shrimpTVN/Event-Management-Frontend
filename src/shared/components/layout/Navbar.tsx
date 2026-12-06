@@ -18,6 +18,7 @@ import { AccountNavigationPopup } from './AccountNavigationPopup'
 import { NotificationDropdown } from './NotificationDropdown'
 import { NavbarSearchAutocomplete } from '@/features/events'
 import { useUnreadNotificationCount, useNotificationStream } from '@/features/notifications'
+import { optimizeAvatarUrl } from '@/shared/utils/avatarUrl'
 
 export const Navbar: React.FC<{ mobileSubpage?: boolean }> = ({ mobileSubpage = false }) => {
   const { user, isAuthenticated, clearAuth } = useAuthStore()
@@ -163,9 +164,9 @@ export const Navbar: React.FC<{ mobileSubpage?: boolean }> = ({ mobileSubpage = 
                 >
                   {user.avatarUrl ? (
                     <img
-                      src={user.avatarUrl}
+                      src={optimizeAvatarUrl(user.avatarUrl, 160)}
                       alt={user.name}
-                      className="h-9 w-9 rounded-full object-cover border-2 border-primary/30"
+                      className="h-9 w-9 rounded-full object-cover ring-1 ring-border"
                     />
                   ) : (
                     <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-bold text-sm text-primary-foreground shadow-sm">

@@ -7,8 +7,6 @@ export interface SidebarFanpageItem {
   avatarUrl: string
 }
 
-const DEFAULT_PRIMARY_FANPAGE_AVATAR =
-  'https://res.cloudinary.com/depaiphq0/image/upload/v1793680012/ctu-event/fanpages/u_2_14fdaacdf2da4081.jpg'
 const DEFAULT_FANPAGE_AVATAR =
   'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=100'
 
@@ -19,8 +17,7 @@ export const normalizeSidebarFanpage = (fp: any): SidebarFanpageItem => {
     id,
     name,
     fullName: fp.orgName || fp.fullName || fp.name,
-    avatarUrl:
-      fp.avatarUrl || (id === '1' ? DEFAULT_PRIMARY_FANPAGE_AVATAR : DEFAULT_FANPAGE_AVATAR),
+    avatarUrl: fp.avatarUrl || DEFAULT_FANPAGE_AVATAR,
   }
 }
 

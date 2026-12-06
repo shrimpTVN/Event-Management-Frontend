@@ -292,7 +292,9 @@ it('clearly identifies an unlinked record without inventing a name, date or link
     />
   )
   expect(await screen.findByText('Chưa xác định được hoạt động nguồn')).toBeInTheDocument()
-  expect(screen.getByText('Chưa có thông tin')).toBeInTheDocument()
+  expect(screen.queryByText('Ngày diễn ra')).not.toBeInTheDocument()
+  expect(screen.queryByText('Chưa có thông tin')).not.toBeInTheDocument()
+  expect(screen.getByText('11/11/2026')).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Xem sự kiện' })).not.toBeInTheDocument()
   expect(screen.queryByText('Hoạt động đã ghi nhận')).not.toBeInTheDocument()
 })

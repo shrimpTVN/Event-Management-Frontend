@@ -22,8 +22,13 @@ export const Sv5tPage: React.FC = () => {
   const user = useAuthStore((s) => s.user)
   const userKey = user?.id || user?.email || 'current'
 
-  // 1. Fetch Academic Years from mock data
-  const { data: academicYears = [] } = useQuery({
+  // 1. Fetch Academic Years from server
+  const {
+    data: academicYears = [],
+    isLoading: isAcademicYearsLoading,
+    isError: academicYearsError,
+    refetch: refetchAcademicYears,
+  } = useQuery({
     queryKey: ['academic-years'],
     queryFn: () => sv5tService.getAcademicYears(),
   })
@@ -39,31 +44,36 @@ export const Sv5tPage: React.FC = () => {
   // Regulation modal state
   const [isRegulationModalOpen, setIsRegulationModalOpen] = useState(false)
 
-  // Set default active academic year when data arrives
-  useEffect(() => {
-    if (academicYears.length > 0 && !selectedYearId) {
-      const activeYear =
-        academicYears.find((y) => y.isActive) ||
-        academicYears.find((y) => y.code === '2026-2027') ||
-        academicYears[academicYears.length - 1] ||
-        academicYears[0]
-      if (activeYear) {
-        setSelectedYearId(activeYear.id)
-        setAppliedYearId(activeYear.id)
-      }
-    }
-  }, [academicYears, selectedYearId])
+  const defaultYearId = useMemo(() => {
+    if (academicYears.length === 0) return 0
+    const activeYear =
+      academicYears.find((y) => y.isActive) ||
+      academicYears.find((y) => y.code === '2026-2027') ||
+      academicYears[academicYears.length - 1] ||
+      academicYears[0]
+    return activeYear?.id ?? 0
+  }, [academicYears])
 
-  // 2. Fetch Student Criteria Progress for appliedYearId
+  // Sync default active academic year into filter state once available
+  useEffect(() => {
+    if (defaultYearId && !selectedYearId) {
+      setSelectedYearId(defaultYearId)
+      setAppliedYearId(defaultYearId)
+    }
+  }, [defaultYearId, selectedYearId])
+
+  const effectiveYearId = appliedYearId || defaultYearId
+
+  // 2. Fetch Student Criteria Progress for effectiveYearId
   const {
     data: criteriaProgress,
     isLoading,
     isError: progressError,
     refetch: refetchProgress,
   } = useQuery({
-    queryKey: ['student-criteria-progress', userKey, appliedYearId, appliedScope],
-    queryFn: () => sv5tService.getStudentCriteriaProgress(appliedYearId, appliedScope),
-    enabled: Boolean(appliedYearId),
+    queryKey: ['student-criteria-progress', userKey, effectiveYearId, appliedScope],
+    queryFn: () => sv5tService.getStudentCriteriaProgress(effectiveYearId, appliedScope),
+    enabled: Boolean(effectiveYearId),
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
@@ -73,7 +83,7 @@ export const Sv5tPage: React.FC = () => {
   const progressMutation = useMutation({
     mutationFn: (payload: { criteriaId: number; completed: boolean; note: string; transactionId?: number }) =>
       sv5tService.toggleManualCriteriaProgress(payload.criteriaId, {
-        academicYearId: appliedYearId || selectedYearId || academicYears[0]?.id || 1,
+        academicYearId: effectiveYearId || selectedYearId || academicYears[0]?.id || 1,
         completed: payload.completed,
         note: payload.note,
         transactionId: payload.transactionId,
@@ -121,15 +131,18 @@ export const Sv5tPage: React.FC = () => {
     }
   }
 
-  const standards = progressError ? [] : (criteriaProgress?.criteria ?? [])
+  const pageLoading = isAcademicYearsLoading || isLoading
+  const pageError = academicYearsError || progressError
+
+  const standards = pageError ? [] : (criteriaProgress?.criteria ?? [])
   const completedStandardsCount = criteriaProgress?.completedMainCriteria ?? 0
 
   // Academic year label
   const academicYearLabel = useMemo(() => {
     if (criteriaProgress?.academicYear) return criteriaProgress.academicYear
-    const matched = academicYears.find((y) => y.id === appliedYearId)
+    const matched = academicYears.find((y) => y.id === effectiveYearId)
     return matched ? matched.code : '2026 - 2027'
-  }, [criteriaProgress, academicYears, appliedYearId])
+  }, [criteriaProgress, academicYears, effectiveYearId])
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden bg-muted/40 font-sans">
@@ -168,8 +181,8 @@ export const Sv5tPage: React.FC = () => {
                 completionPercentage={criteriaProgress?.completionPercentage ?? 0}
                 isEligible={criteriaProgress?.isEligible ?? false}
                 scope={appliedScope}
-                isLoading={isLoading}
-                unavailable={progressError || !appliedYearId}
+                isLoading={pageLoading}
+                unavailable={pageError || !effectiveYearId}
               />
             </div>
 
@@ -180,13 +193,24 @@ export const Sv5tPage: React.FC = () => {
 
             {/* 4. Detailed Standards Evaluation Table (Order: 4) */}
             <div className="shrink-0 order-4 flex flex-col gap-3">
-              {progressError && (
+              {pageError && (
                 <div
                   role="alert"
                   className="rounded-lg border border-destructive/30 bg-background p-3 text-sm"
                 >
                   Không tải được tiêu chuẩn.{' '}
-                  <Button variant="ghost" className="h-11" onClick={() => void refetchProgress()}>
+                  <Button
+                    variant="ghost"
+                    className="h-11"
+                    onClick={() => {
+                      if (academicYearsError || academicYears.length === 0) {
+                        void refetchAcademicYears()
+                      }
+                      if (effectiveYearId) {
+                        void refetchProgress()
+                      }
+                    }}
+                  >
                     Thử lại
                   </Button>
                 </div>
@@ -194,11 +218,11 @@ export const Sv5tPage: React.FC = () => {
 
               <Sv5tTable
                 standards={standards}
-                academicYearId={appliedYearId}
+                academicYearId={effectiveYearId}
                 onSaveProgress={handleSaveProgress}
                 onDeleteProgress={handleDeleteProgress}
-                isLoading={isLoading}
-                resetKey={`${userKey}-${appliedYearId}-${appliedScope}`}
+                isLoading={pageLoading}
+                resetKey={`${userKey}-${effectiveYearId}-${appliedScope}`}
               />
             </div>
           </div>

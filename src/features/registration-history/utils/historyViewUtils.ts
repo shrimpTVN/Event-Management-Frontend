@@ -85,6 +85,24 @@ export function getEventTimestamp(event: RegisteredEventItem): number | null {
   return null
 }
 
+function parseFlexibleTimestamp(raw?: string): number | null {
+  if (!raw) return null
+  const vnTs = parseVietnameseDateString(raw)
+  if (vnTs != null) return vnTs
+  const parsed = Date.parse(raw)
+  return Number.isNaN(parsed) ? null : parsed
+}
+
+export function getRegistrationTimestamp(event: RegisteredEventItem): number | null {
+  const fromReg = parseFlexibleTimestamp(event.regDate)
+  if (fromReg != null) return fromReg
+
+  const fromRegistrationDate = parseFlexibleTimestamp(event.registrationDate)
+  if (fromRegistrationDate != null) return fromRegistrationDate
+
+  return getEventTimestamp(event)
+}
+
 export function sortHistoryEvents(
   events: RegisteredEventItem[],
   sortOrder: HistorySortOrder,
@@ -94,20 +112,27 @@ export function sortHistoryEvents(
     event,
     index,
     ts: getEventTimestamp(event),
+    regTs: getRegistrationTimestamp(event),
   }))
 
   withTs.sort((a, b) => {
+    if (sortOrder === 'NEWEST' || sortOrder === 'OLDEST') {
+      if (a.regTs == null && b.regTs == null) return a.index - b.index
+      if (a.regTs == null) return 1
+      if (b.regTs == null) return -1
+
+      const regDiff = sortOrder === 'NEWEST' ? b.regTs - a.regTs : a.regTs - b.regTs
+      if (regDiff !== 0) return regDiff
+
+      if (a.ts != null && b.ts != null && a.ts !== b.ts) {
+        return sortOrder === 'NEWEST' ? b.ts - a.ts : a.ts - b.ts
+      }
+      return a.index - b.index
+    }
+
     if (a.ts == null && b.ts == null) return a.index - b.index
     if (a.ts == null) return 1
     if (b.ts == null) return -1
-
-    if (sortOrder === 'NEWEST') {
-      return b.ts - a.ts || a.index - b.index
-    }
-
-    if (sortOrder === 'OLDEST') {
-      return a.ts - b.ts || a.index - b.index
-    }
 
     // UPCOMING_SOON: future events ascending first, then past events descending
     const aFuture = a.ts >= nowMs

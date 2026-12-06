@@ -21,9 +21,12 @@ interface Sv5tDetailModalProps {
   ) => void
   onDeleteManualTransaction?: (transactionId: number, criteriaId: number) => Promise<void> | void
 }
+const hasValidDate = (value?: string | null) =>
+  Boolean(value && !Number.isNaN(Date.parse(value)))
+
 function formatDate(value?: string | null) {
-  if (!value || Number.isNaN(Date.parse(value))) return 'Chưa có thông tin'
-  return new Date(value).toLocaleDateString('vi-VN')
+  if (!hasValidDate(value)) return 'Chưa có thông tin'
+  return new Date(value!).toLocaleDateString('vi-VN')
 }
 const isSystemTransaction = (tx: CriteriaTransaction) =>
   tx.completionSource === 'EVENT_CHECKOUT' || tx.completionSource === 'SYSTEM' || tx.eventId != null
@@ -231,7 +234,9 @@ export function Sv5tDetailModal({
                     </p>
                   ) : activities.length ? (
                     <ul className="flex flex-col gap-3">
-                      {activities.map((tx) => (
+                      {activities.map((tx) => {
+                        const showEventDate = hasValidDate(tx.eventDate)
+                        return (
                         <li
                           key={tx.eventId != null ? `event-${tx.eventId}` : `record-${tx.id}`}
                           className="flex flex-col gap-3 rounded-lg border border-border p-4"
@@ -241,11 +246,15 @@ export function Sv5tDetailModal({
                               ? tx.eventName
                               : 'Chưa xác định được hoạt động nguồn'}
                           </p>
-                          <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                            <div className="flex flex-col gap-1">
-                              <dt className="text-muted-foreground">Ngày diễn ra</dt>
-                              <dd>{formatDate(tx.eventDate)}</dd>
-                            </div>
+                          <dl
+                            className={`grid grid-cols-1 gap-2 text-xs ${showEventDate ? 'sm:grid-cols-2' : ''}`}
+                          >
+                            {showEventDate && (
+                              <div className="flex flex-col gap-1">
+                                <dt className="text-muted-foreground">Ngày diễn ra</dt>
+                                <dd>{formatDate(tx.eventDate)}</dd>
+                              </div>
+                            )}
                             <div className="flex flex-col gap-1">
                               <dt className="text-muted-foreground">Ngày ghi nhận</dt>
                               <dd>{formatDate(tx.createdAt)}</dd>
@@ -263,7 +272,8 @@ export function Sv5tDetailModal({
                             </a>
                           )}
                         </li>
-                      ))}
+                        )
+                      })}
                     </ul>
                   ) : (
                     <p className="text-sm text-muted-foreground">

@@ -456,6 +456,7 @@ export const FanpageCreateEventView: React.FC<FanpageCreateEventViewProps> = ({
         semesterId,
         eventTypeId,
         capacity,
+        genderConstraint,
         maleQuantity,
         femaleQuantity,
         dateHappen,
@@ -691,8 +692,8 @@ export const FanpageCreateEventView: React.FC<FanpageCreateEventViewProps> = ({
       return
     }
     const safeCapacity = Number(capacity)
-    const safeMaleQuantity = Number(maleQuantity)
-    const safeFemaleQuantity = Number(femaleQuantity)
+    const safeMaleQuantity = genderConstraint ? Number(maleQuantity) : 0
+    const safeFemaleQuantity = genderConstraint ? Number(femaleQuantity) : 0
     const formatToInstantIso = (date: string, time: string) =>
       new Date(localDateTime(date, time)).toISOString()
 
