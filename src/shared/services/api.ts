@@ -137,6 +137,25 @@ apiClient.interceptors.response.use(
           redirectToLoginOnce()
         }
       }
+    } else if (error.response?.status === 404 && originalConfig) {
+      const url = originalConfig.url || ''
+      const message =
+        typeof (error.response?.data as { message?: unknown } | undefined)?.message === 'string'
+          ? ((error.response?.data as { message: string }).message)
+          : ''
+      if (
+        /\/me(\/|$|\?)/.test(url) &&
+        /^User not found\b/i.test(message) &&
+        hasActiveSession() &&
+        !isCredentialOrPublicAuthPath(url) &&
+        !isSessionLoggingOut() &&
+        !originalConfig.signal?.aborted &&
+        (originalConfig._authGeneration === undefined ||
+          originalConfig._authGeneration === getAuthGeneration())
+      ) {
+        unauthorizedHandler()
+        redirectToLoginOnce()
+      }
     }
 
     return Promise.reject(error)

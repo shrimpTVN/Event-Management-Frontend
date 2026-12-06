@@ -218,6 +218,78 @@ describe('historyViewUtils', () => {
     ])
   })
 
+  it('sorts NEWEST by registration timestamp before event start date while UPCOMING_SOON keeps start date order', () => {
+    const laterStartRegisteredEarlier: RegisteredEventItem = {
+      ...upcomingLater,
+      id: 'reg-earlier',
+      startsAt: '2026-12-25T14:00:00+07:00',
+      regDate: '2026-11-20T09:00:00+07:00',
+    }
+    const soonerStartRegisteredLatest: RegisteredEventItem = {
+      ...upcomingSoon,
+      id: 'reg-latest',
+      startsAt: '2026-12-01T14:00:00+07:00',
+      regDate: '2026-11-25T07:55:00+07:00',
+    }
+    const middleRegistered: RegisteredEventItem = {
+      ...pastEvent,
+      id: 'reg-mid',
+      startsAt: '2026-12-10T14:00:00+07:00',
+      regDate: '2026-11-22T09:00:00+07:00',
+    }
+    const items = [laterStartRegisteredEarlier, middleRegistered, soonerStartRegisteredLatest]
+
+    expect(sortHistoryEvents(items, 'NEWEST', now).map((e) => e.id)).toEqual([
+      'reg-latest',
+      'reg-mid',
+      'reg-earlier',
+    ])
+    expect(sortHistoryEvents(items, 'OLDEST', now).map((e) => e.id)).toEqual([
+      'reg-earlier',
+      'reg-mid',
+      'reg-latest',
+    ])
+    expect(sortHistoryEvents(items, 'UPCOMING_SOON', now).map((e) => e.id)).toEqual([
+      'reg-latest',
+      'reg-mid',
+      'reg-earlier',
+    ])
+  })
+
+  it('puts the most recently registered event first under NEWEST even with an earlier startsAt', () => {
+    const items: RegisteredEventItem[] = [
+      {
+        id: 'reg-earlier-later-event',
+        eventId: 10,
+        title: 'Đăng ký trước, diễn ra sau',
+        startsAt: '2026-12-25T14:00:00+07:00',
+        regDate: '2026-12-01T10:00:00+07:00',
+        status: 'REGISTERED',
+      },
+      {
+        id: 'reg-latest-earlier-event',
+        eventId: 11,
+        title: 'Vừa mới đăng ký',
+        startsAt: '2026-12-12T14:00:00+07:00',
+        regDate: '2026-12-06T23:00:00+07:00',
+        status: 'REGISTERED',
+      },
+    ]
+
+    expect(sortHistoryEvents(items, 'NEWEST', now).map((e) => e.id)).toEqual([
+      'reg-latest-earlier-event',
+      'reg-earlier-later-event',
+    ])
+    expect(sortHistoryEvents(items, 'OLDEST', now).map((e) => e.id)).toEqual([
+      'reg-earlier-later-event',
+      'reg-latest-earlier-event',
+    ])
+    expect(sortHistoryEvents(items, 'UPCOMING_SOON', now).map((e) => e.id)).toEqual([
+      'reg-latest-earlier-event',
+      'reg-earlier-later-event',
+    ])
+  })
+
   it('maps all 9 backend RegistrationStatusEnum values into 5 exhaustive tab buckets', () => {
     const cases: { item: RegisteredEventItem; expected: ReturnType<typeof getHistoryTabStatus> }[] = [
       {

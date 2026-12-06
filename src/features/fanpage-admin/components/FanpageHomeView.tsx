@@ -257,7 +257,7 @@ export const FanpageHomeView: React.FC<FanpageHomeViewProps> = ({
                   key={post.id}
                   post={{
                     ...post,
-                    authorAvatarUrl: post.authorAvatarUrl || currentFanpage.avatarUrl,
+                    authorAvatarUrl: currentFanpage.avatarUrl || post.authorAvatarUrl,
                     authorName: currentFanpage.fullName || currentFanpage.name || post.authorName,
                   }}
                   onViewAnalytics={(p) => setSelectedPostForAnalytics(p)}

@@ -5,10 +5,11 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { Users, LogOut, ChevronRight, CheckCircle2, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useQuery } from '@tanstack/react-query'
-import { type User, isStaffUser, isStudentUser, isSuperAdminUser } from '@/features/auth'
+import { type User, isStaffUser, isStudentUser, isSuperAdminUser, useAuthStore } from '@/features/auth'
 import { profileService } from '@/features/profile/services/profileService'
 import { fanpageAdminService } from '@/features/fanpage-admin/services/fanpageAdminService'
 import { useUserFanpagesStore } from '@/features/fanpage/store/userFanpagesStore'
+import { optimizeAvatarUrl } from '@/shared/utils/avatarUrl'
 
 interface AccountNavigationPopupProps {
   isOpen: boolean
@@ -65,7 +66,11 @@ export const SwitchAvatar: React.FC<{
         className={`w-6 h-6 rounded-full overflow-hidden flex items-center justify-center border border-white dark:border-background shadow-2xs select-none ${bgClassName}`}
       >
         {avatarUrl ? (
-          <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
+          <img
+            src={optimizeAvatarUrl(avatarUrl, 120)}
+            alt={name}
+            className="w-full h-full object-cover"
+          />
         ) : personal ? (
           <span className={textClassName}>{initial}</span>
         ) : (
@@ -201,6 +206,12 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
     enabled: isOpen && !isStaff && !isSuperAdmin && Boolean(user.email),
     staleTime: 5 * 60 * 1000,
   })
+
+  useEffect(() => {
+    if (profile?.avatarUrl && profile.avatarUrl !== user.avatarUrl) {
+      useAuthStore.getState().updateUser({ avatarUrl: profile.avatarUrl })
+    }
+  }, [profile?.avatarUrl, user.avatarUrl])
 
   // Handle click outside & Escape key
   useEffect(() => {
@@ -380,7 +391,7 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#4B5563] text-white">
                   {currentFanpage.avatarUrl ? (
                     <img
-                      src={currentFanpage.avatarUrl}
+                      src={optimizeAvatarUrl(currentFanpage.avatarUrl, 160)}
                       alt=""
                       className="h-full w-full object-cover"
                     />
@@ -653,7 +664,7 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
                 <div className="w-12 h-12 rounded-full flex items-center justify-center overflow-hidden border border-border/60 bg-[#1B4B8A] text-white shadow-xs">
                   {userAvatarUrl ? (
                     <img
-                      src={userAvatarUrl}
+                      src={optimizeAvatarUrl(userAvatarUrl, 160)}
                       alt={displayName}
                       className="w-full h-full object-cover"
                     />
@@ -666,7 +677,7 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
                 {currentFanpage?.avatarUrl ? (
                   <Tooltip content={`Fanpage: ${currentFanpage.name}`}>
                     <img
-                      src={currentFanpage.avatarUrl}
+                      src={optimizeAvatarUrl(currentFanpage.avatarUrl, 80)}
                       alt={currentFanpage.name}
                       className="absolute -bottom-1 -right-1 w-5 h-5 min-w-[20px] max-w-[20px] min-h-[20px] max-h-[20px] rounded-full object-cover border-2 border-white dark:border-card shadow-xs"
                     />
@@ -812,7 +823,7 @@ export const AccountNavigationPopup: React.FC<AccountNavigationPopupProps> = ({
                 <div className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden border border-border/60 bg-[#1B4B8A] text-white shadow-xs">
                   {userAvatarUrl ? (
                     <img
-                      src={userAvatarUrl}
+                      src={optimizeAvatarUrl(userAvatarUrl, 160)}
                       alt={displayName}
                       className="w-full h-full object-cover"
                     />

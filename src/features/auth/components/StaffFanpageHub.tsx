@@ -79,11 +79,11 @@ export const StaffFanpageHub: React.FC = () => {
   const [responseErrors, setResponseErrors] = useState<Partial<Record<string, string>>>({})
   const [search, setSearch] = useState('')
 
-  // Fetch real profile from backend to ensure avatar is loaded
+  // Fetch real profile from backend to ensure avatar is loaded and fresh
   const { data: staffProfile } = useQuery({
     queryKey: ['profile', 'me', user?.id, 'staff'],
     queryFn: () => profileService.getMyStaffProfile(),
-    enabled: Boolean(user?.email && !user?.avatarUrl),
+    enabled: Boolean(user?.email && user.isProfileComplete !== false),
   })
 
   React.useEffect(() => {

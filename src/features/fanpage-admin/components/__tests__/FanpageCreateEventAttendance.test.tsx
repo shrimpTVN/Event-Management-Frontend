@@ -750,7 +750,7 @@ describe('mobile event form layout', () => {
     expect(view.onSaveEvent).toHaveBeenCalled()
   })
 
-  it('summarizes benefits while collapsed and reveals invalid quotas even when the limit is off', async () => {
+  it('summarizes benefits while collapsed and allows saving when the gender limit is off', async () => {
     setViewport(320)
     const view = open({
       ...existing,
@@ -769,6 +769,33 @@ describe('mobile event form layout', () => {
       item.querySelector('summary')?.textContent?.includes('Quyền lợi')
     )!
     expect(benefits.open).toBe(false)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lưu bản nháp' })[0])
+    expect(screen.queryByLabelText('Nam')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(fanpageAdminService.updateAdminEvent).toHaveBeenCalledWith(
+        '10',
+        expect.objectContaining({
+          capacity: 10,
+          genderConstraint: false,
+          maleQuantity: 0,
+          femaleQuantity: 0,
+        })
+      )
+    )
+  })
+
+  it('blocks saving and focuses invalid quotas when the gender limit is on', async () => {
+    setViewport(320)
+    open({
+      ...existing,
+      genderConstraint: true,
+      capacity: 10,
+      maleQuantity: 40,
+      femaleQuantity: 0,
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: /Học kỳ áp dụng/ })).toHaveTextContent('Học kỳ 1')
+    )
     fireEvent.click(screen.getAllByRole('button', { name: 'Lưu bản nháp' })[0])
     expect(screen.getByLabelText('Nam')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Nam')).toHaveFocus()

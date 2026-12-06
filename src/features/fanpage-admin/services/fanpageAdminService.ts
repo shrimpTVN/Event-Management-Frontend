@@ -314,24 +314,12 @@ export const fanpageAdminService = {
     return all
   },
 
-  mapEventsToFeedPosts: (list: any[], fanpageId?: string | number): FanpageFeedPost[] => {
-    const targetId = String(fanpageId || '')
-    const isCntt = targetId === '1'
+  mapEventsToFeedPosts: (list: any[], _fanpageId?: string | number): FanpageFeedPost[] => {
     return list.map((ev: any) => ({
       id: `post-${ev.id}`,
       eventId: String(ev.id),
-      authorName:
-        ev.authorName ||
-        (isCntt || ev.fanpageName?.includes('CNTT')
-          ? 'Đoàn Trường Công Nghệ Thông Tin và Truyền Thông'
-          : ev.fanpageName) ||
-        'Ban Tổ Chức',
-      authorAvatarUrl:
-        ev.authorAvatarUrl ||
-        ev.organizerAvatarUrl ||
-        (isCntt || ev.fanpageName?.includes('CNTT')
-          ? 'https://res.cloudinary.com/depaiphq0/image/upload/v1793680012/ctu-event/fanpages/u_2_14fdaacdf2da4081.jpg'
-          : ''),
+      authorName: ev.authorName || ev.fanpageName || 'Ban Tổ Chức',
+      authorAvatarUrl: ev.authorAvatarUrl || ev.organizerAvatarUrl || ev.fanpageAvatarUrl || '',
       timeAgo: formatPostTimeAgo(ev.createdAt || ev.updatedAt || ev.dateOpen),
       isPublic: true,
       title: ev.name || ev.title,

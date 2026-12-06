@@ -23,14 +23,12 @@ export const DEFAULT_FANPAGES_MAP: Record<string, CachedFanpageInfo> = {
   '1': {
     name: 'Đoàn Trường CNTT & TT',
     fullName: 'Đoàn Trường Công nghệ Thông tin và Truyền thông - Đại học Cần Thơ',
-    avatarUrl:
-      'https://res.cloudinary.com/depaiphq0/image/upload/v1793680012/ctu-event/fanpages/u_2_14fdaacdf2da4081.jpg',
+    avatarUrl: '',
   },
   '7': {
     name: 'Đoàn TN - Hội SV Đại học Cần Thơ',
     fullName: 'Đoàn Thanh niên - Hội Sinh viên Đại học Cần Thơ',
-    avatarUrl:
-      'https://res.cloudinary.com/depaiphq0/image/upload/v1793963013/ctu-event/fanpages/u_2_606320c599474b7d.jpg',
+    avatarUrl: '',
   },
 }
 
@@ -262,13 +260,7 @@ export function normalizeEvent(raw: Partial<EventResponseDto> & Record<string, a
     raw.fanpageAvatarUrl ||
     cachedFp?.avatarUrl ||
     defaultFp?.avatarUrl ||
-    (organizerId === '7' ||
-    raw.fanpageId === 7 ||
-    (organizerName && organizerName.includes('Hội SV'))
-      ? 'https://res.cloudinary.com/depaiphq0/image/upload/v1793963013/ctu-event/fanpages/u_2_606320c599474b7d.jpg'
-      : organizerName.includes('CNTT') || organizerId === '1'
-        ? 'https://res.cloudinary.com/depaiphq0/image/upload/v1793680012/ctu-event/fanpages/u_2_14fdaacdf2da4081.jpg'
-        : undefined)
+    undefined
 
   const fanpageName = organizerFullName || raw.fanpageName || organizerName
   const fanpageFullName = organizerFullName || fanpageName

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import type { User } from '@/features/auth/types/auth.types'
 import { AccountNavigationPopup } from './AccountNavigationPopup'
 import { useScrollActivity } from '@/shared/hooks/useScrollActivity'
+import { optimizeAvatarUrl } from '@/shared/utils/avatarUrl'
 import './studentMobileMenu.css'
 
 export interface MobileAccountMenuProps {
@@ -55,7 +56,11 @@ export function MobileAccountMenu({
           <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full">
               {user.avatarUrl ? (
-                <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
+                <img
+                  src={optimizeAvatarUrl(user.avatarUrl, 160)}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 user.name?.charAt(0).toUpperCase()
               )}
@@ -63,7 +68,7 @@ export function MobileAccountMenu({
             {inFanpageContext &&
               (currentFanpageAvatarUrl ? (
                 <img
-                  src={currentFanpageAvatarUrl}
+                  src={optimizeAvatarUrl(currentFanpageAvatarUrl, 80)}
                   alt=""
                   className="absolute -bottom-0.5 -right-0.5 h-[18px] w-[18px] rounded-full object-cover border-2 border-card shadow-xs"
                 />

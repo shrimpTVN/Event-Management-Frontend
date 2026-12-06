@@ -26,9 +26,12 @@ interface CriterionDetailModalProps {
   onDeleteSelfEvaluation?: () => Promise<void> | void
   mode?: 'full' | 'manual-only'
 }
+const hasValidDate = (value?: string | null) =>
+  Boolean(value && !Number.isNaN(Date.parse(value)))
+
 function formatDate(value?: string | null) {
-  if (!value || Number.isNaN(Date.parse(value))) return 'Chưa có thông tin'
-  return new Date(value).toLocaleDateString('vi-VN')
+  if (!hasValidDate(value)) return 'Chưa có thông tin'
+  return new Date(value!).toLocaleDateString('vi-VN')
 }
 const statusLabels: Record<PointTransaction['status'], string> = {
   PENDING: 'Chờ xác nhận',
@@ -164,7 +167,9 @@ export function CriterionDetailModal({
                       </Button>
                     </div>
                   ) : records.length ? (
-                    records.map((tx) => (
+                    records.map((tx) => {
+                      const showEventDate = hasValidDate(tx.eventDate)
+                      return (
                       <article
                         key={tx.id}
                         className="flex flex-col gap-3 rounded-lg border border-border p-3"
@@ -180,11 +185,15 @@ export function CriterionDetailModal({
                             {tx.points} điểm
                           </span>
                         </div>
-                        <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                          <div>
-                            <dt className="text-muted-foreground">Ngày diễn ra</dt>
-                            <dd className="mt-1">{formatDate(tx.eventDate)}</dd>
-                          </div>
+                        <dl
+                          className={`grid grid-cols-1 gap-2 text-xs ${showEventDate ? 'sm:grid-cols-2' : ''}`}
+                        >
+                          {showEventDate && (
+                            <div>
+                              <dt className="text-muted-foreground">Ngày diễn ra</dt>
+                              <dd className="mt-1">{formatDate(tx.eventDate)}</dd>
+                            </div>
+                          )}
                           <div>
                             <dt className="text-muted-foreground">Ngày ghi nhận</dt>
                             <dd className="mt-1">{formatDate(tx.createdAt)}</dd>
@@ -207,7 +216,8 @@ export function CriterionDetailModal({
                           )}
                         </div>
                       </article>
-                    ))
+                      )
+                    })
                   ) : (
                     <p className="text-sm text-muted-foreground">Chưa có hoạt động được ghi nhận.</p>
                   )}

@@ -140,9 +140,9 @@ export const EventPhotoViewerModal: React.FC<EventPhotoViewerModalProps> = ({
 
   const fanpageId = String(event?.organizerId || '1')
 
-  // Resolve real avatar
+  // Resolve real avatar only when viewer is open
   useEffect(() => {
-    if (!event) return
+    if (!isOpen || !event) return
 
     setIsSaved(Boolean(event.isSaved))
     setIsFollowed(Boolean(event.isFollowed))
@@ -156,11 +156,7 @@ export const EventPhotoViewerModal: React.FC<EventPhotoViewerModalProps> = ({
     const initialAvatar =
       event.organizerAvatarUrl ||
       DEFAULT_FANPAGES_MAP[fanpageId]?.avatarUrl ||
-      (fanpageId === '7'
-        ? 'https://res.cloudinary.com/depaiphq0/image/upload/v1793963013/ctu-event/fanpages/u_2_606320c599474b7d.jpg'
-        : fanpageId === '1'
-          ? 'https://res.cloudinary.com/depaiphq0/image/upload/v1793680012/ctu-event/fanpages/u_2_14fdaacdf2da4081.jpg'
-          : undefined)
+      undefined
 
     setResolvedAvatar(initialAvatar)
 
@@ -181,7 +177,7 @@ export const EventPhotoViewerModal: React.FC<EventPhotoViewerModalProps> = ({
         isMounted = false
       }
     }
-  }, [event, fanpageId])
+  }, [isOpen, event, fanpageId])
 
   // Click outside to close header menu
   useEffect(() => {

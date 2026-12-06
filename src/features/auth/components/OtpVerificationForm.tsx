@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Loader2, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { authService } from '../services/authService'
 import { useAuthStore } from '../store/authStore'
+import { clearRegisteredQueryCache } from '@/shared/services/authRefresh'
 import { isStaffEmail, isStaffUser, isStudentUser } from '../utils/authUtils'
 import { isMockMode } from '@/shared/utils/env'
 import { extractApiFieldErrors, resolveApiErrorMessage } from '@/shared/utils/apiError'
@@ -175,6 +176,7 @@ export const OtpVerificationForm: React.FC = () => {
         const shouldGoStaffOnboarding =
           !isStudentUser(loginRes.user) && (isStaffUser(loginRes.user) || isStaff)
 
+        clearRegisteredQueryCache()
         setAuth(
           {
             ...loginRes.user,
@@ -207,6 +209,7 @@ export const OtpVerificationForm: React.FC = () => {
             ? (res as any)?.tokens?.accessToken || null
             : null
 
+        clearRegisteredQueryCache()
         setAuth(
           {
             ...returnedUser,
