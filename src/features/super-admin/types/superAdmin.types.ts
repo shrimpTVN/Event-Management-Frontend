@@ -56,6 +56,10 @@ export type FanpageStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'LOCKED'
 export interface SuperAdminFanpage {
   id: string
   name: string
+  fanpageName?: string
+  orgType?: string
+  orgName?: string
+  parentOrg?: string
   representativeName: string
   representativeCode: string
   representativePhone: string

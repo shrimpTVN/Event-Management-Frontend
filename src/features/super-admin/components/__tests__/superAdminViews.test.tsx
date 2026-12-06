@@ -366,3 +366,38 @@ it('uses preloaded followersCount and displays rejectionReason in FanpageReviewM
   expect(screen.getByText('245')).toBeInTheDocument()
   expect(apiClient.get).not.toHaveBeenCalled()
 })
+
+it('displays fanpageName, orgType, orgName, and parentOrg inside FanpageReviewModal', () => {
+  const fp = mapAdminFanpage(
+    {
+      id: 44,
+      name: 'CLB Sáng tạo Trẻ CTU',
+      orgType: 'YOUTH_UNION',
+      orgName: 'Ban chủ nhiệm CLB Sáng tạo Trẻ',
+      parentOrg: 'Đoàn Trường CNTT&TT',
+      status: 'PENDING',
+    },
+    undefined,
+    undefined,
+    12
+  )
+  render(
+    <FanpageReviewModal
+      fanpage={fp}
+      isOpen
+      onClose={vi.fn()}
+      onApprove={vi.fn()}
+      onReject={vi.fn()}
+      onToggleLock={vi.fn()}
+    />
+  )
+  const unitSection = screen.getByRole('heading', { name: 'Thông tin đơn vị' }).closest('section')!
+  expect(within(unitSection).getByText('Tên fanpage')).toBeInTheDocument()
+  expect(within(unitSection).getByText('CLB Sáng tạo Trẻ CTU')).toBeInTheDocument()
+  expect(within(unitSection).getByText('Loại hình tổ chức')).toBeInTheDocument()
+  expect(within(unitSection).getByText('Đoàn Thanh niên')).toBeInTheDocument()
+  expect(within(unitSection).getByText('Tên đơn vị trực tiếp')).toBeInTheDocument()
+  expect(within(unitSection).getByText('Ban chủ nhiệm CLB Sáng tạo Trẻ')).toBeInTheDocument()
+  expect(within(unitSection).getByText('Đơn vị chủ quản')).toBeInTheDocument()
+  expect(within(unitSection).getByText('Đoàn Trường CNTT&TT')).toBeInTheDocument()
+})

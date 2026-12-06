@@ -20,6 +20,8 @@ function normalizeCriteriaNode(node: any): CriteriaProgressNode {
     ...node,
     criteriaId: node.id,
     recordedOccurrences: node.completedOccurrences,
+    systemOccurrences: typeof node.systemOccurrences === 'number' ? node.systemOccurrences : undefined,
+    manualOccurrences: typeof node.manualOccurrences === 'number' ? node.manualOccurrences : undefined,
     completedChildren: node.completedChildrenCount,
     children: node.children.map(normalizeCriteriaNode),
   }

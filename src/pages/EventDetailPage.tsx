@@ -177,9 +177,9 @@ export const EventDetailPage: React.FC = () => {
         {/* Center / Main Content */}
         <main
           data-student-scroll
-          className="student-feed-scroll flex-1 min-w-0 h-full overflow-y-auto pt-4 pb-28 sm:pb-36 px-4 md:px-1 flex justify-center custom-scrollbar"
+          className="student-feed-scroll flex-1 min-w-0 h-full overflow-y-auto pt-4 px-4 md:px-1 flex items-start justify-center custom-scrollbar"
         >
-          <div className="w-full max-w-[680px] flex flex-col gap-4 pb-16">
+          <div className="w-full max-w-[680px] min-w-0 h-fit flex flex-col gap-4 pb-28 sm:pb-36">
             <Button
               data-mobile-page-heading
               variant="ghost"

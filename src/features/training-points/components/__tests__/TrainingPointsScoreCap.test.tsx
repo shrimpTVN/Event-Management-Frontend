@@ -31,7 +31,7 @@ it('caps an over-limit backend section in its heading and footer, including afte
         isLeaf: true,
         totalPoint: 10,
         systemPointRecord: 10,
-        manualPointRecord: 0,
+        manualPointRecord: 10,
       },
       {
         id: 51,
@@ -45,7 +45,7 @@ it('caps an over-limit backend section in its heading and footer, including afte
         isLeaf: true,
         totalPoint: 14,
         systemPointRecord: 9,
-        manualPointRecord: 5,
+        manualPointRecord: 15,
       },
     ],
   }
